@@ -123,7 +123,7 @@
 
 | 原需求 | 本次能确认的内容 | 精确缺口与下一步 |
 |---|---|---|
-| FR-HR-02、FR-HR-04、FR-SYS-05；PRD“人事档案（含附件）”、US-HR-10、US-EMP-04 | 已有人事/合同办理与本人合同日期读取；组织人事 `9a9e7f6/R6` 的[328项专项](../testing/parallel-checks/20261201-r1/org-r6/api-targeted-verification.json)只在所列版本覆盖相关正常、范围和等待检查。当前代码中 [Contract.file_url](../../apps/api/app/models/hr.py)仍只是字段，[合同办理](../../apps/api/app/api/hr.py)没有附件上传/下载入口，[本人合同](../../apps/api/app/api/employee.py)只返回合同编号、类别、日期和解除状态。 | **人事档案/合同附件上传、原样取回、按角色和本人范围查看仍缺。** 工资原件是另一业务，不能替代此需求；5000人列表性能也没有因这些专项得到证明。基础档案局部有证，附件未完成；`PARTIAL`，最终验收 `NOT VERIFIED`。下一步按原附件需求落实保管和授权，再做真实上传/回取及本人/他人对照，不新增审批制度。 |
+| FR-HR-02、FR-HR-04、FR-SYS-05；PRD“人事档案（含附件）”、US-HR-10、US-EMP-04（2026-12-01 历史记录，[后续证据](#doc-01-人事档案附件和已签合同原件)） | 已有人事/合同办理与本人合同日期读取；组织人事 `9a9e7f6/R6` 的[328项专项](../testing/parallel-checks/20261201-r1/org-r6/api-targeted-verification.json)只在所列版本覆盖相关正常、范围和等待检查。当时的代码中 [Contract.file_url](../../apps/api/app/models/hr.py)仍只是字段，[合同办理](../../apps/api/app/api/hr.py)没有附件上传/下载入口，[本人合同](../../apps/api/app/api/employee.py)只返回合同编号、类别、日期和解除状态。 | **人事档案/合同附件上传、原样取回、按角色和本人范围查看仍缺。** 工资原件是另一业务，不能替代此需求；5000人列表性能也没有因这些专项得到证明。基础档案局部有证，附件未完成；`PARTIAL`，最终验收 `NOT VERIFIED`。下一步按原附件需求落实保管和授权，再做真实上传/回取及本人/他人对照，不新增审批制度。 |
 | FR-TRN-02、FR-WF-02；BIZ-01关联边界 | [培训名额复验](../testing/parallel-checks/20261201-r1/training-capacity-r2/verification.json)两设置各22项，真实排队后最后一名只新增一人，另一请求404，涵盖员工自报与HR代报竞争；[首轮20通过、2失败](../testing/parallel-checks/20261201-r1/training-capacity-r32/failure-summary.json)保留，不改成首轮通过。 | 审批报名已接入预留、释放及正式报名，两名员工争最后一个名额、释放后再次申请和重复提交在两种设置各 12 项通过。[培训审批报名](../testing/training-reservations/README.md) `PARTIAL`；最终验收 `NOT VERIFIED`。 |
 
 本轮没有修改原需求优先级、排除项或47项编号；DOC-01和BIZ-02只补齐上述查缺入口，不关闭其余尚未逐项核对的原需求。正式发布、统一Safari、规模和公司业务验收仍按各自证据另记。
@@ -148,7 +148,18 @@ REQ-01、BIZ-01 中，培训报名已核对预留及释放名额；转正和调�
 | --- | --- |
 | FR-SI-04、US-SI-07 | 已接入商业保险登记。社保管理员按员工登记保障日期，员工自付保费由薪资专员另按工资方案处理。[操作和检查](../testing/commercial-coverage/README.md) |
 | FR-TRN-01 | 课程可添加网页链接或上传文件。管理员与员工的课件查看、已撤下课件的处理、文件权限和 Mac Safari 实操均有分项记录。[课件检查](../testing/training-course-files/README.md) |
-| FR-HR-02、US-HR-10 | 普通档案附件按份管理。HR 上传时默认仅授权 HR 可看；勾选给本人查看后，该员工才可在自己的档案中查阅。实现与服务器角色检查继续跟进。已签合同原件沿用[合同原件权限](../testing/contract-originals-and-roster/README.md)。 |
+
+### DOC-01 人事档案附件和已签合同原件
+
+| 原需求 | 办理入口与服务器专项 | Safari 实操 |
+| --- | --- | --- |
+| FR-HR-02、US-HR-10、US-HR-12 | HR 从“人事管理 → 人事档案 → 员工详情 → 人事档案附件”查看、下载或上传。按负责的员工范围和完整敏感资料查看权限查阅，上传还需员工维护和附件上传权限。每份默认仅授权 HR 可看。历史服务器后台 `bb72ab57` 两种设置各通过 27 项，网页 `6b4da8c7` 修正首轮构建失败后通过 15 项，均为各自报告的整组结果。[档案附件说明和原记录](../testing/personnel-attachments/README.md) | 独立站 0083 已用 Mac Safari 实操花名册翻页和按当前筛选导出。5000 人分页的已有用时为服务器内调用。未查到普通档案附件的 Safari 实操回执。[花名册实测](../testing/roster-export/README.md) · [0083 实操](../testing/contract-originals-and-roster/README.md#独立测试站上的-safari-实操) |
+| FR-HR-04、US-HR-10、US-EMP-04 | HR 从“人事合同管理 → 合同详情 → 查看合同原件”办理。在负责范围内查看完整原件需有原件查看权限，并能完整查看身份证件、联系方式、个人日期和工资金额。上传还需员工维护和合同原件上传权限。已用演示文件核对重复上传只登记一次、下载原字节及操作记录。`09917403` 逐项核对五个原件入口和一个花名册导出入口，另在同一应用镜像两种设置各补 4 项。后续 `5a0e40cb` 的合同原件、合同选人及花名册整组后台两种设置各 15 项、网页 17 项通过。[角色专项](../testing/permissions/contract-originals-roster-09917403/README.md) · [合并版专项](../testing/contract-originals-and-roster/README.md) | Mac Safari 独立站 0083 实测完整权限 HR 下载原件，缺工资金额完整查看权限的 HR 看不到文件名及下载按钮。该轮实操确认上传入口，上传保存由服务器专项覆盖。[0083 实操](../testing/contract-originals-and-roster/README.md#独立测试站上的-safari-实操) |
+| FR-SYS-05、US-EMP-04 | 员工从“员工中心 → 更多 → 我的档案附件”查看和下载 HR 已开放给本人的普通附件。已签原件在“员工中心 → 更多 → 我的合同 → 查看合同原件”，按合同所属员工本人授权。服务器核对普通员工无法下载本人未开放的普通附件或他人的附件，也无法查看、下载他人的合同原件。[普通附件角色证据](../testing/permissions/attachment-and-coverage-evidence-20261210.md) · [合同原件角色证据](../testing/permissions/contract-originals-roster-09917403/README.md) | 0083 用 Mac Safari 实测所属员工下载本人演示合同原件，文件与上传原件一致，另一员工只看见自己的合同。普通档案附件的员工 Safari 实操待核对。[0083 实操](../testing/contract-originals-and-roster/README.md#独立测试站上的-safari-实操) |
+
+普通档案附件的新增角色复验在 `3d49725a` 通过。普通部门 HR 给同部门另一员工上传默认私有和明确开放的两份文件。独立登录读回两份原字节与原记录，员工只看到并下载本人已开放的一份，外部门原件及拒绝后的下载记录均已核对。档案附件、商业保险和考勤周期整组在服务器两种设置各 13 项。首轮 `8a780114` 在第一种设置 12 项通过、1 项因准备账号权限不足未通过，另一种设置未执行。[角色汇总](../testing/permissions/normal-business-role-results.md) · [首轮](../testing/permissions/attachments-coverage-period-first-8a780114.json) · [复验](../testing/permissions/attachments-coverage-period-3d49725a.json)
+
+三项原需求均记为 `PARTIAL`。网页交付候选的同版完整检查、统一 Safari 实操、正式发布及真实资料的业务验收仍待核对，最终验收为 `NOT VERIFIED`。
 
 ### 排班文件与大批工资明细
 

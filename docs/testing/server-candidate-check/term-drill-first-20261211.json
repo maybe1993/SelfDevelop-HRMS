@@ -1,0 +1,25 @@
+{
+  "status": "FAIL",
+  "scope": "NATIVE_CANDIDATE_CLI_SIGTERM",
+  "server_directory": "/opt/hrms-release-backups/candidate-term-drill-20261211-r1",
+  "original_revision": "fba37dfeb00b1640d82173c4b51fd5bcc9df3b2e",
+  "changed_in_synthetic_source": ["infra/tests/test_candidate_check.py"],
+  "drill_manifest_sha256": "d0d619b7059fb0aeaa8743c9f0b0910de4f9f29856bdc97cae4392c48f85643b",
+  "signal": "SIGTERM",
+  "signal_at_utc": "2026-12-11T11:25:06.862628+00:00",
+  "original_runner_exit_code": 1,
+  "observed": "保护测试容器收到停止信号后退出。外层等候 90 秒超时，候选程序仍在等待锁，Docker 子进程已结束。候选记录保持 RUNNING。",
+  "original_drill_report_sha256": "333dfd8622e8c3bb1cd32bd21fb4012838cd7444bc2b8ccfa7bc310d9fd4dcae",
+  "original_candidate_record_sha256": "6ca291a9bb6ecc92f206e90fab482b65f90ce5a0e68950957c32b3c69567cb2f",
+  "manual_close": {
+    "status": "MANUAL_CLOSE",
+    "checked_at_utc": "2026-12-11T11:28:09.896647+00:00",
+    "only_verified_owned_pid_stopped": true,
+    "release_refused": true,
+    "lock_released": true,
+    "no_tagged_containers": true,
+    "no_tagged_networks": true,
+    "formal_runtime_unchanged_during_close": true,
+    "report_sha256": "43d22be06c98c077a9e7c7855beab8738470584c047b07f70ceb32b54e3fd3d7"
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "scope": "SERVER_FULL_RUN_TERMINAL_AND_OVERTIME_TARGETED_RECHECK",
+  "revision": "fba37dfeb00b1640d82173c4b51fd5bcc9df3b2e",
+  "source_count": 1120,
+  "source_manifest_sha256": "fbd8f850ef7db012c4156aa3d56833231e22ac4396cd4159a92ed50e6ebb9941",
+  "backend": {
+    "server_directory": "/opt/hrms-release-backups/combined-fba37dfe-r1",
+    "status": "FAIL",
+    "exit_code": 1,
+    "failed_stage": "api-full",
+    "first_mode": "development",
+    "first_mode_passed": 4566,
+    "first_mode_failed": 2,
+    "production_executed": false,
+    "failed_cases": [
+      "tests/test_browser_punch_import_waiting_access.py::test_browser_import_rechecks_access_after_real_source_wait[none]",
+      "tests/test_overtime_cap.py::test_cap_independent_transactions_wait_and_do_not_overbook"
+    ],
+    "api_image": "sha256:b2feb73880fd0be208d6613c99c69abf376686f803ba9f5a29a1d1b23d376d48",
+    "raw_log_sha256": "94a9676d2877fd42109fa5610567863302a05a6e200e3167a34b933b72855e90",
+    "server_status_sha256": "daa02ddebea8b7d5d152ffcdc249fa50f81c2a3ccae6e003f64f3c20a60e123f",
+    "source_files_unchanged": 1120,
+    "temporary_resources_cleaned": true,
+    "daily_container_versions_starts_and_ports_unchanged": true,
+    "finished_at_utc": "2026-12-10T18:54:41.674481+00:00"
+  },
+  "independent_web": {
+    "server_directory": "/opt/hrms-release-backups/web-only-fba37dfe-r1",
+    "status": "FAIL",
+    "exit_code": 1,
+    "failed_stage": "web-full",
+    "test_files_passed": 137,
+    "test_files_failed": 1,
+    "tests_passed": 1126,
+    "tests_failed": 1,
+    "failed_case": "src/test/payroll-documents-transport.test.ts > 登记响应没有读完整时提示回读本次凭据，不当作确定未保存",
+    "reason": "工资登记返回 201 后未能读取完整凭据。统一请求处理返回通用提示，工资原件登记页因此无法进入原本的同次重试流程。",
+    "builder_image": "sha256:daeff93ca074d5d575b9edd40e19ab77ae3ed285399dccac3edb5d4c6135b2ca",
+    "raw_log_sha256": "86f95934573f2a5346b8d70ea64e6b2e0b4d8c9b5545f3bbd32398b697ac5c61",
+    "server_status_sha256": "b1f6c5a376df16735a586e5fbde3a4583a042bba4b55d8f790f10056eb0f550a",
+    "temporary_resources_cleaned": true,
+    "finished_at_utc": "2026-12-10T19:12:27.076196+00:00"
+  },
+  "overtime_targeted_recheck": {
+    "server_directory": "/opt/hrms-release-backups/overtime-constant-date-20261211-r1",
+    "scope": "ONE_ORIGINAL_AND_ADJUSTED_TEST_PER_MODE",
+    "runner_exit_code": 0,
+    "original_test_sha256": "e7e33b9d33184bc84737f6774f14b817fe24f1873d6fac0e46753900a04d7191",
+    "adjusted_test_sha256": "0f03ba415f04052635525f5f6d9a96bdb18f39c8ef36233170585ac46fe5d0be",
+    "change": "只把检查日期固定在上海时间 12 月 6 日，使原测试申请的 12 月 7 日始终是未来。生产代码与并发请求断言保持。",
+    "original": {
+      "development": {"exit_code": 1, "rule_enable_http_status": 404, "log_sha256": "e7e2c3c9dd1c0e0bae407b234bb44813e447d3e68b78836bdcb282aaf9f5b645"},
+      "production": {"exit_code": 1, "rule_enable_http_status": 404, "log_sha256": "8501282ca4d122f7fff4590a63c0a5eb817fd946033503d49b5a141fc1fa4885"}
+    },
+    "adjusted": {
+      "development": {"exit_code": 0, "tests_passed": 1, "log_sha256": "5f39b23df16bbad2202d3d357282a3fd66b7f6d818b3fe97b1032222ce5ab9da"},
+      "production": {"exit_code": 0, "tests_passed": 1, "log_sha256": "ecb8c2cda1a74ff2899fd1ab52d66d0fad30b3d22c13a75406ddafe9eb3f8d00"}
+    },
+    "original_failure_detail": "测试固定日期已经过去，合成资料在这天没有日报，管理员启用规则时返回待核对。两个并发申请尚未发出。",
+    "adjusted_verified": ["实际数据库锁等待", "两笔并发申请分别返回 201 和 409", "独立读取只保留一条待审批申请和 120 分钟"],
+    "temporary_resources_cleaned": true
+  },
+  "payroll_document_targeted_recheck": {
+    "change_revision": "4c0a285274edeacaa94507434aec09e7ddea4abd",
+    "server_directory": "/opt/hrms-release-backups/payroll-receipt-web-20261211-r1",
+    "scope": "TWO_CHANGED_WEB_FILES_ON_AUDITED_BUILDER",
+    "status": "PASS",
+    "exit_code": 0,
+    "test_files_passed": 2,
+    "tests_passed": 21,
+    "changed_file_sha256": {
+      "apps/web/src/api/payroll-source-documents.ts": "3882a733d438c7fcebcc1937ae748d1f1f46825aae4094745b029d8db781e324",
+      "apps/web/src/test/payroll-documents-transport.test.ts": "1b8dc7ba5c94cd0af36ea9952d6d936c305a3d34595572d3d49a77ea6d719c71"
+    },
+    "raw_log_sha256": "2f4f812f9407ad89cbedbc96c300778dd992a6048a47a8825ae64e0075b9d30b",
+    "temporary_resources_cleaned": true
+  },
+  "training_save_wording_targeted_recheck": {
+    "change_revision": "4c0a285274edeacaa94507434aec09e7ddea4abd",
+    "server_directory": "/opt/hrms-release-backups/training-wording-20261211-r1",
+    "scope": "TWO_CHANGED_WEB_FILES_ON_AUDITED_BUILDER",
+    "status": "PASS",
+    "exit_code": 0,
+    "test_files_passed": 1,
+    "tests_passed": 10,
+    "web_build": "PASS",
+    "changed_file_sha256": {
+      "apps/web/src/pages/TrainingPage.tsx": "c56e303581696722f4e1688cf65adbafd8d8488338c3930f58d6f24acfb039ef",
+      "apps/web/src/test/training-approval.test.tsx": "9bc56f75715108bf49c915dd277426de22d087f04c3e5a027c72863a501aeb0a"
+    },
+    "raw_log_sha256": "6e673256b5b12145301273c38495fd800e1bd56cccbf5e9b67a4e2a3c274ca21",
+    "temporary_resources_cleaned": true
+  },
+  "automatic_activation": false,
+  "release_ready": false
+}
