@@ -8,9 +8,10 @@ import pytest_asyncio
 from sqlalchemy import delete, select, update
 
 from app.models.attendance import AttendanceShift, DailyAttendance, HolidayCalendar, LeaveQuota, LeaveType, OvertimeRule, PunchRecord, ShiftSchedule
-from app.models.payroll import PayrollDetail, SalaryItem
+from app.models.payroll import PayrollDetail, PayslipIssue, SalaryItem
 from app.models.rule_version import AttendanceRuleVersion, OvertimeExecutionEvent
 from app.services.payroll_overtime_compensation import verified_compensation_views
+from tests.rbac_client import patch_user
 from tests.test_annual_payroll_api import annual_api, plan, trial  # noqa: F401
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
@@ -71,7 +72,7 @@ async def overtime_case(rates_case):
         yield case
 
 
-async def enable(case, date_number, mode, ratio, kind='workday'):
+async def enable(case, date_number, mode, ratio, kind='workday', *, min_minutes=30):
     if mode == 'compensatory':
         # 标准工时下只有休息日加班可转调休。真实安排休息班，再按一小时打卡。
         kind = 'restday'
@@ -89,7 +90,7 @@ async def enable(case, date_number, mode, ratio, kind='workday'):
         assign = await case.a.post('/api/v1/attendance/schedule/assign', json={'items':[
             dict(employee_id=case.eid,work_date=day(date_number).isoformat(),shift_id=shift_id)]})
         assert assign.status_code == 200, assign.text
-    fields = values(rule_type=kind, pay_mode=mode, ratio=Decimal(ratio), compensatory_ratio=Decimal('1'),
+    fields = values(rule_type=kind, pay_mode=mode, ratio=Decimal(ratio), compensatory_ratio=Decimal('1'), min_minutes=min_minutes,
                     min_apply_hours=Decimal('0'), scope_values=f'[{case.eid}]')
     async with case.factory() as db:
         source = OvertimeRule(code=f'{case.ot_prefix}_{date_number}', name='分日补偿核对', **fields)
@@ -127,14 +128,19 @@ async def test_specialist_adopts_multiplier_only_on_its_effective_day_and_keeps_
         regular_shift = await db.scalar(select(ShiftSchedule.shift_id).where(
             ShiftSchedule.employee_id == case.eid, ShiftSchedule.work_date == day(16)))
         await db.execute(update(PunchRecord).where(PunchRecord.employee_id == case.eid,
+            PunchRecord.work_date == day(3), PunchRecord.punch_type == 'punch_out').values(punch_minute=1110))
+        await db.execute(update(PunchRecord).where(PunchRecord.employee_id == case.eid,
             PunchRecord.work_date == day(17), PunchRecord.punch_type == 'punch_out').values(punch_minute=1140))
         await db.commit()
-    await assign(case, [(17, regular_shift)])
+    await assign(case, [(3, regular_shift), (17, regular_shift)])
     await save_salary(case, 3, '17400')
+    minimum_rule = await enable(case, 3, 'ot_pay', '2', min_minutes=60)
     version = await enable(case, 16, 'ot_pay', '2.5')
     await recalculate_attendance(case)
     for number in (2, 16, 17):
         assert (await result_day(case, number)).workday_ot_minutes == 60
+    no_pay = await result_day(case, 3)
+    assert no_pay.workday_ot_minutes == 0 and no_pay.overtime_basis['raw_minutes'] == 30
 
     specialist = await payroll_specialist(case)
     calculated = await trial(case, client=specialist)
@@ -142,12 +148,27 @@ async def test_specialist_adopts_multiplier_only_on_its_effective_day_and_keeps_
     draft = await statement(case)
     basis = draft['detail']['salary_rate_basis']
     assert [row['start'] for row in basis['segments']] == ['2026-11-01', '2026-11-03']
-    [choice] = basis['overtime_compensation']
+    below_minimum, choice = basis['overtime_compensation']
+    assert (below_minimum['day'], below_minimum['version_id'], below_minimum['effective_minutes']) == (
+        '2026-11-03', minimum_rule['id'], 0)
     assert (choice['day'], choice['version_id'], choice['profile_id'], Decimal(choice['ratio'])) == (
         '2026-11-16', version['id'], basis['segments'][1]['profile_id'], Decimal('2.5'))
     # 2 日 50×1.5，16 日 100×2.5，17 日恢复默认倍率 100×1.5。
     assert draft['lines']['MINUTES']['amount'] == 180
     assert draft['lines']['WORK_OT']['amount'] == draft['lines']['ALL_PAY']['amount'] == 475
+    task_detail_path = f'/api/v1/payroll/tasks/{case.tids[0]}/details'
+    detail_path = f"/api/v1/payroll/details/{draft['detail']['id']}"
+    expected = [
+        {'day': '2026-11-03', 'scene': 'workday', 'effective_minutes': 0,
+         'pay_mode': 'ot_pay', 'ratio': below_minimum['ratio']},
+        {'day': '2026-11-16', 'scene': 'workday', 'effective_minutes': 60,
+         'pay_mode': 'ot_pay', 'ratio': choice['ratio']},
+    ]
+    review = await specialist.get(task_detail_path)
+    assert review.status_code == 200
+    row, = review.json()['items']
+    assert row['salary_rate_explanation']['overtime_compensation'] == expected
+
     lock_path = f'/api/v1/payroll/tasks/{case.tids[0]}/lock'
     saved = await specialist.post(lock_path, json={})
     assert saved.status_code == 200, saved.text
@@ -161,10 +182,36 @@ async def test_specialist_adopts_multiplier_only_on_its_effective_day_and_keeps_
     assert repeated.status_code == 200 and repeated.json()['idempotent'] is True
     reader, signed_in = await case.login()
     assert signed_in.status_code == 200
-    readback = await reader.get(f"/api/v1/payroll/details/{original['detail']['id']}")
+    readback = await reader.get(detail_path)
     assert readback.status_code == 200 and readback.json()['status'] == 'locked'
+    assert readback.json()['salary_rate_explanation']['overtime_compensation'] == expected
     assert Decimal(next(row['amount'] for row in readback.json()['items'] if row['code'] == 'WORK_OT')) == 475
     assert await statement(case) == original
+
+    hidden = await role_login(case, ['payroll:read'], {'payroll:view_amount': {'approval': 'visible'}})
+    restricted_detail = await hidden.get(detail_path)
+    restricted_task = await hidden.get(task_detail_path)
+    assert restricted_detail.status_code == restricted_task.status_code == 200
+    hidden_row, = restricted_task.json()['items']
+    for restricted in (restricted_detail.json(), hidden_row):
+        assert restricted['gross_pay'] == '***'
+        assert 'overtime_compensation' not in (restricted['salary_rate_explanation'] or {})
+
+    detail_id = draft['detail']['id']
+    try:
+        assert (await case.a.post(detail_path + '/payslip')).status_code == 201
+        assert (await patch_user(case.a, case.uid, {'employee_id': case.eid})).status_code == 200
+        try:
+            employee = await role_login(case, ['portal:access'], {})
+            payslip = await employee.get(f'/api/v1/payroll/my/payslips/{detail_id}')
+            assert payslip.status_code == 200
+            assert 'overtime_compensation' not in (payslip.json()['salary_rate_explanation'] or {})
+        finally:
+            assert (await patch_user(case.a, case.uid, {'clear_employee': True})).status_code == 200
+    finally:
+        async with case.factory() as db:
+            await db.execute(delete(PayslipIssue).where(PayslipIssue.detail_id == detail_id))
+            await db.commit()
 
 
 async def test_specialist_locks_natural_annual_month_using_each_overtime_days_salary(annual_api):
@@ -207,6 +254,7 @@ async def test_specialist_locks_natural_annual_month_using_each_overtime_days_sa
     readback = await specialist.get(f"/api/v1/payroll/details/{locked['detail']['id']}")
     assert readback.status_code == 200 and readback.json()['status'] == 'locked'
     assert Decimal(readback.json()['gross_pay']) == amount
+    assert 'overtime_compensation' not in (readback.json()['salary_rate_explanation'] or {})
 
 
 async def test_compensated_rest_day_excluded_and_later_workday_paid_at_changed_hourly_rate(overtime_case):
@@ -232,6 +280,13 @@ async def test_compensated_rest_day_excluded_and_later_workday_paid_at_changed_h
     assert (await lock(case)).status_code == 200
     locked = await statement(case)
     assert locked['tax']
+    detail = await case.a.get(f"/api/v1/payroll/details/{locked['detail']['id']}")
+    assert detail.status_code == 200
+    records = detail.json()['salary_rate_explanation']['overtime_compensation']
+    assert [(item['day'], item['scene'], item['pay_mode'], Decimal(item['ratio'])) for item in records] == [
+        ('2026-11-02', 'restday', 'compensatory', Decimal('1')),
+        ('2026-11-16', 'workday', 'ot_pay', Decimal('2.5')),
+    ]
     # 已锁工资采用了调休。将同一天改成原工作班、让它按默认规则付费，也必须先核对。
     async with case.factory() as db:
         shift = await db.scalar(select(ShiftSchedule.shift_id).where(ShiftSchedule.employee_id == case.eid,

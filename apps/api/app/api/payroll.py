@@ -34,9 +34,10 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden, NotFound
 from app.core.login_access import current_login
 from app.services.employee_access import employee_access
-from app.services.field_visibility import payroll_management_view, require_visible
+from app.services.field_visibility import field_mode, payroll_management_view, require_visible
 from app.services.exempt_attendance_result import payroll_explanation
 from app.services.payroll_rate_segments import explanation as salary_rate_explanation
+from app.services.payroll_rate_segments import management_explanation as salary_management_explanation
 from app.services.piecework import explanation as piecework_explanation
 from app.services.secondment import has_split_windows, require_whole_payroll, split_payroll_predicate
 from app.models.attendance import DailyAttendance
@@ -1407,7 +1408,8 @@ async def get_detail(
         "attendance_period": statement_dates(detail),
         "attendance_explanation": payroll_explanation(detail),
         "piecework_explanation": piecework_explanation(detail),
-        "salary_rate_explanation": salary_rate_explanation(detail),
+        "salary_rate_explanation": salary_management_explanation(
+            detail, include_overtime=field_mode(principal, 'payroll:view_amount', 'payroll') == 'visible'),
         "annual_explanation": annual_explanation(detail),
         "net_pay": str(detail.net_pay),
         "final_net_pay": str(final_net),
@@ -1802,13 +1804,15 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
         total_net=str(task.total_net),total_tax=str(task.total_tax),count=total,adjustments=[count,last],
         insurance_reviews=messages, issued_count=issued_count))
     values=[]
+    include_overtime = field_mode(principal, 'payroll:view_amount', 'payroll') == 'visible'
     for detail,employee,payslip_issued in rows:
         adjustments=[r.amount for r in adjustment_rows if r.detail_id==detail.id]
         values.append(dict(id=detail.id,employee_id=employee.id,employee_no=employee.employee_no,employee_name=employee.name,
             insurance_needs_refresh=employee.id in messages,insurance_message=messages.get(employee.id),
             period=detail.period,status=detail.status,gross_pay=str(detail.gross_pay),tax=str(detail.tax),net_pay=str(detail.net_pay),
             final_net_pay=str(net_after_adjustments(detail.net_pay,adjustments)),annual_explanation=annual_explanation(detail),
-            attendance_period=statement_dates(detail),salary_rate_explanation=salary_rate_explanation(detail),
+            attendance_period=statement_dates(detail),
+            salary_rate_explanation=salary_management_explanation(detail, include_overtime=include_overtime),
             payslip_issued=payslip_issued,
             items=[dict(name=r.item_name,amount=str(r.amount),item_type=r.item_type) for r in item_rows if r.detail_id==detail.id]))
     return payroll_management_view(dict(task_id=task_id,total=total,read_token=token,items=values),principal)

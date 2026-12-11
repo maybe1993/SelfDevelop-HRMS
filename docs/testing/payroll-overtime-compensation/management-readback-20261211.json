@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "scope": "MANAGEMENT_OVERTIME_READBACK_TARGETED_BACKEND",
+  "base_revision": "916fe00870eb5364910be0135d824e40b2e4bf95",
+  "base_api_image": "sha256:bf291662a73e671e7c1fc1cd66dd11ba98ccf75fea03e2be217cfe3a0287dbd8",
+  "server_directory": "/opt/hrms-release-backups/payroll-overtime-readback-zero-20261211-r2",
+  "changed_files_sha256": {
+    "apps/api/app/api/payroll.py": "668e1e89a08692fced340bc3db8e51031e76fd45b102b05919a8ed8686590944",
+    "apps/api/app/services/payroll_rate_segments.py": "33c4f8d0cca7464f6afb416cf49a23578bf7b45e00d23f8c6ced1722d0cf7b8d",
+    "apps/api/tests/test_payroll_overtime_compensation.py": "4a1921eee93cca71c6bdb8be56d6c8846f83d4c67446208fdb7b499efc67c413"
+  },
+  "prior_targeted_backend": {
+    "server_directory": "/opt/hrms-release-backups/payroll-and-wording-20261211-r1",
+    "development_tests_passed": 10,
+    "production_tests_passed": 10,
+    "independent_review_observation": "已有倍率但计入 0 分钟的排班日应能查到；第一轮没有覆盖这项边界。"
+  },
+  "development": {"exit_code": 0, "tests_passed": 10, "log_sha256": "c4cbde627c9cad70689b9eb868c7bcf23ed7dba35d0db8e21173a9b758ddac22"},
+  "production": {"exit_code": 0, "tests_passed": 10, "log_sha256": "acd13b963bc1b46d6f60d6c903ba6aef2744f2efa78822c2c21494478decdd14"},
+  "observations": [
+    "合成工作日打卡延后 30 分钟，低于 60 分钟起算要求，工资明细读回 0 分钟和当天采用的 2 倍规则。",
+    "另一工作日的 60 分钟仍按 2.5 倍读取。三日共付费 180 分钟，加班费合计 475 元。",
+    "锁定后更改调薪和日别规则，独立登录仍读回原加班记录、金额和个税，锁定重试不重复。",
+    "只可阅读工资但没有工资金额权限的账号不收到逐日倍率；审批场景权限不通用。",
+    "员工已发工资条沿用原说明；旧记录缺少的倍率不推算。"
+  ],
+  "source_files_unchanged_during_check": true,
+  "temporary_resources_cleaned": true,
+  "full_suite_passed": false,
+  "safari_exercised": false
+}

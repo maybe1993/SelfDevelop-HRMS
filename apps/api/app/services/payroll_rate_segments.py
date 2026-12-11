@@ -13,7 +13,7 @@ from app.services.payroll_inputs import aggregate_attendance
 from app.services.payroll_dst_attendance import POLICY as FIXED_ATTENDANCE_POLICY
 from app.services.payroll_segment_proration import POLICY as DAY_SALARY_POLICY, AMOUNT, REVIEW, GROSS, DEDUCTION, FORMULA_ROUNDING, daily_part, payment_parts
 from app.services.payroll_basis import OVERTIME_MULTIPLIERS
-from app.services.payroll_overtime_compensation import SCENES, check_records, compensation
+from app.services.payroll_overtime_compensation import SCENES, check_records, compensation, decimal_ratio
 from app.services.payroll_insurance import PayrollBasisError, daily_rate, hourly_rate, q2
 
 
@@ -216,6 +216,38 @@ def explanation(detail):
     result = {'workdays': days, 'weighted_monthly': str(weighted), 'segments': public}
     if notice: result['attendance_proration'] = 'by_effective_date'
     return result
+
+
+def management_explanation(detail, *, include_overtime):
+    """在薪资管理明细中回看工资留存的倍率与办理方式。"""
+    result = explanation(detail)
+    basis = detail.salary_rate_basis
+    if not include_overtime or not isinstance(basis, dict):
+        return result
+    choices = basis.get('overtime_compensation')
+    if not isinstance(choices, list):
+        return result
+
+    overtime = []
+    for entry in choices:
+        if not isinstance(entry, dict):
+            continue
+        scene, mode = entry.get('scene'), entry.get('pay_mode')
+        minutes = entry.get('effective_minutes')
+        if (scene not in SCENES or mode not in ('ot_pay', 'compensatory')
+                or type(minutes) is not int or minutes < 0):
+            continue
+        try:
+            day = date.fromisoformat(entry['day']).isoformat()
+            key = 'ratio' if mode == 'ot_pay' else 'compensatory_ratio'
+            ratio = decimal_ratio(entry.get(key))
+        except (KeyError, TypeError, ValueError, PayrollBasisError):
+            continue
+        overtime.append(dict(day=day, scene=scene, effective_minutes=minutes, pay_mode=mode, ratio=str(ratio)))
+
+    if not overtime:
+        return result
+    return {**(result or {'segments': []}), 'overtime_compensation': overtime}
 
 
 async def disputed_basis(db, employee_id, basis):
