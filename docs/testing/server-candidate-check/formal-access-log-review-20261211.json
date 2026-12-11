@@ -1,0 +1,64 @@
+{
+  "status": "FINDINGS_OPEN",
+  "scope": "FORMAL_0091_READ_ONLY_SAMPLE_AND_CANDIDATE_FIX_PREPARATION",
+  "formal_schema": "0091_attendance_period_review",
+  "formal_health": {
+    "healthz": 200,
+    "readyz": 200
+  },
+  "formal_entry_port": 8080,
+  "legacy_18091_listening": false,
+  "api_web_database_cache_publish_own_ports": false,
+  "five_formal_services_running_and_restart_unless_stopped": true,
+  "backup_and_recovery_directories": "The project backup parent and the single-site recovery directory both had mode 0700, were root-owned, and were not symbolic links.",
+  "individual_backup_copies_and_recovery_targets_reverified": false,
+  "host_admin_login_policy": "OWNER_REVIEW_REQUIRED",
+  "host_login_configuration_changed": false,
+  "logs_sample": {
+    "api_lines": 2000,
+    "api_json_lines": 1000,
+    "api_sensitive_field_or_token_shape_matches": 0,
+    "proxy_lines": 2000,
+    "proxy_credential_shape_matches_in_request_query": 8,
+    "proxy_matches_in_referrer_or_user_agent": 0,
+    "credential_authenticity_or_validity_checked": false,
+    "raw_values_or_logs_exported": false
+  },
+  "candidate_revision": "bf68d1ab44d5cfdba617a1292cbf268aabc3cb78",
+  "candidate_source_manifest_sha256": "00fc462be6a34dc35a13ef715227c82eb5d6dc1031ed39166a0b7a152f93829d",
+  "candidate_fix": "入口只记录请求编号、访问分类、状态和用时，静态站不重复记录访问网址，后台记录路由模板并关闭重复的原始访问日志。",
+  "candidate_runtime_verification": {
+    "status": "PASS",
+    "scope": "ISOLATED_ACCESS_LOGS",
+    "first_run": {
+      "status": "FAIL",
+      "check": "spa_matches_home",
+      "cleanup_verified": true,
+      "retest_change": "Only made the synthetic static directory and index readable by Nginx workers."
+    },
+    "initial_retest": {
+      "status": "PASS",
+      "revision": "bf68d1ab44d5cfdba617a1292cbf268aabc3cb78",
+      "receipt_sha256": "a266ed2f99c11c2a8e6133f3eca7f0dd0064febded039599456d44164785fc46",
+      "cleanup_verified": true
+    },
+    "current_configuration": {
+      "revision": "37ae50ff16c38a4e57e31719fc9c726e4bcc4040",
+      "source_manifest_sha256": "a94ca5bb5384921fe1b94f67e7dc127a495f124b3a40b2fa2608c8af479efb2d",
+      "entry_configuration_sha256": "d342877ed3388d5ad16c7be84fc07a31b521fe54db36cf6e363c534550c7c4f2",
+      "api_image": "sha256:6457a8f54e7646164e09a7aae2de20f05cc31d7e5d4ce97ff567788ad5e21e4e",
+      "api_and_static_configuration_bytes_match_prior_round": true,
+      "receipt_sha256": "ff5f757c0bedbcf1eb6e36cf21bda56f221d44fb2fcd602761f32d21cac031f5",
+      "http_checks": 7,
+      "entry_log_records": 5,
+      "api_request_correlations": 3,
+      "health_request_ids_verified": 2,
+      "synthetic_request_data_retained_in_access_logs": false,
+      "temporary_resources_cleaned": true
+    },
+    "independent_review": "GPT-6.2 Astra Medium 核对入口、静态站、API、请求编号和验收范围，发现健康检查原先未覆盖外部请求编号，已在新一轮补齐。",
+    "error_logs_and_exception_stack_scope": "UNVERIFIED",
+    "all_logs_compliance_proven": false
+  },
+  "formal_rollout_and_old_log_or_credential_disposition": "PENDING"
+}
