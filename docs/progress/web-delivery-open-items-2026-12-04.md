@@ -2,6 +2,14 @@
 
 以 `e7d37a9c` 冻结的 [原待办](project-todo.md#剩余事项) 为底，保留全部编号及原工作包。代码栏表示该提交中可查的入口。服务器和 Safari 栏只填写有回执的版本与操作。报告中的测试版本可能在独立分支构建，括号内的提交号随原回执保留。本次仅核对仓库现有资料。未找到证据的事项仍待核对。业务验收按业务负责人确认的结果登记，原 47 项数目和 `H2-04 PARTIAL` 不变。 [主计划和 Gate 4](../project-master-plan.md) · [原需求对应](remaining-requirements-map-2026-11-29.md)
 
+## 12 月 12 日新增检查记录
+
+| 事项 | 新增证据 | 仍需完成 |
+| --- | --- | --- |
+| PAY-01、PAY-02 | 独立开发分支已有病假基数、工龄和地区分档。两种服务器设置各通过 7 项，其中 4 项检查病假配置。记录员工每个工资月是否已开始试算的独立检查两种设置各 18 项通过。Astra 已逐项复核两批证据。 [病假配置回执](../testing/payroll-demo-reconciliation/payroll-sick-config-c7d20bec.json) · [试算记录回执](../testing/payroll-demo-reconciliation/payroll-month-start-5e94ff27.json) | 新增的按病假发生日取社保参保地、病假差额和按人重开预检已进入隔离测试。接入正常算薪、重开及重新锁定，核对角色、旧资料、原工资条和付款差额。 |
+| UX-01、UAT-03 | 最新候选 13 份网页文件共 85 项服务器专项通过，涉及登录、申请、花名册、合同、社保、工资和审批提示。 [网页专项](../testing/plain-language/desktop-u6-web-a7a69108.json) | 50 条样本的 Safari 实测及整套网页验收待收齐。 |
+| UAT-02、UAT-04 | 最新候选的两个测试档位和整套检查已准备。前一版的整套检查继续，后续按服务器队列启动。 [20 人和 200 人测试准备](../testing/portal-capacity-latency/baseline-a7a69108-staged.json) | 记录最新版实际完成结果，继续 Safari、正式发布和业务签认。 |
+
 ## 12 月 11 日新增检查记录
 
 | 原编号 | 新增证据 | 仍需完成 |
