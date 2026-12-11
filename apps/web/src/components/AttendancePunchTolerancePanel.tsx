@@ -9,6 +9,7 @@ import { ErrorState } from './States'
 const base = '/v1/attendance/settings/punch-tolerances'
 const statuses = { draft: '草稿', active: '已启用', inactive: '已停用' }
 const actions = { activate: '启用规则', deactivate: '停用规则' }
+const maxDays = 366
 
 interface Draft {
   name: string
@@ -41,9 +42,13 @@ function dateStamp(value?: string) {
   return Number.isFinite(stamp) && date.toISOString().slice(0, 10) === value ? stamp : NaN
 }
 
+function rangeDays(startDate?: string, endDate?: string) {
+  return (dateStamp(endDate) - dateStamp(startDate)) / 86_400_000 + 1
+}
+
 function eligiblePath(startDate?: string, endDate?: string) {
-  const days = (dateStamp(endDate) - dateStamp(startDate)) / 86_400_000
-  return days >= 0 && days < 366 ? `${base}/eligible-employees?start_date=${startDate}&end_date=${endDate}` : null
+  const days = rangeDays(startDate, endDate)
+  return days >= 1 && days <= maxDays ? `${base}/eligible-employees?start_date=${startDate}&end_date=${endDate}` : null
 }
 
 function isRule(rule: Rule | null | undefined): rule is Rule {
@@ -68,15 +73,19 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
   const [loadError, setLoadError] = useState<unknown>(null)
   const [editing, setEditing] = useState(false)
   const [operation, setOperation] = useState<{ row: Rule; action: keyof typeof actions } | null>(null)
+  const [reason, setReason] = useState('')
+  const [reasonRequired, setReasonRequired] = useState(false)
   const [busy, setBusy] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [eligible, setEligible] = useState<EligibleEmployees | null>(null)
   const [eligibleAttempt, setEligibleAttempt] = useState(0)
   const [draftForm] = Form.useForm<Draft>()
-  const [actionForm] = Form.useForm<{ reason: string }>()
   const startDate = Form.useWatch('start_date', draftForm)
   const endDate = Form.useWatch('end_date', draftForm)
   const employeePath = eligiblePath(startDate, endDate)
+  const days = rangeDays(startDate, endDate)
+  const rangeError = days < 1 ? '结束日期不能早于开始日期。'
+    : days > maxDays ? `适用排班日期最多 ${maxDays} 天。` : undefined
   const eligibleSequence = useRef(0)
   const loadSequence = useRef(0)
   const writing = useRef(false)
@@ -154,7 +163,8 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
         setEditing(false)
         message.success('草稿已保存，可以另行启用。')
       } else {
-        actionForm.resetFields()
+        setReason('')
+        setReasonRequired(false)
         setOperation(null)
         message.success(status === 'active' ? '宽限规则已启用。' : '宽限规则已停用。')
       }
@@ -176,11 +186,14 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
   }
 
   async function saveOperation() {
-    const values = await actionForm.validateFields().catch(() => null)
-    if (values && operation && access.can('calculate')) {
-      const { row, action } = operation
-      await save(`${base}/${row.id}/${action}`, { reason: values.reason.trim() }, action === 'activate' ? 'active' : 'inactive', row.id)
+    if (!operation || !access.can('calculate')) return
+    const trimmedReason = reason.trim()
+    if (!trimmedReason) {
+      setReasonRequired(true)
+      return
     }
+    const { row, action } = operation
+    await save(`${base}/${row.id}/${action}`, { reason: trimmedReason }, action === 'activate' ? 'active' : 'inactive', row.id)
   }
 
   return <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -202,7 +215,7 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
             if (row.status === 'inactive') return null
             const action = row.status === 'draft' ? 'activate' : 'deactivate'
             return <AttendanceWriteButton operation="calculate" disabled={!ready || busy}
-              onClick={() => { actionForm.resetFields(); setSaveError(''); setOperation({ row, action }) }}>{actions[action]}</AttendanceWriteButton>
+              onClick={() => { setReason(''); setReasonRequired(false); setSaveError(''); setOperation({ row, action }) }}>{actions[action]}</AttendanceWriteButton>
           } }] : []),
         ]} />}
     <AttendanceWriteModal title="新建宽限规则" open={editing} onOk={() => void saveDraft()}
@@ -225,17 +238,13 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
             if (value && !Number.isFinite(dateStamp(value))) throw new Error('请选择有效的开始日期。')
           },
         }]}><Input type="date" /></Form.Item>
-        <Form.Item name="end_date" label="排班结束日期" extra="起止日期都计入，最多 366 天。" dependencies={['start_date']}
-          rules={[{ required: true, message: '请选择结束日期。' }, ({ getFieldValue }) => ({
+        <Form.Item name="end_date" label="排班结束日期" extra={`起止日期都计入，最多 ${maxDays} 天。`}
+          validateStatus={rangeError ? 'error' : undefined} help={rangeError}
+          rules={[{ required: true, message: '请选择结束日期。' }, {
             validator: async (_, value?: string) => {
-              if (!value) return
-              const end = dateStamp(value)
-              if (!Number.isFinite(end)) throw new Error('请选择有效的结束日期。')
-              const start = dateStamp(getFieldValue('start_date'))
-              if (end < start) throw new Error('结束日期不能早于开始日期。')
-              if ((end - start) / 86_400_000 >= 366) throw new Error('适用排班日期最多 366 天。')
+              if (value && !Number.isFinite(dateStamp(value))) throw new Error('请选择有效的结束日期。')
             },
-          })]}><Input type="date" /></Form.Item>
+          }]}><Input type="date" /></Form.Item>
         {selection?.state === 'error' && <Alert type="error" showIcon message={selection.message}
           style={{ marginBottom: 16 }} action={<Button size="small" onClick={refreshEmployees}>重新加载员工名单</Button>} />}
         <Form.Item name="employee_ids" label="适用员工"
@@ -265,9 +274,15 @@ export function AttendancePunchTolerancePanel({ employees, candidatesReady, refr
         {operation.row.name}，{names(operation.row)}，{operation.row.start_date} 至 {operation.row.end_date}
       </Typography.Paragraph>}
       {saveError && operation && <Alert type="error" showIcon message={saveError} style={{ marginBottom: 16 }} />}
-      <Form form={actionForm} name="punch-tolerance-action" layout="vertical" disabled={busy}>
-        <Form.Item name="reason" label="操作原因" rules={[{ required: true, whitespace: true, message: '请填写操作原因。' }]}>
-          <Input.TextArea maxLength={300} />
+      <Form layout="vertical">
+        <Form.Item label="操作原因" htmlFor="punch-tolerance-action-reason" required
+          validateStatus={reasonRequired ? 'error' : undefined} help={reasonRequired ? '请填写操作原因。' : undefined}>
+          <Input.TextArea id="punch-tolerance-action-reason" maxLength={300} disabled={busy}
+            aria-required="true" aria-invalid={reasonRequired} value={reason}
+            onChange={event => {
+              setReason(event.target.value)
+              if (event.target.value.trim()) setReasonRequired(false)
+            }} />
         </Form.Item>
       </Form>
     </AttendanceWriteModal>
