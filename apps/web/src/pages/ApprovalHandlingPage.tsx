@@ -24,7 +24,7 @@ const actions: Record<string, string> = {
 }
 const explain: Record<HandlingAction, string> = {
   approve: '按当前步骤同意这份申请。', reject: '将这份申请驳回给发起人。',
-  return: '退到上一步重新办理。如果这是第一个人工步骤，将退回给发起人。',
+  return: '按这次申请实际走过的流程，交给上一步的审批人重新审批。上一步有并行审批时，各相关步骤都要重审。没有可退回的审批步骤时，退给申请人修改后重新提交。原审批记录会保留。',
   transfer: '由所选人员接替这一项待办。',
   add_before: '所选人员先审批，通过后再由原审批人办理。',
   add_after: '原审批人先办理，通过后再由所选人员审批。',

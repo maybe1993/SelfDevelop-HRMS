@@ -2,6 +2,17 @@
 
 以 `e7d37a9c` 冻结的 [原待办](project-todo.md#剩余事项) 为底，保留全部编号及原工作包。代码栏表示该提交中可查的入口。服务器和 Safari 栏只填写有回执的版本与操作。报告中的测试版本可能在独立分支构建，括号内的提交号随原回执保留。本次仅核对仓库现有资料。未找到证据的事项仍待核对。业务验收按业务负责人确认的结果登记，原 47 项数目和 `H2-04 PARTIAL` 不变。 [主计划和 Gate 4](../project-master-plan.md) · [原需求对应](remaining-requirements-map-2026-11-29.md)
 
+## 12 月 11 日新增检查记录
+
+| 原编号 | 新增证据 | 仍需完成 |
+| --- | --- | --- |
+| RULE-01 | 已确认不同员工可以分别设置宽限，实际时长原样记录，超过宽限才标异常。例如宽限 5 分钟，迟到 5 分钟仍记 5 分钟，迟到 8 分钟记 8 分钟并标异常。[原需求 FR-ATT-06](../requirements/traceability-matrix.md) · [现有日报计算](../../apps/api/app/api/scheduling.py) | 接入按员工和排班日期选规则；在服务器核对同班不同人、已锁结果和现有工资。 |
+| FLOW-01 | 管理员退回提示说明并行步骤会重审、没有前一步时交回申请人。服务器后台两种设置各 3 项、页面 10 项通过。[退回专项](../testing/approval-handling/return-wording-20261211.json) | 继续整合版的 Safari 审批实操及发布核对。 |
+| PAY-01 | 有工资金额查看权限的薪资专员可回看工资已记录的逐日加班倍率和调休比例。服务器核对了不足起算时间的 0 分钟、锁定后回读、金额权限以及原工资条说明。[工资明细检查](../testing/payroll-overtime-compensation/management-readback-20261211.json) | 在同版完成整套检查和 Safari 实操。其余可配置工资参数由公司明确。 |
+| PERIOD-02、SEC-01 | 部门考勤管理员可在本部门发布考勤摘要，收到反馈后更正。部门只读角色独立登录读回新旧版本，后台两种设置各通过 3 项。[部门角色回执](../testing/permissions/attendance-period-department-role-20261211.json) | 继续检查其他待核角色，并完成员工确认、到期名单和按人锁定的同版浏览器实操。 |
+| OPS-01、OPS-04 | 最新 0091 备份已恢复并在副本升级到 0103。中断演练验证了进程退出和发布拒绝。已修复首页日志干扰摘要的误判，正常首页和真实 503 对照均已复验。[升级](../testing/server-candidate-check/0091-to-0103-20261211/isolated-upgrade.json) · [中断](../testing/server-candidate-check/term-drill-recheck-20261211.json) · [首页探测](../testing/server-candidate-check/web-runtime-probe-20261211.json) | 用同版候选继续核对整合发布；分类演练故障前未写入、已有写入两种回退。正式切换与备份保留期另按公司确认结果办理。 |
+| UX-01、UAT-02、UAT-03 | 计件和考勤导入提示、工资明细和共用提示的网页专项共 62 项通过。20 人数据库补测发现，历史候选的慢请求主要集中在取得可用连接的阶段，排队耗时未表现出同样的问题。[网页专项](../testing/plain-language/payroll-and-import-web-20261211.json) · [速度补测](../testing/portal-capacity-latency/asgi-matrix-20261210/db-timing-20261211.json) | 拆分健康检查与新建连接，再在最新候选复测速度。Safari 业务实操和使用人员反馈另行核对。 |
+
 ## 交付基线与优先事项
 
 - **已发布与待发布。** 正式入口的最新归档是 `28148672` / `0091`，8080 沿用原业务库，18091 已停。发布回执中的 Safari 只读操作是管理员查看花名册、员工查看本人申请。`28148672` 后台完整首组 4,245 项通过、9 项失败。`bc72e759` 首组 4,261 项通过、12 项失败，后者的 12 项在 `eef31ca3` 两设置专项通过。`35fb7e9d` 的完整检查有启动记录，冻结点未见同版最终回执。`0091→0100` 的恢复升级是在副本上完成，原 159 张业务表、670 条记录逐字段一致。待交付版在发布前仍须核对同一冻结版本的完整结果、Safari 操作、升级和发布后读回。 [正式切换记录](../testing/single-site-cleanup/README.md) · [完整检查记录](project-todo.md#12-月-4-日服务器检查和计件定价) · [升级回执](../testing/server-candidate-check/0091-to-0100/migration-verification.json)

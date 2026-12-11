@@ -70,6 +70,11 @@ it.each(['reject', 'return', 'transfer', 'add_before', 'add_after'] as const)('%
   await open()
   const label = handlingActions[action]
   fireEvent.click(screen.getByRole('button', { name: label === '转交' ? /转\s*交/ : label }))
+  if (action === 'return') {
+    await waitFor(() => {
+      expect(screen.getByText('按这次申请实际走过的流程，交给上一步的审批人重新审批。上一步有并行审批时，各相关步骤都要重审。没有可退回的审批步骤时，退给申请人修改后重新提交。原审批记录会保留。')).toBeVisible()
+    }, { timeout: 10000 })
+  }
   const confirm = screen.getByRole('button', { name: '确认' + label })
   expect(confirm).toBeDisabled()
   fireEvent.change(screen.getByLabelText('办理原因'), { target: { value: '核对本步骤' } })

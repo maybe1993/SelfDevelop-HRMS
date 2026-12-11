@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "scope": "APPROVAL_RETURN_COPY_AND_THREE_SERVER_WORKFLOWS",
+  "baseline_revision": "916fe00870eb5364910be0135d824e40b2e4bf95",
+  "api_image": "sha256:bf291662a73e671e7c1fc1cd66dd11ba98ccf75fea03e2be217cfe3a0287dbd8",
+  "web_builder": "sha256:bb7fd67975608a43ac01ea0d44cbde9e3d1f389345c6fddcd4ae790d78eb0600",
+  "api_cases": [
+    "test_explicit_return_releases_then_restarts_with_supervisor",
+    "test_join_return_reopens_both_actual_branches_before_restarting_join",
+    "test_parallel_branches_can_return_to_same_supervisor"
+  ],
+  "api": {
+    "development": {"exit": 0, "passed": 3, "log_sha256": "bc026de830a1d69fc5f9b6588338ad2015046f0525110fdbc8067e39778797b8"},
+    "production": {"exit": 0, "passed": 3, "log_sha256": "5984c4026ad72e007c40f3b123911e87107cef34464667916f46ab26b27571ce"}
+  },
+  "web_attempts": [
+    {
+      "server_directory": "/opt/hrms-release-backups/approval-return-wording-20261211-r1",
+      "exit": 1,
+      "passed": 9,
+      "failed": 1,
+      "failure": "新检查在确认弹窗刚打开时即判断文字可见。文字已找到，可见性检查失败。",
+      "log_sha256": "bd3a4149ba5c6440565a540f5c3b7ccd02cfe6b2dc929ac201e26cc01544ba1d"
+    },
+    {
+      "server_directory": "/opt/hrms-release-backups/approval-return-wording-20261211-r2",
+      "exit": 0,
+      "passed": 10,
+      "failed": 0,
+      "change": "仅让检查等待确认弹窗里的文字实际可见，页面保持首轮相同内容。",
+      "log_sha256": "29c1dfebbb698b4590f02fb539c375a842e8daf4fb0279f9d59e30c344e15911"
+    }
+  ],
+  "tested_web_files": {
+    "apps/web/src/pages/ApprovalHandlingPage.tsx": "455bbec25abd4635582a51b83ea046113d7fcc538c31d04a12ec5ecd604842fa",
+    "apps/web/src/test/approval-handling.test.tsx": "8c6d15cb16ea47b41511b2158cf355c52ef5dc9be5a7153753e0ef473d3b9287"
+  },
+  "temporary_resources_cleaned": true,
+  "full_suite_passed": false,
+  "safari_exercised": false,
+  "production_deployed": false
+}
