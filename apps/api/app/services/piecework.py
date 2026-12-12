@@ -41,7 +41,7 @@ def checked_lines(rows):
     result, seen, total = [], set(), Decimal(0)
     for row in rows:
         base = {'project', 'quantity', 'unit', 'unit_price', 'source'}
-        if not isinstance(row, dict) or set(row) not in (base, base | PRICE_FIELDS):
+        if not isinstance(row, dict) or set(row) not in (base, base | PRICE_FIELDS, base | PRICE_FIELDS | {'work_term'}):
             raise PieceworkError('每条明细都需填写项目、数量、单位、单价和来源说明')
         quantity = decimal4(row['quantity'], '计件数量')
         price = decimal4(row['unit_price'], '计件单价')
@@ -61,6 +61,15 @@ def checked_lines(rows):
             if row['price_period'] > row['production_month']:
                 raise PieceworkError('计件单价在生产月份尚未生效，请重新核对。')
             item.update({key: row[key] for key in PRICE_FIELDS})
+            if 'work_term' in row:
+                from datetime import date
+                try:
+                    start = date.fromisoformat(row['work_term'])
+                except (TypeError, ValueError):
+                    raise PieceworkError('请核对本段工作的开始日期。') from None
+                if str(start) != row['work_term'] or str(start)[:7] != row['production_month']:
+                    raise PieceworkError('本段工作日期应在生产月份内。')
+                item['work_term'] = row['work_term']
         marker = digest(item)
         if marker in seen:
             raise PieceworkError('出现完全相同的计件明细，请先核对是否重复录入')
@@ -162,6 +171,21 @@ async def approved_basis(db, employee_id, period, *, employee=None, window=None)
     check_review(version, review)
     if review.action != 'approved':
         raise PieceworkError('最新计件资料未通过审核，请更正后重新提交，本次未采用旧金额')
+    # 原审核记录保留。任职发生变化时，不允许将上一段未拆分的产量直接带入返聘工资。
+    from app.models.hr import LifecycleEvent
+    if await db.scalar(select(LifecycleEvent.id).where(
+            LifecycleEvent.employee_id == employee_id, LifecycleEvent.action == 'rehire').limit(1)):
+        from app.services.piecework_prices import production_options, check_work_terms
+        if window is None:
+            from app.services.payroll_attendance_periods import attendance_windows
+            try:
+                window = (await attendance_windows(db, [employee_id], period))[employee_id]
+            except ValueError as exc:
+                raise PieceworkError(str(exc)) from None
+        _, ranges = await production_options(db, employee or await db.get(Employee, employee_id), window)
+        check_work_terms(version.lines, ranges)
+    elif any('work_term' in line for line in version.lines):
+        raise PieceworkError('原计件记录的任职日期已变化，请重新提交并审核。')
     proof = dict(policy='piecework-approved-v1', sheet_id=sheet.id, employee_id=employee_id, period=period,
                  version_id=version.id, version=version.version, created_at=version.created_at.isoformat(),
                  parameters=version_payload(version), version_digest=version.digest,

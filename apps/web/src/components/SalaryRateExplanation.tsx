@@ -1,4 +1,5 @@
 import { Alert, Table } from 'antd'
+import dayjs from 'dayjs'
 import type { SalaryDayCountMode } from '../api/payroll'
 
 const overtimeScenes = { workday: '工作日', restday: '休息日', holiday: '法定节假日' }
@@ -25,6 +26,15 @@ interface SalaryDayCountBasis {
   end_date: string
 }
 
+interface EmploymentTerm {
+  start: string
+  end: string
+  workdays: number
+  gross_base: string
+  attendance_reduction: string
+  overtime_pay: string
+}
+
 export interface SalaryRateBasis {
   day_count?: SalaryDayCountBasis
   fixed_tail_day_count?: string
@@ -33,6 +43,7 @@ export interface SalaryRateBasis {
   attendance_proration?: string
   weighted_monthly?: string | number
   overtime_compensation?: OvertimeCompensation[]
+  employment_terms?: EmploymentTerm[]
 }
 
 function MonthlySalaryRateExplanation({ value }: { value: SalaryRateBasis }) {
@@ -57,6 +68,28 @@ function MonthlySalaryRateExplanation({ value }: { value: SalaryRateBasis }) {
   </section>
 }
 
+const validDate = (value: unknown): value is string => typeof value === 'string'
+  && /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).format('YYYY-MM-DD') === value
+const validAmount = (value: unknown) => typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value)
+
+function EmploymentTermExplanation({ terms }: { terms: EmploymentTerm[] }) {
+  if (!Array.isArray(terms) || !terms.length || terms.some(term => !term || !validDate(term.start) || !validDate(term.end)
+    || term.start > term.end || !Number.isSafeInteger(term.workdays) || term.workdays < 0 || !validAmount(term.gross_base)
+    || !validAmount(term.attendance_reduction) || !validAmount(term.overtime_pay))) {
+    return <Alert type="warning" message="本期分段任职的工资资料需要薪资专员核对。" />
+  }
+  return <section>
+    <h4>本期按任职分段计算</h4>
+    <p>加班费按加班当天的工资标准和倍率计算。社保、公积金和整月一次性项目只计一次。实际发放和扣款见工资项目。</p>
+    <Table size="small" rowKey="termIndex" dataSource={terms.map((term, termIndex) => ({ ...term, termIndex }))} pagination={false} columns={[
+      { title: '计薪开始日期', dataIndex: 'start' }, { title: '计薪结束日期', dataIndex: 'end' },
+      { title: '计入工作日', dataIndex: 'workdays' }, { title: '固定月薪折算额（元）', dataIndex: 'gross_base' },
+      { title: '按出勤折算的参考扣款（元）', dataIndex: 'attendance_reduction' },
+      { title: '加班费折算额（元）', dataIndex: 'overtime_pay' },
+    ]} />
+  </section>
+}
+
 export function SalaryRateExplanation({ value, visible = true }: { value?: SalaryRateBasis | null; visible?: boolean }) {
   if (!value || !visible) return null
   const overtime = value.overtime_compensation
@@ -71,7 +104,8 @@ export function SalaryRateExplanation({ value, visible = true }: { value?: Salar
       <p>折算天数：{dayCount.days} 天</p>
       {value.fixed_tail_day_count && <p>跨月离职的固定工资尾款按 {value.fixed_tail_day_count} 天折算。</p>}
     </section>}
-    {showMonthly && <MonthlySalaryRateExplanation value={value} />}
+    {value.employment_terms !== undefined ? <EmploymentTermExplanation terms={value.employment_terms} />
+      : showMonthly && <MonthlySalaryRateExplanation value={value} />}
     {hasOvertime && <section>
       <h4>已留存倍率的加班记录</h4>
       <Table<OvertimeCompensation> size="small" pagination={false} dataSource={overtime}

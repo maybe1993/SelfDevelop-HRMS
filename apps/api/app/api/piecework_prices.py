@@ -12,7 +12,7 @@ from app.services.employee_access import employee_access
 from app.services.field_visibility import require_visible
 from app.services.payroll_attendance_periods import attendance_windows
 from app.services.piecework import PieceworkError, checked_period, clean_text, decimal4
-from app.services.piecework_prices import covers_departments, rates_for, production_departments, same_scope, select_month, select_price
+from app.services.piecework_prices import covers_departments, rates_for, production_options, select_work_term, same_scope, select_month, select_price
 
 router = APIRouter(prefix='/api/v1/payroll/piecework', tags=['payroll'])
 MANAGE = 'payroll:piecework_price_manage'
@@ -119,31 +119,41 @@ async def department_options(db, principal, employee_id, period):
         window = (await attendance_windows(db, [employee.id], period))[employee.id]
     except ValueError as exc:
         raise PieceworkError(str(exc)) from None
-    months = await production_departments(db, employee, window)
-    return {m: {d for d in ds if covers_departments(access, employee.id, {d})} for m, ds in months.items()}
+    months, ranges = await production_options(db, employee, window)
+    visible = {m: {d for d in ds if covers_departments(access, employee.id, {d})} for m, ds in months.items()}
+    filtered = []
+    for term in ranges:
+        ids = sorted(visible[term['production_month']].intersection(term['department_ids']))
+        if ids:
+            filtered.append(dict(term, department_ids=ids))
+    return visible, filtered
 
 
 @router.get('/price-options')
 async def price_options(db: DbSession, principal: CurrentPrincipal, employee_id: int, period: str,
                         production_month: str | None = None):
     with checked():
-        months = await department_options(db, principal, employee_id, period)
+        months, ranges = await department_options(db, principal, employee_id, period)
         ids = months[select_month(months, production_month)] if production_month else set().union(*months.values())
         rows = await db.execute(select(Department.id, Department.name).where(Department.id.in_(ids)).order_by(Department.id))
-        return dict(items=[dict(id=i, name=n) for i, n in rows], production_months=sorted(m for m, ds in months.items() if ds))
+        selected = [t for t in ranges if not production_month or t['production_month'] == production_month]
+        return dict(items=[dict(id=i, name=n) for i, n in rows], production_months=sorted(m for m, ds in months.items() if ds),
+                    **({'work_terms':selected} if selected else {}))
 
 
 @router.get('/quote')
 async def quote(db: DbSession, principal: CurrentPrincipal, employee_id: int, period: str,
-                department_id: int, project: str, unit: str, production_month: str | None = None):
+                department_id: int, project: str, unit: str, production_month: str | None = None, work_term: str | None = None):
     with checked():
-        options = await department_options(db, principal, employee_id, period)
+        options, ranges = await department_options(db, principal, employee_id, period)
         month = select_month(options, production_month)
         if department_id not in options[month]:
             raise NotFound('没有找到该员工本期的实际工作部门。')
+        select_work_term(ranges, month, work_term, department_id)
         project = clean_text(project, '计件项目', 100)
         unit = clean_text(unit, '计量单位', 20)
         rates = await rates_for(db, [project], month, employee_id, [department_id])
         rate = select_price(rates, employee_id, department_id, project, unit)
         return dict(price_id=rate.id, scope=rate.scope, effective_period=rate.effective_period,
-                    unit_price=format(rate.unit_price, '.4f'), department_id=department_id, production_month=month)
+                    unit_price=format(rate.unit_price, '.4f'), department_id=department_id, production_month=month,
+                    **({'work_term':work_term} if work_term is not None else {}))

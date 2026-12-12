@@ -1,0 +1,283 @@
+"""个税及社保申报核对表，使用真实角色和服务器隔离工资资料。"""
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from io import BytesIO
+from uuid import uuid4
+
+import pytest
+import pytest_asyncio
+from openpyxl import load_workbook
+from sqlalchemy import delete, select
+
+from app.models.payroll import PayrollCurrentDetail, PayrollDetail, PayrollTask, TaxLedger
+from app.models.payroll_declaration import PayrollDeclarationExport
+from app.models.secondment import EmployeeSecondment
+from app.models.system import Department, Employee
+from app.services.payroll_contribution_basis import snapshot
+from app.services.payroll_tax_settlement import BALANCES
+from tests.rbac_client import patch_role
+from tests.test_hs02_sessions import accounts  # noqa: F401
+from tests.test_insurance_piecework_visibility import role_login
+from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
+
+
+PERIOD = '2026-11'
+ROOT = '/api/v1/payroll/declarations'
+SETTINGS = {
+    'tax': ('payroll:read', 'payroll:tax_export',
+            {'payroll:view_amount': {'payroll': 'visible'}}, '个税申报核对'),
+    'insurance': ('insurance:read', 'insurance:declaration_export',
+                  {'insurance:view_base': {'insurance': 'visible'}}, '社保申报核对'),
+}
+
+
+def locked_wage(task_id, employee_id, *, tax, base, original=None):
+    opening = dict.fromkeys(BALANCES, '0.00')
+    base = Decimal(base)
+    contribution = dict(basis=None, si_base=base, hf_base=base, si_employee=base / 20,
+                        si_employer=base / 10, hf_employee=base / 100, hf_employer=base / 100)
+    after = dict(opening, cumulative_income='17000.00', cumulative_tax_paid=tax,
+                 cumulative_special_deduction=str(contribution['si_employee'] + contribution['hf_employee']))
+    return PayrollDetail(
+        task_id=task_id, employee_id=employee_id, period=PERIOD, status='locked',
+        locked_at=datetime.now(timezone.utc), revision_no=2 if original is not None else 1,
+        original_detail_id=original, gross_pay=Decimal('17000.00'), tax=Decimal(tax),
+        si_employee=contribution['si_employee'], hf_employee=contribution['hf_employee'],
+        insurance_basis=snapshot(PERIOD, contribution),
+        tax_snapshot=dict(version=1, period=PERIOD, employee_id=employee_id,
+                          month_tax=tax, opening=opening, after=after),
+    )
+
+
+@pytest_asyncio.fixture
+async def declaration_case(payroll_transactions):
+    sample = payroll_transactions
+    marker = 'DECL-' + uuid4().hex[:10]
+    departments, extra_people = [], []
+    split_task_id = None
+    async with sample.factory() as db:
+        home = await db.get(Employee, sample.eid)
+        original_department = home.department_id
+        home_number, home_name = home.employee_no, home.name
+    try:
+        for index in (1, 2):
+            created = await sample.a.post('/api/v1/departments', json={
+                'code': f'{marker}-{index}', 'name': f'申报演示第{index}部',
+            })
+            assert created.status_code == 201, created.text
+            departments.append(created.json()['id'])
+        first_department, second_department = departments
+        async with sample.factory.begin() as db:
+            home = await db.get(Employee, sample.eid)
+            home.department_id = first_department
+            outside = Employee(employee_no=marker + '-B', name='二部申报演示员工',
+                               department_id=second_department, status='active', hire_date=home.hire_date)
+            split = Employee(employee_no=marker + '-LOAN', name='跨部门借调演示员工',
+                             department_id=first_department, status='active', hire_date=home.hire_date)
+            db.add_all([outside, split])
+            await db.flush()
+            extra_people.extend([outside.id, split.id])
+            records = {
+                home_number: (home_name, '6920.00', '500.00', '500.00', '10000.00'),
+                outside.employee_no: (outside.name, '820.35', '600.00', '1200.00', '12000.00'),
+                split.employee_no: (split.name, '73.21', '700.00', '1400.00', '14000.00'),
+            }
+        # 自有部门一行来自正常试算和锁定，补入已生效的跨部门历史版本及另一锁定批次。
+        trial = await sample.retrial(0)
+        assert trial.status_code == 200, trial.text
+        main_task_id = trial.json()['task_id']
+        locked = await sample.a.post(f'/api/v1/payroll/tasks/{main_task_id}/lock', json={})
+        assert locked.status_code == 200, locked.text
+        async with sample.factory.begin() as db:
+            main = await db.get(PayrollTask, main_task_id)
+            main.employee_count = 2
+            own_wage = await db.scalar(select(PayrollDetail).where(
+                PayrollDetail.task_id == main_task_id, PayrollDetail.employee_id == sample.eid))
+            old = locked_wage(main_task_id, outside.id, tax='999.99', base='9888.00')
+            split_task = PayrollTask(period=PERIOD, scheme_id=sample.schemes[1], status='locked',
+                                     idempotency_key=marker, employee_count=1, locked_at=main.locked_at,
+                                     locked_by_user_id=main.locked_by_user_id, locked_by_login=main.locked_by_login)
+            db.add_all([old, split_task])
+            await db.flush()
+            split_task_id = split_task.id
+            current = locked_wage(main_task_id, outside.id, tax='820.35', base='12000.00', original=old.id)
+            split_wage = locked_wage(split_task_id, split.id, tax='73.21', base='14000.00')
+            db.add_all([current, split_wage, EmployeeSecondment(
+                employee_id=split.id, home_department_id=first_department, host_department_id=second_department,
+                start_date=date(2026, 11, 6), end_date=date(2026, 11, 13), reason='借调申报演示',
+                created_by=sample.aid,
+            )])
+            await db.flush()
+            db.add_all([PayrollCurrentDetail(task_id=wage.task_id, employee_id=wage.employee_id, detail_id=wage.id)
+                        for wage in (current, split_wage)])
+            detail_ids = {home_number: own_wage.id, outside.employee_no: current.id, split.employee_no: split_wage.id}
+        sample.declaration_departments = departments
+        sample.declaration_people = (sample.eid, *extra_people)
+        sample.declaration_records = records
+        sample.declaration_details = detail_ids
+        sample.declaration_home = home_number
+        yield sample
+    finally:
+        async with sample.factory.begin() as db:
+            await db.execute(delete(PayrollDeclarationExport).where(
+                PayrollDeclarationExport.created_by.in_([sample.uid, sample.aid])))
+            await db.execute(delete(EmployeeSecondment).where(EmployeeSecondment.employee_id.in_(extra_people)))
+            await db.execute(delete(PayrollDetail).where(PayrollDetail.employee_id.in_(extra_people)))
+            if split_task_id is not None:
+                await db.execute(delete(PayrollTask).where(PayrollTask.id == split_task_id))
+            await db.execute(delete(Employee).where(Employee.id.in_(extra_people)))
+            home = await db.get(Employee, sample.eid)
+            home.department_id = original_department
+            await db.flush()
+            await db.execute(delete(Department).where(Department.id.in_(departments)))
+
+
+async def restrict_to(sample, *departments):
+    changed = await patch_role(sample.a, sample.rid, {
+        'data_scope_type': 'dept_custom', 'department_ids': list(departments),
+    })
+    assert changed.status_code == 200, changed.text
+
+
+async def read_preview(client, path, kind, period, count=None):
+    response = await client.get(path)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert set(result) == {'kind', 'period', 'scope', 'employee_count', 'token', 'items'}
+    assert (result['kind'], result['period']) == (kind, period)
+    assert isinstance(result['scope'], str) and result['scope']
+    assert isinstance(result['token'], str) and result['token']
+    assert isinstance(result['employee_count'], int)
+    if count is not None:
+        assert result['employee_count'] == count
+    return result
+
+
+def check_file(response, preview, title, amounts, expected):
+    assert response.status_code == 200, response.text if response.status_code != 200 else ''
+    assert 'spreadsheetml' in response.headers['content-type']
+    book = load_workbook(BytesIO(response.content), read_only=True)
+    try:
+        header, *body = list(book[title].rows)
+        columns = [cell.value for cell in header]
+        assert columns[:5] == ['工资月份', '导出范围', '导出人数', '工号', '姓名']
+        indices = [columns.index(name) for name in amounts]
+        assert len(body) == preview['employee_count']
+        actual = {}
+        for row in body:
+            assert [c.value for c in row[:3]] == [PERIOD, preview['scope'], preview['employee_count']]
+            number = row[3].value
+            assert row[3].data_type == 's' and number not in actual
+            assert all(row[index].data_type == 'n' for index in indices)
+            actual[number] = (row[4].value, *(Decimal(str(row[index].value)) for index in indices))
+        assert {number: actual[number] for number in expected} == expected
+        return set(actual)
+    finally:
+        book.close()
+
+
+async def saved_state(sample):
+    async with sample.factory() as db:
+        queries = (
+            select(PayrollDeclarationExport.__table__).where(
+                PayrollDeclarationExport.created_by.in_([sample.uid, sample.aid])).order_by(PayrollDeclarationExport.id),
+            select(PayrollDetail.__table__).where(
+                PayrollDetail.employee_id.in_(sample.declaration_people)).order_by(PayrollDetail.id),
+            select(TaxLedger.__table__).where(
+                TaxLedger.employee_id.in_(sample.declaration_people)).order_by(TaxLedger.id),
+        )
+        return [list((await db.execute(query)).mappings()) for query in queries]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('kind', ['tax', 'insurance'])
+async def test_declaration_export_uses_locked_current_wages_and_keeps_history_private(declaration_case, kind):
+    sample = declaration_case
+    read, grant, fields, title = SETTINGS[kind]
+    permissions = [read, grant]
+    path = f'{ROOT}/{kind}/{PERIOD}'
+    own_department, other_department = sample.declaration_departments
+    await restrict_to(sample, own_department)
+    writer = await role_login(sample, permissions, fields)
+    identity = (await writer.get('/api/v1/auth/me')).json()
+    assert identity['user_id'] == sample.uid and set(identity['permissions']) == set(permissions)
+    assert not identity['is_super'] and not identity['data_scope_unrestricted']
+    preview = await read_preview(writer, path, kind, PERIOD, 1)
+    assert preview['items'] == []
+    before_export = await saved_state(sample)
+    assert before_export[0] == []
+
+    if kind == 'tax':
+        columns = ('本期预扣个税',)
+        expected = {code: (name, Decimal(tax)) for code, (name, tax, *_) in sample.declaration_records.items()}
+    else:
+        columns = ('个人社保', '单位社保', '社保申报基数')
+        expected = {code: (name, *(Decimal(value) for value in contributions))
+                    for code, (name, _, *contributions) in sample.declaration_records.items()}
+    home = sample.declaration_home
+    file = await writer.post(path, json={'token': preview['token']})
+    assert check_file(file, preview, title, columns, {home: expected[home]}) == {home}
+
+    company = await read_preview(sample.a, path, kind, PERIOD)
+    assert company['employee_count'] >= 3 and company['items'] == []
+    full_file = await sample.a.post(path, json={'token': company['token']})
+    check_file(full_file, company, title, columns, expected)
+    baseline_state = await saved_state(sample)
+    assert baseline_state[1:] == before_export[1:]
+    user_log, admin_log = baseline_state[0]
+    assert user_log['created_by'] == sample.uid and admin_log['created_by'] == sample.aid
+    assert (user_log['kind'], user_log['period'], user_log['employee_count'], user_log['detail_ids']) == (
+        kind, PERIOD, 1, [sample.declaration_details[home]],
+    )
+    assert set(sample.declaration_details.values()).issubset(admin_log['detail_ids'])
+
+    before_reader, before_login = await sample.login()
+    assert before_login.status_code == 200 and before_reader.cookies['session_id'] != writer.cookies['session_id']
+    baseline = await read_preview(before_reader, path, kind, PERIOD, 1)
+    [receipt] = baseline['items']
+    assert set(receipt) == {'id', 'created_at', 'operator', 'scope', 'employee_count'}
+    assert receipt['id'] == user_log['id'] and receipt['scope'] == preview['scope']
+    assert receipt['employee_count'] == 1 and receipt['operator'] == identity['username']
+    assert datetime.fromisoformat(receipt['created_at']).tzinfo is not None
+    admin_history = await read_preview(sample.a, path, kind, PERIOD)
+    assert [row['id'] for row in admin_history['items']] == [admin_log['id']]
+
+    for codes, policy in (([read], fields), (permissions, {}), ([grant], fields)):
+        denied = await role_login(sample, codes, policy)
+        assert (await denied.get(path)).status_code == 403
+        assert (await denied.post(path, json={'token': preview['token']})).status_code == 403
+
+    await restrict_to(sample, other_department)
+    alternate = await role_login(sample, permissions, fields)
+    switched = await read_preview(alternate, path, kind, PERIOD, 1)
+    assert switched['items'] == [] and switched['token'] != preview['token']
+    stale = await alternate.post(path, json={'token': preview['token']})
+    assert stale.status_code == 409, stale.text
+    empty_period = '2026-12'
+    empty_path = f'{ROOT}/{kind}/{empty_period}'
+    empty = await read_preview(alternate, empty_path, kind, empty_period, 0)
+    assert empty['items'] == []
+    no_wages = await alternate.post(empty_path, json={'token': empty['token']})
+    assert no_wages.status_code == 409, no_wages.text
+    outside_reader, outside_login = await sample.login()
+    assert outside_login.status_code == 200
+    assert outside_reader.cookies['session_id'] != alternate.cookies['session_id']
+    outside_history = await read_preview(outside_reader, path, kind, PERIOD, 1)
+    assert outside_history['items'] == switched['items']
+    empty_history = await read_preview(outside_reader, empty_path, kind, empty_period, 0)
+    assert empty_history['items'] == empty['items']
+
+    await restrict_to(sample, own_department, other_department)
+    both_departments, login = await sample.login()
+    assert login.status_code == 200
+    still_scoped = await read_preview(both_departments, path, kind, PERIOD, 2)
+    assert still_scoped['items'] == [receipt]
+
+    await restrict_to(sample, own_department)
+    final_reader, final_login = await sample.login()
+    assert final_login.status_code == 200 and final_reader.cookies['session_id'] != writer.cookies['session_id']
+    final = await read_preview(final_reader, path, kind, PERIOD, 1)
+    assert final['items'] == [receipt]
+    final_admin = await read_preview(sample.a, path, kind, PERIOD, company['employee_count'])
+    assert final_admin['items'] == admin_history['items']
+    assert await saved_state(sample) == baseline_state

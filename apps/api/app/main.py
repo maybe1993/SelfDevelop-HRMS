@@ -271,6 +271,8 @@ app.include_router(secondments_router)
 app.include_router(payroll_router)
 from app.api.payroll_bank import router as payroll_bank_router
 app.include_router(payroll_bank_router)
+from app.api.payroll_declaration import router as payroll_declaration_router
+app.include_router(payroll_declaration_router)
 from app.api.payroll_tax import router as payroll_tax_router
 app.include_router(payroll_tax_router)
 from app.api.payroll_reopen import router as payroll_reopen_router

@@ -21,7 +21,7 @@ from hashlib import sha256
 from typing import Annotated, Literal
 from app.core.employment_dates import employment_day
 from app.services.payroll_employment import (
-    attendance_rows as payroll_attendance_rows, employment_context, ensure_payroll_sources,
+    pay_period_rows, employment_context, ensure_payroll_sources,
     explicit_pay_end, last_pay_day, period_fields,
 )
 from app.services.payroll_attendance_periods import attendance_windows, statement_dates
@@ -945,7 +945,12 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
     for row in attendance_rows:
         att_map[row.employee_id].append(row)
     for employee in employees:
-        att_map[employee.id] = payroll_attendance_rows(employee, att_map[employee.id])
+        window = windows[employee.id]
+        try:
+            att_map[employee.id] = await pay_period_rows(db, employee, att_map[employee.id], window.start, window.end)
+        except ValueError as exc:
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_TERM_REVIEW_REQUIRED', str(exc), 409) from None
 
     # 先校验全员考勤齐全，再写任何草稿——
     # 避免"算了一半才发现有人缺考勤"的半成品状态。
@@ -1058,9 +1063,10 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
         contribution_fields = payroll_amounts(contribution)
         fields.update(contribution_fields)
         annual_ctx=annual_contexts[emp.id]
-        from app.services.payroll_rate_segments import apply_segments, check_formula_rates, disputed_basis, salary_basis, used_overtime_rates
+        from app.services.payroll_rate_segments import apply_segments, check_formula_rates, disputed_basis, used_overtime_rates
+        from app.services.payroll_tenures import payroll_salary_basis
         try:
-            rate_basis = salary_basis(emp, histories[emp.id], att_map[emp.id], window.start, window.end,
+            rate_basis = await payroll_salary_basis(db, emp, histories[emp.id], att_map[emp.id], window.start, window.end,
                                       pay_month=payload.period if window.basis is not None else None,
                                       day_count_basis=day_count_basis)
             check_formula_rates(emp, used_overtime_rates(rate_basis), calc_items)

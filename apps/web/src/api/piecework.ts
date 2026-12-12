@@ -17,6 +17,7 @@ export interface PieceworkLineInput {
   source: string
   department_id?: number
   production_month?: string
+  work_term?: string
   unit_price?: string
   price_id?: number
 }
@@ -35,7 +36,30 @@ export interface PieceworkEntry<T extends PieceworkLineInput = PieceworkLineInpu
 }
 
 export interface PriceDepartment { id: number; name: string }
-export interface ProductionOptions { items: PriceDepartment[]; production_months: string[] }
+export interface PieceworkWorkTerm { production_month: string; start: string; end: string; department_ids: number[] }
+export interface ProductionOptions { items: PriceDepartment[]; production_months: string[]; work_terms?: PieceworkWorkTerm[] }
+export function pieceworkWorkTerms(options?: ProductionOptions, month?: string) {
+  return (options?.work_terms ?? []).filter(term => term.production_month === month)
+}
+export function pieceworkDepartments(options?: ProductionOptions, term?: PieceworkWorkTerm) {
+  const items = options?.items ?? []
+  return term ? items.filter(department => term.department_ids.includes(department.id)) : items
+}
+
+export function isPieceworkDate(value: string) {
+  const time = /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value) : NaN
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value
+}
+
+interface PieceworkQuoteInput {
+  employee_id: number
+  period: string
+  department_id: number
+  project: string
+  unit: string
+  production_month?: string
+  work_term?: string
+}
 export interface PieceworkPriceQuote {
   price_id: number
   scope: PieceworkPriceScope
@@ -43,6 +67,7 @@ export interface PieceworkPriceQuote {
   unit_price: string
   department_id: number
   production_month: string
+  work_term?: string
 }
 
 export interface SavePieceworkPrice {
@@ -61,7 +86,7 @@ export interface PieceworkPriceRecord extends Omit<SavePieceworkPrice, 'expected
   scope: PieceworkPriceScope
 }
 export interface PieceworkVersion {
-  id: number; sheet_id: number; version: number; created_by?: number; is_latest: boolean
+  id: number; sheet_id: number; version: number; created_by?: number; is_latest: boolean; amounts_hidden?: boolean
   employee_id?: number; employee_no?: string; employee_name?: string; period?: string
   status: 'pending' | 'approved' | 'rejected'; source_type: string; reason: string; amount: string
   created_at: string; lines?: PieceworkLine[]
@@ -82,8 +107,14 @@ export const pieceworkApi = {
   savePrice: (body: SavePieceworkPrice) => api.post<PieceworkPriceRecord>(`${root}/prices`, body),
   priceOptions: (employee_id: number, period: string, production_month?: string) =>
     api.get<ProductionOptions>(`${root}/price-options?${params({ employee_id, period, production_month })}`),
-  quote: (input: { employee_id: number; period: string; department_id: number; project: string; unit: string; production_month?: string }) =>
-    api.get<PieceworkPriceQuote>(`${root}/quote?${params(input)}`),
+  quote: async (input: PieceworkQuoteInput) => {
+    const quote = await api.get<PieceworkPriceQuote>(`${root}/quote?${params({ ...input })}`)
+    if (quote.department_id !== input.department_id || (input.production_month && quote.production_month !== input.production_month)
+      || quote.work_term !== input.work_term) {
+      throw pieceworkInputError('本次报价与所选生产月份、工作日期或部门不一致，请重新核对。')
+    }
+    return quote
+  },
   list: (period: string, page = 1, employeeId?: number) => api.get<Page<PieceworkVersion>>(
     `${root}/sheets?period=${encodeURIComponent(period)}&page=${page}&page_size=100${employeeId ? `&employee_id=${employeeId}` : ''}`),
   detail: (id: number) => api.get<PieceworkVersion>(`${root}/versions/${id}`),

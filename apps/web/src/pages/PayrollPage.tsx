@@ -5,6 +5,7 @@ import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import { ApiError, isWriteResultUnconfirmed, type CurrentUser } from '../api/client'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 import PayrollTaxPanel from '../components/PayrollTaxPanel'
+import { DeclarationExportButton } from '../components/DeclarationExport'
 import TaskSalaryReview from '../components/TaskSalaryReview'
 import { ScopedPayrollReopen } from '../components/ScopedPayrollReopen'
 import { PAYROLL_REOPEN } from '../api/payroll-reopen'
@@ -594,7 +595,10 @@ function PayrollContent() {
         title="薪资管理"
         description="发布薪资方案后，按月试算并核对工资。锁定后如有差错，请在工资明细中核对能否按人重开，或办理工资调整。"
       />
-      <PayrollTaxPanel />
+      <Space wrap>
+        <PayrollTaxPanel />
+        <DeclarationExportButton kind="tax" period={period} />
+      </Space>
       {amountsVisible && access.can('payroll:read') && <SecondmentPayrollPanel period={period} canEdit={access.can('payroll:write')} />}
       {!amountsVisible && <Alert type="info" showIcon style={{ marginBottom: 16 }}
         message="当前账号可查看工资处理情况，金额、公式和个人计算依据以“***”显示。如需试算、锁定或发放，请联系管理员调整角色设置。" />}

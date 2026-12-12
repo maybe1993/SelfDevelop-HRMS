@@ -158,7 +158,7 @@ FIELDS = ('id','work_date','basis_event_id','input_signature','shift_id','standa
           'early_leave_minutes','is_absent','is_missing_punch','exceptions','leave_minutes','rule_version')
 
 
-async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资"):
+async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资", previous_work_ranges=()):
     rows,pending = await status(db,[employee_id],start,end)
     employee = await db.get(Employee, employee_id)
     from app.services.employment_cutoffs import cutoff, work_range, workday_allowed
@@ -166,8 +166,10 @@ async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资
         new_cutoff = cutoff(employee) if employee is not None else None
         first_new, last_new = work_range(employee,start,end) if new_cutoff else (start,end)
         if new_cutoff:
-            rows = [row for row in rows if workday_allowed(employee,row.work_date)]
-            pending = {key:value for key,value in pending.items() if workday_allowed(employee,key[1])}
+            def included(day):
+                return workday_allowed(employee, day) or any(a <= day <= b for a, b in previous_work_ranges)
+            rows = [row for row in rows if included(row.work_date)]
+            pending = {key:value for key,value in pending.items() if included(key[1])}
     except ValueError as exc:
         raise AttendanceInputError(str(exc)) from None
     if pending:
@@ -183,11 +185,11 @@ async def snapshot(db, employee_id, start, end, *, next_step="重新试算工资
     if employee.leave_date:
         last = min(last, employment_day(employee.leave_date))
     present = {r.work_date for r in rows}
-    day = first
-    while day <= last:
-        if day not in present:
-            raise AttendanceInputError(f'{day}缺少考勤结果，请先补齐在职期间每天的工作班或休息班并重算，再{next_step}')
-        day += timedelta(days=1)
+    for day, through in (*previous_work_ranges, (first, last)):
+        while day <= through:
+            if day not in present:
+                raise AttendanceInputError(f'{day}缺少考勤结果，请先补齐在职期间每天的工作班或休息班并重算，再{next_step}')
+            day += timedelta(days=1)
     values = [[str(getattr(r,k)) for k in FIELDS] for r in sorted(rows,key=lambda r:r.work_date)]
     # 未使用新方案的旧结果保持原摘要；新依据亦参与工资与月报引用核对。
     for value,row in zip(values,sorted(rows,key=lambda r:r.work_date)):

@@ -8,6 +8,7 @@ from sqlalchemy import delete,select,text,update
 from app.models.annual_payment import AnnualPaymentPlan,AnnualPayrollRecord
 from app.models.attendance import ShiftSchedule,PunchRecord
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
+from app.models.hr import LifecycleEvent
 from app.models.payroll import PayrollDetail,PayrollTask,SalaryItem,PayslipIssue,TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput
 from app.models.system import Employee,User
@@ -304,6 +305,136 @@ async def test_leave_month_settles_even_when_plan_is_later(annual_api):
     d=await get_detail(s,r.json()['task_id'])
     assert d.gross_pay==5000 and d.tax==0 and d.net_pay==4400
     assert (await lock(s,s.tids[0])).status_code==200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    'annual_salary,monthly_salary,concentrated,base,gross',
+    [
+        pytest.param('240000', None, '36666.67', '0.00', '36666.67', id='quarterly-to-quarterly'),
+        pytest.param(None, '17400', '6666.67', '8700.00', '15366.67', id='quarterly-to-monthly'),
+    ],
+)
+async def test_same_month_rehire_settles_original_annual_pay_on_one_payslip(
+    annual_api, annual_salary, monthly_salary, concentrated, base, gross,
+):
+    s = annual_api
+    employee_path = f'/api/v1/hr/employees/{s.eid}'
+    lifecycle_path = employee_path + '/lifecycle'
+    task_id = s.tids[0]
+    initial = await get_detail(s, task_id)
+    detail_path = f'/api/v1/payroll/details/{initial.id}'
+
+    async def assert_trial_refused(message):
+        before = await s.b.get(detail_path)
+        assert before.status_code == 200, before.text
+        stored = await read_state(s)
+        rejected = await trial(s)
+        assert rejected.status_code == 409 and message in rejected.text, rejected.text
+        after = await s.b.get(detail_path)
+        assert after.status_code == 200, after.text
+        assert after.json() == before.json()
+        assert await read_state(s) == stored and stored['ledger'] is None
+        async with s.factory() as db:
+            assert await db.scalar(select(AnnualPayrollRecord.id).where(
+                AnnualPayrollRecord.employee_id == s.eid)) is None
+
+    async with s.factory.begin() as db:
+        db.add(LifecycleEvent(employee_id=s.eid, action='hire', status_after='active',
+                              effective_date=date(2026, 11, 1)))
+    try:
+        left = await s.a.post(lifecycle_path, json=dict(action='resign', effective_date='2026-11-15',
+            last_pay_date='2026-11-20', reason='原任期结束'))
+        assert left.status_code == 200 and left.json()['status_after'] == 'left', left.text
+        returned = await s.a.post(lifecycle_path, json=dict(action='rehire', effective_date='2026-11-16',
+            reason='同月返聘'))
+        assert returned.status_code == 200 and returned.json()['status_after'] == 'probation', returned.text
+        await assert_trial_refused('返聘日')
+
+        profiles = await s.a.get(employee_path + '/salary-profiles')
+        assert profiles.status_code == 200, profiles.text
+        salary = await s.a.put(employee_path + '/salary-profile', json=dict(
+            expected_configuration_token=profiles.json()['configuration_token'],
+            effective_from='2026-11-16', annual_salary=annual_salary, monthly_salary=monthly_salary,
+            annual_payout_mode='quarterly' if annual_salary else 'monthly', monthly_payout_ratio='1'))
+        assert salary.status_code == 200, salary.text
+        if annual_salary:
+            await assert_trial_refused('年度发放计划')
+            await plan(s, [dict(month=11, ratio='1')])
+
+        calculated = await trial(s)
+        assert calculated.status_code == 200, calculated.text
+        assert calculated.json()['task_id'] == task_id
+        locked = await lock(s, task_id)
+        assert locked.status_code == 200, locked.text
+        saved = await s.b.get(detail_path)
+        assert saved.status_code == 200, saved.text
+        statement = saved.json()
+        assert statement['status'] == 'locked' and D(statement['gross_pay']) == D(gross)
+        assert D(statement['si_employee']) + D(statement['hf_employee']) == 600
+        # 原任期 10000 × 20/30，新年薪任期 20000 × (15/30 + 1)。
+        # 改领月薪时，原任期普通月薪为零，新任期 17400 × 15/30。
+        for code, amount in [('BASE', base), ('ANN', concentrated), ('SIHF', '600.00')]:
+            assert [D(line['amount']) for line in statement['items'] if line['code'] == code] == [D(amount)]
+
+        explanation = statement['annual_explanation']
+        assert explanation['concentrated_amount'] == concentrated
+        if annual_salary:
+            assert explanation['employment_terms'] == [
+                dict(start='2026-11-01', end='2026-11-20', amount='6666.67'),
+                dict(start='2026-11-16', end='2026-11-30', amount='30000.00'),
+            ]
+        else:
+            terms = statement['salary_rate_explanation']['employment_terms']
+            assert [term['gross_base'] for term in terms] == ['0.00', '8700.00']
+        hidden = await role_login(s, ['payroll:read'], {})
+        for path in (detail_path, f'/api/v1/payroll/tasks/{task_id}/details'):
+            response = await hidden.get(path)
+            assert response.status_code == 200, response.text
+            obscured = response.json()
+            obscured = obscured['items'][0] if path != detail_path else obscured
+            assert obscured['gross_pay'] == '***'
+            assert all(line['amount'] == '***' for line in obscured['items'])
+            hidden_annual = obscured['annual_explanation']
+            assert hidden_annual['concentrated_amount'] == '***'
+            if annual_salary:
+                assert [term['amount'] for term in hidden_annual['employment_terms']] == ['***', '***']
+
+        issued = await s.a.post(f'/api/v1/payroll/tasks/{task_id}/issue-payslips', json={})
+        assert issued.status_code == 200, issued.text
+        assert (await patch_user(s.a, s.uid, dict(employee_id=s.eid))).status_code == 200
+        worker = await role_login(s, ['portal:access'], {})
+        own = await worker.get(f'/api/v1/payroll/my/payslips/{initial.id}')
+        assert own.status_code == 200, own.text
+        assert own.json()['annual_explanation'] == explanation
+        assert (await worker.get(detail_path)).status_code == 403
+        async with s.factory() as db:
+            slips = (await db.scalars(select(PayslipIssue).where(PayslipIssue.employee_id == s.eid))).all()
+            assert [slip.detail_id for slip in slips] == [initial.id]
+            ledger = await db.scalar(select(TaxLedger).where(TaxLedger.employee_id == s.eid))
+            assert ledger.version == 1 and ledger.cumulative_income == D(gross)
+            assert ledger.cumulative_special_deduction == 600
+
+        if annual_salary:
+            await december(s)
+            next_trial = await trial(s, period='2026-12')
+            assert next_trial.status_code == 200, next_trial.text
+            december_id = next_trial.json()['task_id']
+            next_detail = await get_detail(s, december_id)
+            assert next_detail.gross_pay == 0
+            assert next_detail.annual_payroll_basis['concentrated_amount'] == '0.00'
+            next_lock = await lock(s, december_id)
+            assert next_lock.status_code == 200, next_lock.text
+            from app.services.annual_payment_ledger import history
+            async with s.factory() as db:
+                state = await history(db, s.eid, 2026)
+                assert state['paid'] == 30000
+                assert [row.period for row in state['rows']] == ['2026-11', '2026-12']
+            unchanged = await s.b.get(detail_path)
+            assert unchanged.status_code == 200 and unchanged.json() == statement
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
 
 
 @pytest.mark.asyncio

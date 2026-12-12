@@ -53,6 +53,28 @@ def attendance_rows(employee, rows):
     return [r for r in rows if (work is None or r.work_date <= work) and (pay is None or r.work_date <= pay) and (hire is None or r.work_date >= hire)]
 
 
+async def previous_work_ranges(db, employee, start, end):
+    if not explicit_pay_end(employee) or not employee.hire_date or employment_day(employee.hire_date) <= start:
+        return []
+    from app.services.payroll_tenures import terms_in_window
+    from app.services.payroll_insurance import PayrollBasisError
+    try:
+        terms = await terms_in_window(db, employee, start, end)
+    except PayrollBasisError as exc:
+        raise ValueError(str(exc)) from None
+    return [(max(start, person.hire_date), min(end, person.leave_date)) for person, _, _ in terms[:-1]
+            if start <= person.leave_date]
+
+
+async def pay_period_rows(db, employee, rows, start, end):
+    previous = await previous_work_ranges(db, employee, start, end)
+    selected = attendance_rows(employee, rows)
+    if not previous:
+        return selected
+    return sorted(selected + [r for r in rows if any(a <= r.work_date <= b for a, b in previous)],
+                  key=lambda r: r.work_date)
+
+
 def continue_salary_fields(fields, employee, start, end):
     """在原工作期折算之上接续待遇；真实工时/天数与加班字段保持原值。"""
     if not explicit_pay_end(employee):
@@ -99,7 +121,10 @@ async def snapshot(db, employee_id, start, end):
     context = employment_context(employee, start, end)
     # 原考勤服务负责最后工作日裁剪、零日报及employment_cutoff；工资不另造空日报来源。
     source_end = min(end, last_pay_day(employee))
-    source = await original_snapshot(db, employee_id, start, source_end)
+    previous = await previous_work_ranges(db, employee, start, end)
+    source = await original_snapshot(db, employee_id, start, source_end, previous_work_ranges=previous)
+    if previous:
+        context['previous_work_ranges'] = [[str(a), str(b)] for a, b in previous]
     if not isinstance(source.get('employment_cutoff'), dict):
         raise ValueError('考勤依据尚未接入最后工作日期，请在同版程序中重新核对后试算工资')
     return dict(source, version=3, digest=digest(dict(attendance=source, payroll_employment=context)),
@@ -145,7 +170,10 @@ async def attendance_detail_status(db, detail, start, end, *, require_no_absence
         return str(exc)
     if current != detail.attendance_snapshot:
         return '最后工作日期、最后计薪日期或考勤已变化，请重新试算工资后再锁定'
-    if require_no_absence and not has_explicit_pay_end:
+    previous = (current.get('payroll_employment') or {}).get('previous_work_ranges')
+    if previous:
+        source_start, source_end = start, end
+    elif require_no_absence and not has_explicit_pay_end:
         source_start, source_end = start, end
     elif context['pay_work_calendar_days']:
         from datetime import date
@@ -154,6 +182,8 @@ async def attendance_detail_status(db, detail, start, end, *, require_no_absence
     else:
         return None
     rows, _ = await status(db, [detail.employee_id], source_start, source_end)
+    if previous:
+        rows = await pay_period_rows(db, employee, rows, start, end)
     from app.services.exempt_attendance_result import display
     unresolved = [r for r in rows if display(r)['is_missing_punch'] and getattr(r,'closing_result',None) is None]
     if unresolved:

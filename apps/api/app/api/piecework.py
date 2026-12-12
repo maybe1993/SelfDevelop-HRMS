@@ -26,7 +26,7 @@ WRITE = 'payroll:piecework_write'
 REVIEW = 'payroll:piecework_review'
 
 
-async def _recheck_piecework_write(request, db, principal, employee_ids, permission):
+async def _recheck_piecework_write(request, db, principal, employee_ids, permission, versions=()):
     # 先完成整批SQL和外键等待；原有输入闸、员工锁顺序保持。
     await db.flush()
     # 先消化当前办理人的User行等待，再读取Redis，避免拿旧会话跨过等待。
@@ -40,6 +40,8 @@ async def _recheck_piecework_write(request, db, principal, employee_ids, permiss
                         .execution_options(populate_existing=True))
     access = await employee_access(db, principal)
     await access.require_ids(db, employee_ids)
+    if any(not can_read_version(access, eid, v) for eid, v in versions):
+        raise NotFound('计件资料不存在或无权访问')
 
 
 @contextmanager
@@ -146,6 +148,7 @@ async def create_batch(payload: BatchCreate, request: Request, db: DbSession, pr
         by_employee = {employee.id: employee for employee in employees}
         prefix = str(payload.request_id) + ':'
         previous = (await db.scalars(select(PieceworkVersion).where(PieceworkVersion.request_key.startswith(prefix)))).all()
+        versions = []
         if previous:
             expected_keys = {prefix + str(eid) for eid in ids}
             if {v.request_key for v in previous} != expected_keys:
@@ -157,12 +160,13 @@ async def create_batch(payload: BatchCreate, request: Request, db: DbSession, pr
                     raise PieceworkError('原提交记录无法完整核对，请联系HR检查')
                 if not can_read_version(access, sheet.employee_id, v):
                     raise NotFound('计件资料不存在或无权访问')
+                versions.append((sheet.employee_id, v))
                 entry = entries[sheet.employee_id]
                 if (v.created_by != principal.user_id or sheet.period != payload.period or not same_submission(entry.lines, v.lines)
                         or v.reason != reason or v.source_type != payload.source_type
                         or v.previous_version_id != entry.expected_version_id):
                     raise PieceworkError('本次提交编号已使用，不能用来保存不同的资料，请重新打开表单')
-            await _recheck_piecework_write(request, db, principal, ids, WRITE)
+            await _recheck_piecework_write(request, db, principal, ids, WRITE, versions)
             return dict(unchanged=True, version_ids=[v.id for v in previous], message='这批资料已提交，本次没有重复录入。')
         for eid in ids:
             await require_editable(db, eid, payload.period)
@@ -184,9 +188,12 @@ async def create_batch(payload: BatchCreate, request: Request, db: DbSession, pr
                 previous_version_id=latest.id if latest else None,
                 request_key=prefix+str(entry.employee_id), created_by=principal.user_id,
                 source_type=payload.source_type, reason=reason, lines=lines, amount=amount)
+            if latest:
+                versions.append((entry.employee_id, latest))
+            versions.append((entry.employee_id, row))
             row.digest = digest(version_payload(row))
             db.add(row); await db.flush(); created.append(row.id)
-        await _recheck_piecework_write(request, db, principal, ids, WRITE)
+        await _recheck_piecework_write(request, db, principal, ids, WRITE, versions)
         await db.commit()
         return dict(unchanged=False, version_ids=created,
                     message=f'已提交{len(created)}位员工的计件资料，请由另一位薪资专员审核后再用于试算。')
@@ -250,7 +257,7 @@ async def review_version(version_id: int, payload: ReviewCreate, request: Reques
         if previous:
             check_review(version, previous)
             if previous.actor_id == principal.user_id and previous.action == payload.action and previous.reason == reason:
-                await _recheck_piecework_write(request, db, principal, [sheet.employee_id], REVIEW)
+                await _recheck_piecework_write(request, db, principal, [sheet.employee_id], REVIEW, [(sheet.employee_id, version)])
                 return dict(unchanged=True, message='此前已完成这次审核，本次未重复处理。')
             raise PieceworkError('这份资料已经处理，请刷新后查看审核记录')
         await require_editable(db, sheet.employee_id, sheet.period)
@@ -267,7 +274,7 @@ async def review_version(version_id: int, payload: ReviewCreate, request: Reques
         row = PieceworkReview(version_id=version.id, actor_id=principal.user_id, action=payload.action,
                               reason=reason, version_digest=version.digest)
         db.add(row)
-        await _recheck_piecework_write(request, db, principal, [sheet.employee_id], REVIEW)
+        await _recheck_piecework_write(request, db, principal, [sheet.employee_id], REVIEW, [(sheet.employee_id, version)])
         await db.commit()
         return dict(unchanged=False, message='审核已通过，可用于工资试算。' if payload.action == 'approved'
                     else '已退回计件资料，请录入人更正后重新提交。')

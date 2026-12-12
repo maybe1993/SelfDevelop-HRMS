@@ -1,8 +1,11 @@
 import { Alert, Descriptions, Space, Table } from 'antd'
+import dayjs from 'dayjs'
 
 interface Source { period: string; category: string; label: string; amount: string }
+interface AnnualEmploymentTerm { start: string; end: string; amount: string }
 export interface AnnualExplanation {
   period?: string; concentrated_amount?: string; regular_monthly_base?: string; daily_monthly_base?: string
+  employment_terms?: AnnualEmploymentTerm[]
   applied_total?: string; carry_total?: string; message: string
   recovery_total?: string; recovery_remaining?: string
   annual_refund_total?: string; annual_refund_remaining?: string
@@ -10,17 +13,37 @@ export interface AnnualExplanation {
   recoveries?: { original_period: string; applied: string; remaining_after: string }[]
   applied?: { source: Source; applied: string }[]; outstanding?: Source[]
 }
+
+const validDate = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  && dayjs(value).format('YYYY-MM-DD') === value
+
+function AnnualEmploymentTerms({ terms }: { terms: AnnualEmploymentTerm[] }) {
+  if (!Array.isArray(terms) || !terms.length || terms.some(term => !term || !validDate(term.start) || !validDate(term.end)
+    || term.start > term.end || typeof term.amount !== 'string' || !/^\d+(?:\.\d+)?$/.test(term.amount))) {
+    return <Alert type="warning" message="各段任职的年度款资料需要薪资专员核对。" />
+  }
+  return <section aria-label="各段任职的年度集中发放">
+    <h4>各段任职的年度集中发放</h4>
+    <p>各段按约定的计薪日期列出。原任期的待扣款和退款由薪资专员单独核对。</p>
+    <Table size="small" pagination={false} rowKey="termIndex" dataSource={terms.map((term, termIndex) => ({ ...term, termIndex }))} columns={[
+      { title: '计薪开始日期', dataIndex: 'start' }, { title: '计薪结束日期', dataIndex: 'end' },
+      { title: '该段年度集中发放（元）', dataIndex: 'amount' },
+    ]} />
+  </section>
+}
+
 export default function AnnualPayExplanation({ value, visible = true }: { value?: AnnualExplanation | null; visible?: boolean }) {
   if (!value) return null
   if (!visible || value.concentrated_amount === '***') return <Alert type="info" message="年度金额和扣回说明已隐藏。" />
   if (value.concentrated_amount === undefined) return <Alert type="warning" message={value.message} />
+  const terms = value.employment_terms
   const money = (v?: string) => v === undefined ? '待核对' : `${v}元`
   const kinds: Record<string, string> = { attendance: '考勤待扣款', social_insurance: '个人社保垫付', housing_fund: '个人公积金垫付' }
   return <Space direction="vertical" style={{ width: '100%', marginBottom: 16 }}>
     <Alert type="info" showIcon message="年度发放与待扣款说明" description={value.message} />
     <span>日常计薪月基数用于折算日薪、时薪和加班费；本月实发金额以工资条为准。</span>
     <Descriptions size="small" bordered column={2}>
-      <Descriptions.Item label="本期年度集中发放">{money(value.concentrated_amount)}</Descriptions.Item>
+      <Descriptions.Item label={terms === undefined ? '本期年度集中发放' : '本期年度集中发放合计'}>{money(value.concentrated_amount)}</Descriptions.Item>
       <Descriptions.Item label="原待扣款本期扣回">{money(value.applied_total)}</Descriptions.Item>
       <Descriptions.Item label="本月常规工资标准">{money(value.regular_monthly_base)}</Descriptions.Item>
       <Descriptions.Item label="日常计薪月基数">{money(value.daily_monthly_base)}</Descriptions.Item>
@@ -30,6 +53,7 @@ export default function AnnualPayExplanation({ value, visible = true }: { value?
       {value.annual_refund_total !== undefined && <Descriptions.Item label="年度多收款本期退还">{money(value.annual_refund_total)}</Descriptions.Item>}
       {value.annual_refund_remaining !== undefined && <Descriptions.Item label="年度款剩余待退">{money(value.annual_refund_remaining)}</Descriptions.Item>}
     </Descriptions>
+    {terms !== undefined && <AnnualEmploymentTerms terms={terms} />}
     <Table size="small" pagination={false} rowKey="key" dataSource={(value.applied ?? []).map((r, key) => ({ ...r.source, applied: r.applied, key }))}
       locale={{ emptyText: '本期没有列入扣回的项目' }} columns={[
         { title: '原月份', dataIndex: 'period' }, { title: '项目', render: (_, r) => kinds[r.category] ?? '待核对' },

@@ -1,13 +1,15 @@
 import { Alert, Space, Typography } from 'antd'
 import { useMemo } from 'react'
-import { PRICE_SCOPE_LABEL, type PieceworkExplanation, type PieceworkLine } from '../api/piecework'
+import { isPieceworkDate, PRICE_SCOPE_LABEL, type PieceworkExplanation, type PieceworkLine } from '../api/piecework'
 import { VirtualizedTable } from './VirtualizedTable'
 
 export function PieceworkLines({ lines }: { lines: PieceworkLine[] }) {
   const rows = useMemo(() => lines.map((line, key) => ({ ...line, key })), [lines])
   const priced = lines.some(line => typeof line.price_id === 'number')
-  return <VirtualizedTable size="small" pagination={false} scroll={{ x: 760 }} rowKey="key"
-    scrollLabel="计件明细滚动区" viewport={{ x: 760, y: 360 }} dataSource={rows} columns={[
+  const divided = lines.some(line => line.work_term && isPieceworkDate(line.work_term))
+  const width = divided ? 920 : 760
+  return <VirtualizedTable size="small" pagination={false} scroll={{ x: width }} rowKey="key"
+    scrollLabel="计件明细滚动区" viewport={{ x: width, y: 360 }} dataSource={rows} columns={[
       { title: '计件项目', dataIndex: 'project' }, { title: '数量', dataIndex: 'quantity' },
       { title: '单位', dataIndex: 'unit' }, { title: '单价（元）', dataIndex: 'unit_price' },
       ...(priced ? [
@@ -15,6 +17,7 @@ export function PieceworkLines({ lines }: { lines: PieceworkLine[] }) {
         { title: '实际工作部门编号', dataIndex: 'department_id' },
         { title: '定价范围', render: (_: unknown, line: PieceworkLine) => line.price_scope ? PRICE_SCOPE_LABEL[line.price_scope] : '—' },
       ] : []),
+      ...(divided ? [{ title: '本段工作开始日', dataIndex: 'work_term' }] : []),
       { title: '金额（元）', dataIndex: 'amount', render: v => v ?? '保存后计算' },
       { title: '来源说明', dataIndex: 'source' },
     ]} />

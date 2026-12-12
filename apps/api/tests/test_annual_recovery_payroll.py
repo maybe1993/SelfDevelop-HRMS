@@ -221,12 +221,17 @@ async def test_lock_failure_rolls_back_tax_wage_and_recovery_together(recoverabl
     s=recoverable;r=await trial(s,period='2026-12');assert r.status_code==200
     from app.services import annual_recovery_payroll as service
     original=service.record_for_payroll
-    async def fail_after_collect(db,detail,proof,actor):
-        await original(db,detail,proof,actor)
+    simulated = []
+    async def fail_after_collect(db,detail,proof,actor,*,ledger):
+        await original(db,detail,proof,actor,ledger=ledger)
+        assert await db.scalar(select(AnnualRecoveryEvent.id).where(
+            AnnualRecoveryEvent.employee_id == s.eid, AnnualRecoveryEvent.registration_id == s.recovery_id))
+        simulated.append(detail.period)
         from app.services.annual_payment_projection import AnnualPaymentError
         raise AnnualPaymentError('合成保存后故障')
     monkeypatch.setattr(service,'record_for_payroll',fail_after_collect)
     assert (await lock(s,r.json()['task_id'])).status_code==409
+    assert simulated == ['2026-12']
     assert (await debt(s))['books'][0]['state']['balance']['remaining']=='70.00'
     async with s.factory() as db:
         assert list((await db.scalars(select(AnnualRecoveryEvent).where(AnnualRecoveryEvent.employee_id==s.eid))).all())==[]

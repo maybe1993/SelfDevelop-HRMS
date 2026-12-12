@@ -30,7 +30,11 @@ def daily_part(day, monthly, daily):
 
 def payment_parts(fields, proof, *, restoration='actual'):
     rows = proof.get('days', [])
-    if proof.get('policy') != POLICY or not rows:
+    if proof.get('policy') == POLICY and proof.get('mode') == 'multiple_terms':
+        from app.services.payroll_insurance import q2
+        parts = [payment_parts(fields, term, restoration=restoration) for term in proof['terms']]
+        return tuple(sum((q2(pair[i]) for pair in parts), ZERO) for i in (0, 1))
+    if proof.get('policy') != POLICY or (not rows and proof.get('mode') != 'partial'):
         return None
     if restoration not in ('actual','absence','normal'):
         raise ValueError('工资出勤分段的核对方式无法识别。')

@@ -87,6 +87,57 @@ def confirmed_rehire_profiles(profiles, rehire):
         raise AnnualPaymentError('请薪资专员在薪资档案中以返聘日为生效日期，新增档案或复制原档案后保存。如有预定调薪，也请逐项确认。')
 
 
+async def previous_annual_parts(db, employee, start, end, profiles, plans, state, legacy):
+    """只把本月应结的原任期收入带入工资条。收退款和历史余额仍归原任期。"""
+    from app.services.payroll_tenures import terms_in_window, term_profiles
+    from app.services.payroll_insurance import PayrollBasisError
+    if not state['rehire_event_id']:
+        return []
+    try:
+        terms = await terms_in_window(db, employee, start, end)
+    except PayrollBasisError as exc:
+        raise AnnualPaymentError(str(exc)) from None
+    parts = []
+    for person, hire, following in terms[:-1]:
+        scoped = term_profiles(profiles, hire, following)
+        previous = next((t for t in state['prior_terms'] if t['end_event'] == following.id), None)
+        projection = year_entitlement(person, scoped, start.year)
+        total = projection['concentrated_total']
+        paid = previous['paid'] if previous else Decimal(0)
+        plan = next((p for p in reversed(plans) if p.created_at < following.created_at
+                     and (hire.action == 'hire' or p.created_at > hire.created_at)), None)
+        opening = checked_opening(plan.opening_balance, start.year) if plan else None
+        if opening and hire.action == 'rehire' and opening['through_period'] < str(person.hire_date)[:7]:
+            opening = None
+        if opening:
+            paid += Decimal(opening['paid_annual'])
+        # 若原任期仍在续薪，前月已在合并工资中发出的部分也只计一次。
+        records = [*state['rows'], *(row for term in state['prior_terms'] for row in term['rows'])]
+        for record in records:
+            if record.period.startswith(f'{start.year}-'):
+                for row in record.basis['sources'].get('context', {}).get('prior_annual_parts', []):
+                    if row['entry_id'] == hire.id:
+                        paid += Decimal(row['amount'])
+        if paid > total:
+            raise AnnualPaymentError('原任期的年度款已超过应发，请薪资专员先单独核对多发金额。')
+        amount = Decimal(0)
+        if total:
+            if not plan:
+                raise AnnualPaymentError('原任期没有可核对的年度发放计划，请薪资专员先核对。')
+            if any(str(person.hire_date)[:7] <= month <= str(person.last_pay_date)[:7]
+                   and (not opening or opening['through_period'] < month) for month in legacy):
+                raise AnnualPaymentError('原任期已有旧工资，请先核对原任期的年度已发金额。')
+            if opening and opening['through_period'] >= str(start)[:7]:
+                raise AnnualPaymentError('本期已在原任期的接续记录中，请先核对，避免重复发放。')
+            amount = scheduled_amount(total, [(r['month'], Decimal(r['ratio'])) for r in plan.month_ratios],
+                                      start.month, paid, leaving_month=person.last_pay_date.month
+                                      if person.last_pay_date.year == start.year else None)
+        parts.append(dict(start=str(max(start, person.hire_date)), end=str(min(end, person.last_pay_date)),
+                          entry_id=hire.id, next_entry_id=following.id, plan_id=plan.id if plan else None,
+                          projection=canonical(projection), paid=format(paid, '.2f'), amount=format(amount, '.2f')))
+    return parts
+
+
 async def context(db,employee,period,items,*,reopening=None):
     start,end=period_bounds(period);year=start.year
     profiles=list((await db.scalars(select(SalaryProfile).where(SalaryProfile.employee_id==employee.id).order_by(SalaryProfile.id))).all())
@@ -118,8 +169,14 @@ async def context(db,employee,period,items,*,reopening=None):
     if recovery is None and not potential and not state['carry'] and not any(r.period.startswith(f'{year}-') for r in state['rows']):return None
     projection=year_entitlement(employee,profiles,year)
     relevant=projection['concentrated_total']>0 or state['carry']>0 or any(s['payout_mode']=='quarterly' or (s['payout_mode']=='bimonthly' and Decimal(s['monthly_ratio'])<1) for s in projection['sources'])
-    if not relevant and recovery is None:return None
-    if projection['concentrated_total']>0 or any('annual_payment' in collect_references(i.formula) for i in items):
+    from app.api.annual_payments import _state, _values
+    plans,current_profiles,token=await _state(db,employee.id,year)
+    old=list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee.id,
+        PayrollDetail.period.startswith(f'{year}-'),PayrollDetail.status.in_(['locked','adjusted']),PayrollDetail.annual_payroll_basis.is_(None)))).all())
+    prior = await previous_annual_parts(db, employee, start, end, profiles, plans, state, old)
+    prior_due = sum((Decimal(row['amount']) for row in prior), Decimal(0))
+    if not relevant and recovery is None and not prior_due:return None
+    if projection['concentrated_total']>0 or prior_due or any('annual_payment' in collect_references(i.formula) for i in items):
         annual_item(items,'annual_payment','income','年度集中发放金额')
     if relevant or any('annual_prior_repayment' in collect_references(i.formula) for i in items):
         annual_item(items,'annual_prior_repayment','deduction','以前待扣款本期扣回')
@@ -130,9 +187,9 @@ async def context(db,employee,period,items,*,reopening=None):
         refund_item(items)
     if state['rows'] and state['rows'][-1].period>=period:
         raise AnnualPaymentError('该员工已有本月或较晚月份的年度款采用记录，请通过调整处理，不能重复发放')
-    from app.api.annual_payments import _state, _values
-    plans,current_profiles,token=await _state(db,employee.id,year)
     plan=plans[-1] if plans else None
+    if state['rehire_event_id'] and plan and plan.created_at <= rehire.created_at and not projection['concentrated_total']:
+        plan = None
     values=[dict(id=p.id,employee_id=p.employee_id,effective_from=p.effective_from.isoformat(),
         monthly_salary=str(p.monthly_salary) if p.monthly_salary is not None else None,
         annual_salary=str(p.annual_salary) if p.annual_salary is not None else None,
@@ -145,8 +202,6 @@ async def context(db,employee,period,items,*,reopening=None):
     if plan and plan.salary_profiles!=values:
         raise AnnualPaymentError('年度计划采用的薪资档案已变化，请重新核对并另存计划后再试算')
     opening=checked_opening(plan.opening_balance,year) if plan else None
-    old=list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee.id,
-        PayrollDetail.period.startswith(f'{year}-'),PayrollDetail.status.in_(['locked','adjusted']),PayrollDetail.annual_payroll_basis.is_(None)))).all())
     if state['rehire_date']:
         first_month = state['rehire_date'][:7]
         if period < first_month or any(old_term['rows'][-1].period >= period for old_term in state['prior_terms']):
@@ -186,6 +241,11 @@ async def context(db,employee,period,items,*,reopening=None):
     else:
         due=scheduled_amount(projection['concentrated_total'],[(r['month'],Decimal(r['ratio'])) for r in plan.month_ratios],start.month,paid,
             leaving_month=leave.month if leave and leave.year==year else None) if plan else Decimal(0)
+    if prior:
+        reopen_refs.update(prior_annual_parts=prior, annual_payment_total=q2(due + prior_due),
+                           employment_terms=[{key: row[key] for key in ('start', 'end', 'amount')} for row in prior]
+                           + [dict(start=str(max(start, employment_day(employee.hire_date))),
+                                   end=str(min(end, leave or end)), amount=format(due, '.2f'))])
     if 'reopen_anchor' in reopen_refs and due != anchor.concentrated_amount:
         live = await recovery_context(db, employee, period)
         if live and any(b['state']['status'] != 'cancelled'
@@ -225,7 +285,7 @@ async def context(db,employee,period,items,*,reopening=None):
 def fields_for(fields,ctx):
     result=fields|{'annual_payment':Decimal(0),'annual_prior_repayment':Decimal(0),'annual_overpayment_repayment':Decimal(0),'annual_recovery_refund':Decimal(0),'annual_monthly_basis':Decimal(0)}
     if ctx is None:return result
-    result.update(base_salary=ctx['regular_base'],annual_payment=ctx['concentrated_amount'],annual_monthly_basis=ctx['daily_base'])
+    result.update(base_salary=ctx['regular_base'],annual_payment=ctx.get('annual_payment_total',ctx['concentrated_amount']),annual_monthly_basis=ctx['daily_base'])
     result['daily_rate']=daily_rate(ctx['daily_base'],result['standard_workdays'])
     result['hourly_rate']=hourly_rate(ctx['daily_base'],result['standard_workdays'],result['daily_work_hours'])
     ot=overtime_pay(hourly=result['hourly_rate'],workday_minutes=int(result['workday_ot_minutes']),restday_minutes=int(result['restday_ot_minutes']),
@@ -392,6 +452,9 @@ def explanation(detail):
         applied=allocation['applied'],outstanding=allocation['outstanding'],
         message='本期按年度计划计入集中款。个人缴费垫付款及考勤待扣款按来源扣回，未扣余额继续保留；已锁定工资保留当时的依据。')
 
+    if 'employment_terms' in src['context']:
+        result.update(employment_terms=src['context']['employment_terms'],
+                      concentrated_amount=src['context']['annual_payment_total'])
     recovery = src.get('recovery') or src.get('retained_recovery')
     if isinstance(recovery,dict):
         collected={r['record_id']:r for r in recovery['annual_recoveries']}
