@@ -79,6 +79,9 @@ async def test_night_reads_next_day_leave_and_preserves_daily_scope(leave_sample
  rows=(await s.db.execute(select(DailyAttendance))).scalars().all();assert len(rows)==1 and rows[0].leave_minutes==420
 
  r=await s.client.get('/api/v1/attendance/records/'+str(rows[0].id)+'/detail');assert r.status_code==200
+ assert r.json()['leaves']==[] and r.json()['record']['leave_minutes']==420
+ s.set_scope('company',permissions=PERMISSIONS|frozenset({'attendance:read','leave:read'}))
+ r=await s.client.get('/api/v1/attendance/records/'+str(rows[0].id)+'/detail');assert r.status_code==200
  assert len(r.json()['leaves'])==1 and r.json()['leaves'][0]['start_date']==str(next_day)
 
 

@@ -1,13 +1,16 @@
 import { App, Modal } from 'antd'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import SchedulePage from '../pages/SchedulePage'
+import { AppShell } from '../components/AppShell'
 import { scheduleApi } from '../api/schedule'
 import { schedulingApi, type LeaveTypeConfig } from '../api/scheduling'
 import type { CurrentUser } from '../api/client'
 vi.mock('../components/SchedulePeriodWarnings',()=>({SchedulePeriodWarnings:()=>null}))
 vi.mock('../components/ScheduleWeeklyWarnings',()=>({ScheduleWeeklyWarnings:()=>null}))
 const user=(permissions:string[],roles:string[]=[]):CurrentUser=>({is_super: roles.length > 0, user_id:1,username:'test',employee_id:3,roles,permissions})
+const attendanceWriter = user(['attendance:read', 'attendance:write'])
 const type={id:1,key:'personal',name:'事假',paid:false,unit:'day',annual_quota:null,quota_mode:'none',allow_half_day:true,status:'active'} as LeaveTypeConfig
 beforeEach(()=>{
  vi.spyOn(scheduleApi,'listSchedule').mockResolvedValue({items:[]});vi.spyOn(scheduleApi,'employees').mockResolvedValue({total:0,items:[]});vi.spyOn(scheduleApi,'shifts').mockResolvedValue([])
@@ -24,15 +27,31 @@ async function open(current:CurrentUser|undefined,tab='排班计划'){
  return view
 }
 const entry=['批量排班','按分组补排','倒班循环排班','清空本月','录入节假日/调休','新增假期类型','编辑','删除']
-for(const [label,current] of [['只读',user(['attendance:read'])],['仅请假写入',user(['leave:write'])],['无账号',undefined]] as const){
+for(const [label,current] of [['考勤只读',user(['attendance:read'])],['考勤只读并有请假写入',user(['attendance:read', 'leave:write'])]] as const){
  it.each(['排班计划','节假日调休','假期类型'])(`${label}账号在%s不显示写入口，仍能读取`,async tab=>{
   await open(current,tab)
   for(const text of entry)expect(screen.queryByRole('button',{name:new RegExp(text)})).not.toBeInTheDocument()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.queryByRole('tab', {name: '请假记录'})).not.toBeInTheDocument()
+  expect(scheduleApi.leaves).not.toHaveBeenCalled()
   if(tab==='假期类型')expect(screen.getByText('事假')).toBeInTheDocument()
  })
 }
-it.each([['考勤写入',user(['attendance:write'])],['超级管理员',user([],['super_admin'])],['系统管理员',user([],['system_admin'])]] as const)('%s保留三类入口及编辑、删除确认',async(_,current)=>{
+it.each([
+  { permissions: ['attendance:read'], visible: true },
+  { permissions: ['leave:read'], visible: true },
+  { permissions: ['attendance:write'], visible: false },
+  { permissions: ['leave:write'], visible: false },
+])('菜单只按考勤或请假查看权限显示排班与请假 $permissions', async ({ permissions, visible }) => {
+  render(<MemoryRouter initialEntries={['/attendance/schedule']}><AppShell user={user(permissions)} onLogout={() => {}}><span>页面内容</span></AppShell></MemoryRouter>)
+  if (visible) {
+    expect(await screen.findByRole('link', { name: '排班与请假' })).toHaveAttribute('href', '/attendance/schedule')
+  } else {
+    expect(screen.queryByRole('link', { name: '排班与请假' })).not.toBeInTheDocument()
+    expect(screen.queryByText('考勤管理')).not.toBeInTheDocument()
+  }
+})
+it.each([['考勤查看和写入',attendanceWriter],['超级管理员',user([],['super_admin'])],['系统管理员',user([],['system_admin'])]] as const)('%s保留三类入口及编辑、删除确认',async(_,current)=>{
  await open(current);fireEvent.click(screen.getByRole('button',{name:/批量排班/}));expect(await screen.findByRole('dialog')).toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:/Cancel|取\s*消/}));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),{timeout:5000})
  fireEvent.click(screen.getByRole('tab',{name:'节假日调休'}));fireEvent.click(await screen.findByRole('button',{name:/录入节假日/}));expect(await screen.findByRole('dialog')).toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:/Cancel|取\s*消/}));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),{timeout:5000})
  fireEvent.click(screen.getByRole('tab',{name:'假期类型'}));await screen.findByText('事假');fireEvent.click(await screen.findByRole('button',{name:'编辑'}));expect(await screen.findByRole('dialog')).toBeInTheDocument();fireEvent.click(screen.getByRole('button',{name:/Cancel|取\s*消/}));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),{timeout:5000})
@@ -42,22 +61,28 @@ it.each([
  ['批量排班','排班计划','批量排班'],['按分组补排','排班计划','按分组补排'],['循环排班','排班计划','倒班循环排班'],['清空确认','排班计划','清空本月'],
  ['节假日表单','节假日调休','录入节假日/调休'],['假别表单','假期类型','编辑'],['假别删除确认','假期类型','删除'],
 ])('%s在撤去权限时关闭，恢复权限不自动重开',async(_,tab,button)=>{
- const view=await open(user(['attendance:write']),tab);fireEvent.click(await screen.findByRole('button',{name:new RegExp(button)}));await screen.findByRole('dialog')
+ const view=await open(attendanceWriter,tab);fireEvent.click(await screen.findByRole('button',{name:new RegExp(button)}));await screen.findByRole('dialog')
  view.rerender(<App><SchedulePage user={user(['attendance:read'])}/></App>);await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+ fireEvent.click(await screen.findByRole('tab', { name: tab }))
+ if (tab === '假期类型') await screen.findByText('事假')
+ else await screen.findByRole('button', { name: /刷新/ })
  for(const text of entry)expect(screen.queryByRole('button',{name:new RegExp(text)})).not.toBeInTheDocument()
- view.rerender(<App><SchedulePage user={user(['attendance:write'])}/></App>);expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+ view.rerender(<App><SchedulePage user={attendanceWriter}/></App>)
+ fireEvent.click(await screen.findByRole('tab', { name: tab }))
+ expect(await screen.findByRole('button', { name: new RegExp(button) })).toBeEnabled()
+ expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
  expect(scheduleApi.assign).not.toHaveBeenCalled();expect(scheduleApi.cycle).not.toHaveBeenCalled();expect(scheduleApi.clear).not.toHaveBeenCalled();expect(scheduleApi.upsertHolidays).not.toHaveBeenCalled();expect(schedulingApi.deleteLeaveType).not.toHaveBeenCalled()
 })
 it('假别读取失败时不提供写入口，重试成功后恢复',async()=>{
  vi.mocked(schedulingApi.listLeaveTypes).mockRejectedValueOnce(new Error('暂时无法读取'))
- render(<App><SchedulePage user={user(['attendance:write'])}/></App>);fireEvent.click(await screen.findByRole('tab',{name:'假期类型'}));await screen.findByText('加载失败');expect(screen.queryByRole('button',{name:/新增假期类型/})).not.toBeInTheDocument()
+ render(<App><SchedulePage user={attendanceWriter}/></App>);fireEvent.click(await screen.findByRole('tab',{name:'假期类型'}));await screen.findByText('加载失败');expect(screen.queryByRole('button',{name:/新增假期类型/})).not.toBeInTheDocument()
  fireEvent.click(screen.getByRole('button',{name:/重\s*试/}));expect(await screen.findByRole('button',{name:/新增假期类型/})).toBeEnabled()
 })
 
 it('人事可编辑各假别的余额单位、步长及透支规则，关闭透支保存为零',async()=>{
  const save=vi.spyOn(schedulingApi,'updateLeaveType').mockResolvedValue({id:1,message:'设置已保存'})
  vi.mocked(schedulingApi.listLeaveTypes).mockResolvedValue([{...type,balance_unit:'hour',balance_step:'0.5',allow_overdraft:true,overdraft_limit:'3'}])
- await open(user(['attendance:write']),'假期类型');fireEvent.click(screen.getByRole('button',{name:/编辑/}))
+ await open(attendanceWriter,'假期类型');fireEvent.click(screen.getByRole('button',{name:/编辑/}))
  const dialog=await screen.findByRole('dialog')
  expect(within(dialog).getByLabelText('最小计算步长')).toHaveValue('0.5')
  const input=within(dialog).getByLabelText('余额不足时')
@@ -132,7 +157,7 @@ it.each([
  const save=vi.spyOn(schedulingApi,'updateLeaveType').mockResolvedValue({id:8,message:'已保存'})
  vi.mocked(schedulingApi.listLeaveTypes).mockResolvedValue([type,{...type,id:8,key:'rest_earned',name:'合成调休',special_kind:'compensatory',
    balance_unit:'hour',balance_step:0.5,allow_overdraft:false,expiry_months:36,comp_expiry_mode:'rolling_months'}])
- await open(user(['attendance:write']),'假期类型')
+ await open(attendanceWriter,'假期类型')
  const row=(await screen.findByText('合成调休')).closest('tr')!
  fireEvent.click(within(row).getByRole('button',{name:/编辑/}))
  const dialog=await screen.findByRole('dialog')
@@ -158,4 +183,38 @@ it.each([
   await open(user(codes), '排班计划')
   await screen.findByRole('button', { name: /刷新/ })
   expect(!!screen.queryByRole('button', { name: '导出本月排班' })).toBe(visible)
+})
+
+it('仅在有重算权限时可重算选中员工的当天考勤', async () => {
+  loadScheduleChange(false)
+  const recalculate = vi.spyOn(schedulingApi, 'recalculate').mockResolvedValue({
+    computed_days: 1, start_date: '2026-12-07', end_date: '2026-12-07', message: '当天考勤已重算',
+  })
+  const view = await open(user(['attendance:read', 'attendance:calculate']))
+  fireEvent.click(await screen.findByRole('button', { name: '重算当天' }))
+  const confirm = await screen.findByRole('dialog')
+  expect(within(confirm).getByText('调班演示员工 · 2026-12-07')).toBeInTheDocument()
+  fireEvent.click(within(confirm).getByRole('button', { name: '开始重算' }))
+  await waitFor(() => expect(recalculate).toHaveBeenCalledExactlyOnceWith({
+    employee_ids: [3], start_date: '2026-12-07', end_date: '2026-12-07',
+  }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+  fireEvent.click(await screen.findByRole('button', { name: '重算当天' }))
+  await screen.findByRole('dialog')
+  view.rerender(<App><SchedulePage user={attendanceWriter}/></App>)
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(await screen.findByText('白班')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '重算当天' })).not.toBeInTheDocument()
+  expect(recalculate).toHaveBeenCalledTimes(1)
+})
+
+it('节假日说明按适用的加班规则，调休补班日仍作工作日', async () => {
+  await open(attendanceWriter, '节假日调休')
+  expect(screen.getByText(/节假日出勤按当天适用的加班规则计时和补偿/)).toBeVisible()
+  expect(screen.getByText(/调休补班日按工作日处理/)).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: /录入节假日/ }))
+  const dialog = await screen.findByRole('dialog')
+  await selectChoice(dialog, '性质', '法定节假日')
+  expect(within(dialog).queryByText(/3\s*倍/)).not.toBeInTheDocument()
 })

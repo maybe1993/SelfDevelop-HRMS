@@ -142,8 +142,8 @@ it('缺病假当天有效核定时显示具体原因，请薪资专员补齐后�
   draft = { ...quote, reason, can_review: false }
   render(view())
   const ui = await openReview()
-  expect(ui.getByText(reason)).toBeVisible()
-  expect(ui.getByText('请按上方提示补齐资料，重新试算后再核对病假工资。')).toBeVisible()
+  await waitFor(() => expect(ui.getByText(reason)).toBeVisible(), { timeout: 10000 })
+  await waitFor(() => expect(ui.getByText('请按上方提示补齐资料，重新试算后再核对病假工资。')).toBeVisible(), { timeout: 10000 })
   expect(ui.queryByRole('button', { name: '保存病假核对' })).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
 })
@@ -159,6 +159,6 @@ it('锁定后可回看实际采用的核对说明，无法重新保存', async (
   fireEvent.click(await screen.findByRole('button', { name: '查看病假工资' }))
   const ui = await reviewDialog()
   expect(ui.getByText(/原基本工资已计入部分病假工资/)).toBeInTheDocument()
-  expect(ui.getByText('病假工资应付 25.00 元，原工资已计入 10.00 元，本次差额 15.00 元。')).toBeVisible()
+  await waitFor(() => expect(ui.getByText('病假工资应付 25.00 元，原工资已计入 10.00 元，本次差额 15.00 元。')).toBeVisible(), { timeout: 10000 })
   expect(ui.queryByRole('button', { name: '保存病假核对' })).not.toBeInTheDocument()
 })

@@ -1,4 +1,5 @@
 import { AttendanceAccessProvider, AttendanceWriteButton, useAttendanceConfirm } from '../components/AttendanceAccess'
+import { canAccess } from '../utils/role-access'
 import type { CurrentUser } from '../api/client'
 import { overtimeCompensationText } from '../utils/overtime-compensation'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
@@ -108,10 +109,14 @@ const TAB_LABEL: Record<TabKey, string> = {
 }
 
 export default function AttendanceRecordsPage({ user }: { user?: CurrentUser | null }) {
-  return <AttendanceAccessProvider user={user}><AttendanceRecordsContent /></AttendanceAccessProvider>
+  if (!canAccess(user, 'attendance:read')) {
+    return <Alert type="info" showIcon message="当前账号没有查看考勤的权限。如需查看日报，请联系系统管理员。" />
+  }
+  return <AttendanceAccessProvider user={user}><AttendanceRecordsContent
+    canReadLeave={canAccess(user, 'leave:read')} canCalculate={canAccess(user, 'attendance:calculate')} /></AttendanceAccessProvider>
 }
 
-function AttendanceRecordsContent() {
+function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave: boolean; canCalculate: boolean }) {
   const { message } = App.useApp()
   const modal = useAttendanceConfirm()
   const [pending, setPending] = useState<{ pending_count: number; items: { employee_name: string; work_date: string; message: string }[] }>({ pending_count: 0, items: [] })
@@ -357,14 +362,16 @@ function AttendanceRecordsContent() {
             value={tab}
             onChange={(v) => { setTab(v as TabKey); setPage(1); if (v === 'leave') { setKeyword(''); setSearchText('') } }}
             style={{ marginBottom: 16 }}
-            options={Object.entries(TAB_LABEL).map(([value, label]) => ({ value, label }))}
+            options={Object.entries(TAB_LABEL).filter(([value]) => value !== 'leave' || canReadLeave).map(([value, label]) => ({ value, label }))}
           />
       {error != null && <ErrorState error={error} onRetry={() => void load()} />}
       {error == null && (
         <>
           {tab === 'daily' && pending.pending_count > 0 && <Alert style={{ marginBottom: 16 }} type="warning" showIcon
-            message={`当前日期范围内有${pending.pending_count}个员工日期需要重算，旧结果暂不能用于工资试算。`}
-            description={<Space direction="vertical"><span>请到考勤工作台选择相应员工和日期重新计算；休息日也要排休息班。</span>{pending.items.slice(0, 5).map((p, i) => <span key={i}>{p.employee_name} · {p.work_date}：{p.message}</span>)}</Space>} />}
+            message={`所选日期内有 ${pending.pending_count} 条考勤需要重算，旧结果暂不能用于工资试算。`}
+            description={<Space direction="vertical"><span>{canCalculate
+              ? '核对一名员工的一天，请在「排班与请假」的「排班计划」中找到对应记录，点「重算当天」。整月重算请到「考勤工作台」选择月份。'
+              : '请联系考勤管理员核对排班并重新计算。'}</span>{pending.items.slice(0, 5).map((p, i) => <span key={i}>{p.employee_name} · {p.work_date}：{p.message}</span>)}</Space>} />}
           {loading || loadedKey !== queryKey ? <LoadingSkeleton /> : (
             tab === 'daily' ? (
               <VirtualizedTable
@@ -488,6 +495,7 @@ function AttendanceRecordsContent() {
                     </Space> },
               ]}
             />
+            {canReadLeave && <>
             <Text strong>请假记录</Text>
             <Table
               rowKey="id" size="small" style={{ marginBottom: 16 }}
@@ -506,6 +514,7 @@ function AttendanceRecordsContent() {
                 { title: '事由', dataIndex: 'reason', ellipsis: true },
               ]}
             />
+            </>}
             {/* W13 反馈⑦：不同类型单据分开展示明细（各自字段不同） */}
             {(() => {
               const byType = detail.specials_by_type

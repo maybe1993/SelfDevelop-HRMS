@@ -22,7 +22,8 @@ vi.mock('antd', async () => {
 })
 const daily = (page: number, total = 201) => ({ total, items: Array.from({ length: Math.max(0, Math.min(200, total - (page - 1) * 200)) }, (_, i) => ({ id: (page - 1) * 200 + i + 1 } as RecordRow)) })
 const leave = (page: number) => ({ total: 101, items: Array.from({ length: page === 1 ? 100 : 1 }, (_, i) => ({ id: (page - 1) * 100 + i + 1 })) })
-const open = () => render(<App><AttendanceRecordsPage /></App>)
+const reader = { user_id: 1, username: '合成查询', employee_id: 1, roles: ['custom'], permissions: ['attendance:read', 'leave:read'] }
+const open = () => render(<App><AttendanceRecordsPage user={reader} /></App>)
 const data = () => screen.getByTestId('page-data').textContent
 beforeEach(() => {
  vi.spyOn(schedulingApi, 'records').mockImplementation(async qs => daily(Number(new URLSearchParams(qs).get('page') ?? 1)))
@@ -241,3 +242,25 @@ it('补卡撤销需要维护权限，确认时改为只读立即关闭且重新�
  expect(screen.queryByText('撤销补卡')).not.toBeInTheDocument()
  expect(revoke).not.toHaveBeenCalled()
 }, 30000)
+
+it.each([false, true])('仅有考勤权限不展示请假明细，并按重算权限指路 %s', async calculate => {
+ const user = { ...reader, permissions: calculate ? ['attendance:read', 'attendance:calculate'] : ['attendance:read'] }
+ vi.mocked(schedulingApi.recalculationStatus).mockResolvedValue({ pending_count: 1, items: [] })
+ vi.spyOn(schedulingApi, 'recordDetail').mockResolvedValue(publicDetail())
+ render(<App><AttendanceRecordsPage user={user} /></App>)
+ await screen.findByTestId('page-data')
+ expect(screen.queryByText('请假')).not.toBeInTheDocument()
+ expect(screen.getByText(calculate ? /重算当天/ : /请联系考勤管理员核对排班/)).toBeInTheDocument()
+ fireEvent.click(screen.getByText('详情'))
+ await screen.findByText('未达到排班全勤')
+ expect(screen.queryByText('请假记录')).not.toBeInTheDocument()
+ expect(schedulingApi.leaves).not.toHaveBeenCalled()
+})
+
+it('只有请假查看权限时直接进入日报也不读取考勤或名单', () => {
+ render(<App><AttendanceRecordsPage user={{ ...reader, permissions: ['leave:read'] }} /></App>)
+ expect(screen.getByText(/当前账号没有查看考勤的权限/)).toBeInTheDocument()
+ expect(schedulingApi.records).not.toHaveBeenCalled()
+ expect(schedulingApi.leaves).not.toHaveBeenCalled()
+ expect(schedulingApi.recalculationStatus).not.toHaveBeenCalled()
+})

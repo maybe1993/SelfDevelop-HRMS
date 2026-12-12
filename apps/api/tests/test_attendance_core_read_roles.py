@@ -182,3 +182,44 @@ async def test_trusted_special_source_and_list_read_real_owner_and_foreign(cance
         assert await source_state(s) == before
     finally:
         assert (await patch_user(admin, s.uid, dict(employee_id=s.eid))).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_daily_leave_detail_requires_distinct_permission_and_current_employee_scope(attendance_writer):
+    from app.models.attendance import LeaveRecord
+
+    s = attendance_writer
+    note = '只允许有请假查看权限的合成说明'
+    async with s.factory.begin() as db:
+        daily = (await db.scalars(select(DailyAttendance).where(
+            DailyAttendance.employee_id == s.attendance_target, DailyAttendance.work_date == DAY))).one()
+        path = f'/api/v1/attendance/records/{daily.id}/detail'
+        entry = LeaveRecord(employee_id=s.attendance_target, leave_type='personal', start_date=DAY,
+                            end_date=DAY, start_minute=540, end_minute=600, reason=note, status='pending')
+        db.add(entry)
+        await db.flush()
+        leave_id = entry.id
+    try:
+        before = await attendance_state(s)
+        reader = await login_reader(s, ['attendance:read'])
+        response = await reader.get(path)
+        assert response.status_code == 200 and response.json()['leaves'] == []
+        assert note not in response.text and response.json()['record']['actual_minutes'] == 480
+        assert (await reader.get('/api/v1/attendance/leaves')).status_code == 403
+        both = ['attendance:read', 'leave:read']
+        limited = await login_reader(s, both, 'self')
+        assert (await limited.get(path)).status_code == 404
+        specialist = await login_reader(s, both)
+        response = await specialist.get(path)
+        assert response.status_code == 200
+        [visible] = response.json()['leaves']
+        assert (visible['id'], visible['reason'], visible['status']) == (leave_id, note, 'pending')
+        again = await login_reader(s, ['attendance:read'])
+        assert (await again.get(path)).json()['leaves'] == []
+        admin, logged_in = await s.login(is_admin=True)
+        assert logged_in.status_code == 200
+        assert (await admin.get(path)).json()['leaves'] == [visible]
+        assert await attendance_state(s) == before
+    finally:
+        async with s.factory.begin() as db:
+            await db.delete(await db.get(LeaveRecord, leave_id))

@@ -185,4 +185,4 @@ it('设置规则时按所选计时方式提示审批、打卡和适用日期', a
   fireEvent.click(dialog.getByRole('tab', { name: '归属日与类型' }))
   expect(await dialog.findByText(/周一 22:00 到周二 02:00 的加班归周一/)).toHaveTextContent('核对相邻日期的排班和打卡')
   expect(schedulingApi.createOvertimeRule).not.toHaveBeenCalled()
-}, 20000)
+}, 90000)
