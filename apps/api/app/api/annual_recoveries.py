@@ -87,6 +87,8 @@ async def read(employee_id: int, request: Request, db: DbSession, principal: Cur
 async def create(employee_id: int, payload: RegistrationCreate, request: Request, db: DbSession,
                  principal: CurrentPrincipal, year: int = Query(ge=1900, le=9998)):
     if not principal.has_permission('payroll:adjust'): raise Forbidden('payroll:adjust')
+    if not principal.has_permission('payroll:read'):
+        raise Forbidden('payroll:read')
     require_visible(principal, 'payroll:view_amount', 'payroll')
     employee = await employee_for(db, principal, request, employee_id)
     try:
@@ -127,6 +129,8 @@ async def create(employee_id: int, payload: RegistrationCreate, request: Request
 async def create_event(employee_id: int, registration_id: int, payload: EventCreate, request: Request,
                        db: DbSession, principal: CurrentPrincipal):
     if not principal.has_permission('payroll:adjust'): raise Forbidden('payroll:adjust')
+    if not principal.has_permission('payroll:read'):
+        raise Forbidden('payroll:read')
     require_visible(principal, 'payroll:view_amount', 'payroll')
     employee = await employee_for(db, principal, request, employee_id)
     try:
@@ -182,6 +186,8 @@ class RecheckCreate(BaseModel):
 async def recheck(employee_id:int,registration_id:int,payload:RecheckCreate,request:Request,
                   db:DbSession,principal:CurrentPrincipal):
     if not principal.has_permission('payroll:adjust'):raise Forbidden('payroll:adjust')
+    if not principal.has_permission('payroll:read'):
+        raise Forbidden('payroll:read')
     require_visible(principal,'payroll:view_amount','payroll')
     employee=await employee_for(db,principal,request,employee_id)
     try:

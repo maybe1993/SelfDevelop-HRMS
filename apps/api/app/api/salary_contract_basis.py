@@ -41,9 +41,10 @@ class Registration(BaseModel):
 
 
 async def allowed(db, principal, employee_id, *, write=False):
-    permission = 'salary:write' if write else 'payroll:read'
-    if not principal.has_permission(permission):
-        raise Forbidden(permission)
+    if not principal.has_permission('payroll:read'):
+        raise Forbidden('payroll:read')
+    if write and not principal.has_permission('salary:write'):
+        raise Forbidden('salary:write')
     require_visible(principal,'payroll:view_amount','payroll')
     access = await employee_access(db,principal)
     await access.employee(db,employee_id)

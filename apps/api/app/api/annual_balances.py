@@ -100,6 +100,8 @@ async def read(employee_id:int,request:Request,db:DbSession,principal:CurrentPri
 @router.post('/{employee_id}',status_code=201)
 async def create(employee_id:int,payload:ReviewCreate,request:Request,db:DbSession,principal:CurrentPrincipal):
     if not principal.has_permission('payroll:adjust'):raise Forbidden('payroll:adjust')
+    if not principal.has_permission('payroll:read'):
+        raise Forbidden('payroll:read')
     require_visible(principal,'payroll:view_amount','payroll')
     access=await employee_access(db,principal);await access.employee(db,employee_id)
     await lock_employees(db,[employee_id],no_key=True)
