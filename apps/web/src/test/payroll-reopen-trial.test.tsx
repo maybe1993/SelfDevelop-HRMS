@@ -1,6 +1,6 @@
 import { ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError, type CurrentUser } from '../api/client'
 import type { PayrollReopenLock, PayrollReopenTarget, PayrollReopenTrial } from '../api/payroll-reopen'
@@ -368,7 +368,8 @@ async function confirmLock(ui: ReturnType<typeof within>) {
   const header = await screen.findByText(lockConfirmation, { selector: '.ant-modal-title' })
   const dialog = header.closest<HTMLElement>('[role="dialog"]')
   if (!dialog) throw new Error('缺少重新锁定工资的确认窗口。')
-  expect(dialog).toBeVisible()
+  // 标题会在进场动画开始前插入。等待确认框可见后再检查金额和按钮。
+  await waitFor(() => expect(dialog).toBeVisible(), { timeout: 8000 })
   expect(dialog).toHaveAttribute('aria-labelledby', header.id)
   return within(dialog)
 }
