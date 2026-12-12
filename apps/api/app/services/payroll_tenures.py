@@ -39,7 +39,7 @@ async def terms_in_window(db, employee, start, end):
                 or entry.effective_date <= departure.effective_date):
             raise PayrollBasisError('请先核对原入职日、最后工作日和返聘日。两段任职的工作日期不能重叠，计薪日期可以重叠。')
         previous = SimpleNamespace(hire_date=original.effective_date, leave_date=departure.effective_date,
-                                   last_pay_date=last_pay, id=employee.id)
+                                   last_pay_date=last_pay, id=employee.id, department_id=departure.department_before or entry.department_before)
         terms.append((previous, original, entry))
     if not terms:
         return []

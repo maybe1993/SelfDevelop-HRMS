@@ -1,6 +1,7 @@
 """真实经办查询和办理计件取价，另读版本、工资和权限结果。"""
+from contextlib import asynccontextmanager
 from copy import deepcopy
-from datetime import date
+from datetime import date, datetime, timezone
 from uuid import uuid4
 
 import pytest
@@ -13,6 +14,7 @@ from app.models.payroll_attendance_period import PayrollAttendancePeriod
 from app.models.piecework import PieceworkPrice
 from app.models.secondment import EmployeeSecondment
 from app.models.system import Department, Employee
+from app.services.piecework import PieceworkError, approved_basis
 from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
@@ -52,6 +54,35 @@ async def detail(s, version, client=None):
     response = await (client or s.b).get(f'{ROOT}/versions/{version}')
     assert response.status_code == 200, response.text
     return response.json()
+
+
+@asynccontextmanager
+async def rehire_in_november(s):
+    async with s.factory.begin() as db:
+        employee = await db.get(Employee, s.eid)
+        original = employee.status, employee.hire_date, employee.leave_date, employee.last_pay_date
+        employee.status = 'probation'
+        employee.hire_date = datetime(2026, 11, 20, tzinfo=timezone.utc)
+        employee.leave_date = employee.last_pay_date = None
+        events = [
+            LifecycleEvent(employee_id=s.eid, action='hire', status_after='probation',
+                           effective_date=date(2026, 11, 1), department_after=s.did),
+            LifecycleEvent(employee_id=s.eid, action='resign', status_before='probation', status_after='left',
+                           effective_date=date(2026, 11, 15), last_pay_date=date(2026, 11, 25),
+                           department_before=s.did, department_after=s.did),
+            LifecycleEvent(employee_id=s.eid, action='rehire', status_before='left', status_after='probation',
+                           effective_date=date(2026, 11, 20), department_before=s.did, department_after=s.did),
+        ]
+        db.add_all(events)
+        await db.flush()
+        event_ids = [event.id for event in events]
+    try:
+        yield
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(LifecycleEvent).where(LifecycleEvent.id.in_(event_ids)))
+            employee = await db.get(Employee, s.eid)
+            employee.status, employee.hire_date, employee.leave_date, employee.last_pay_date = original
 
 
 @pytest.mark.asyncio
@@ -172,6 +203,150 @@ async def test_actual_transfer_and_secondment_need_separate_departments(pricing)
             await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid,
                                                          LifecycleEvent.action == 'transfer'))
             await db.execute(delete(Department).where(Department.id == loan_dept))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('source_type', ['manual', 'import'])
+async def test_same_department_rehire_requires_both_terms_and_new_review(pricing, source_type):
+    s = pricing
+    month = '2026-11'
+    starts = ('2026-11-01', '2026-11-20')
+    price = await set_piecework_price(s, '5', project=s.project, department_id=s.did)
+    original_options = await s.a.get(ROOT+'/price-options', params={'employee_id': s.eid, 'period': month})
+    assert original_options.status_code == 200, original_options.text
+    assert 'work_terms' not in original_options.json()
+    old_quote = await quote(s)
+    assert old_quote.status_code == 200, old_quote.text
+    assert 'work_term' not in old_quote.json()
+    old_id = await submit(s, payload(s, rows=[input_row(s.project, '10', price_id=price['id'])]))
+    assert (await approve(s, old_id)).status_code == 200
+    old = await detail(s, old_id)
+    assert old['amount'] == '50.00' and 'work_term' not in old['lines'][0]
+    async with s.factory() as db:
+        assert (await approved_basis(db, s.eid, month))['version_id'] == old_id
+
+    async with rehire_in_november(s):
+        options = await s.a.get(ROOT+'/price-options', params={'employee_id': s.eid, 'period': month})
+        assert options.status_code == 200, options.text
+        assert options.json()['production_months'] == [month]
+        assert options.json()['work_terms'] == [
+            dict(production_month=month, start=starts[0], end='2026-11-15', department_ids=[s.did]),
+            dict(production_month=month, start=starts[1], end='2026-11-30', department_ids=[s.did]),
+        ]
+        for term in starts:
+            priced = await quote(s, work_term=term)
+            assert priced.status_code == 200, priced.text
+            priced = priced.json()
+            assert (priced['price_id'], priced['work_term']) == (price['id'], term)
+        for invalid_quote in ({}, {'work_term': '2026-11-16'}):
+            denied = await quote(s, **invalid_quote)
+            assert denied.status_code == 409, denied.text
+            assert denied.json()['code'] == 'PIECEWORK_REVIEW_REQUIRED'
+
+        async with s.factory() as db:
+            with pytest.raises(PieceworkError):
+                await approved_basis(db, s.eid, month)
+        assert await detail(s, old_id) == old
+        before = await counts(s), await read_state(s)
+
+        rows = [input_row(s.project, quantity, price_id=price['id'], work_term=term)
+                for term, quantity in zip(starts, ('3', '7'), strict=True)]
+        invalid_rows = [
+            [input_row(s.project, '3', price_id=price['id']), rows[1]],
+            [rows[0], rows[1] | {'work_term': '2026-11-16'}],
+            [rows[0]],
+        ]
+        for invalid in invalid_rows:
+            invalid_body = payload(s, rows=invalid) | {'source_type': source_type}
+            invalid_body['entries'][0]['expected_version_id'] = old_id
+            denied = await s.a.post(ROOT+'/batches', json=invalid_body)
+            assert denied.status_code == 409, denied.text
+            assert denied.json()['code'] == 'PIECEWORK_REVIEW_REQUIRED'
+        assert (await counts(s), await read_state(s)) == before
+        assert await detail(s, old_id) == old
+
+        body = payload(s, rows=rows) | {'source_type': source_type}
+        new_id = await submit(s, body)
+        pending = await detail(s, new_id)
+        assert new_id != old_id and pending['sheet_id'] == old['sheet_id']
+        assert (pending['source_type'], pending['status'], pending['amount']) == (source_type, 'pending', '50.00')
+        assert [(row['work_term'], row['department_id'], row['price_id'], row['amount']) for row in pending['lines']] == [
+            (starts[0], s.did, price['id'], '15.00'), (starts[1], s.did, price['id'], '35.00'),
+        ]
+        assert await detail(s, old_id) == old | {'is_latest': False}
+        async with s.factory() as db:
+            with pytest.raises(PieceworkError, match='尚未审核'):
+                await approved_basis(db, s.eid, month)
+
+        saved = await counts(s), await read_state(s)
+        replay = await s.a.post(ROOT+'/batches', json=deepcopy(body))
+        assert replay.status_code == 201, replay.text
+        assert replay.json()['unchanged'] is True and replay.json()['version_ids'] == [new_id]
+        changed = deepcopy(body)
+        changed['entries'][0]['lines'][0]['work_term'] = starts[1]
+        changed['entries'][0]['lines'][1]['work_term'] = starts[0]
+        denied = await s.a.post(ROOT+'/batches', json=changed)
+        assert denied.status_code == 409, denied.text
+        assert denied.json()['code'] == 'PIECEWORK_REVIEW_REQUIRED'
+        assert (await counts(s), await read_state(s)) == saved
+        assert await detail(s, new_id) == pending
+
+        assert (await approve(s, new_id, client=s.a)).status_code == 409
+        approved = await approve(s, new_id)
+        assert approved.status_code == 200, approved.text
+        reviewed = await detail(s, new_id)
+        assert reviewed['status'] == 'approved' and reviewed['review']['actor_id'] == s.uid
+        async with s.factory() as db:
+            basis = await approved_basis(db, s.eid, month)
+        assert (basis['version_id'], basis['amount'], basis['review']['id']) == (new_id, '50.00', reviewed['review']['id'])
+        assert basis['parameters']['lines'] == pending['lines']
+        assert await read_state(s) == before[1]
+        assert await detail(s, old_id) == old | {'is_latest': False}
+
+
+@pytest.mark.asyncio
+async def test_rehire_terms_follow_production_month_and_attendance_window(pricing):
+    s = pricing
+    price = await set_piecework_price(s, '5', project=s.project, department_id=s.did)
+    async with s.factory.begin() as db:
+        period = AttendancePeriod(name=s.project, start_day=5, end_day=35, cross_month=True,
+                                  scope_type='all', status='active')
+        db.add(period)
+        await db.flush()
+        period_id = period.id
+    try:
+        assignment = await s.a.post('/api/v1/payroll/attendance-periods', json=dict(
+            employee_ids=[s.eid], period_id=period_id, pay_month='2026-12',
+            start_date='2026-11-05', end_date='2026-12-04',
+        ))
+        assert assignment.status_code == 200, assignment.text
+        async with rehire_in_november(s):
+            options = await s.a.get(ROOT+'/price-options', params={'employee_id': s.eid, 'period': '2026-12'})
+            assert options.status_code == 200, options.text
+            assert options.json()['production_months'] == ['2026-11', '2026-12']
+            assert options.json()['work_terms'] == [
+                dict(production_month='2026-11', start='2026-11-05', end='2026-11-15', department_ids=[s.did]),
+                dict(production_month='2026-11', start='2026-11-20', end='2026-11-30', department_ids=[s.did]),
+            ]
+            december = await quote(s, period='2026-12', production_month='2026-12')
+            assert december.status_code == 200, december.text
+            assert 'work_term' not in december.json()
+            rows = [
+                input_row(s.project, '3', price_id=price['id'], production_month='2026-11', work_term='2026-11-05'),
+                input_row(s.project, '0', price_id=price['id'], production_month='2026-11', work_term='2026-11-20'),
+                input_row(s.project, '1', price_id=price['id'], production_month='2026-12'),
+            ]
+            version_id = await submit(s, payload(s, rows=rows) | {'period': '2026-12', 'source_type': 'import'})
+            saved = await detail(s, version_id)
+            assert saved['amount'] == '20.00'
+            assert [(row['production_month'], row.get('work_term'), row['amount']) for row in saved['lines']] == [
+                ('2026-11', '2026-11-05', '15.00'), ('2026-11', '2026-11-20', '0.00'), ('2026-12', None, '5.00'),
+            ]
+            assert 'work_term' not in saved['lines'][2]
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(PayrollAttendancePeriod).where(PayrollAttendancePeriod.period_id == period_id))
+            await db.execute(delete(AttendancePeriod).where(AttendancePeriod.id == period_id))
 
 
 @pytest.mark.asyncio
