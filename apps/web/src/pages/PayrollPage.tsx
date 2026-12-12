@@ -44,6 +44,7 @@ import {
 
 const { Text } = Typography
 
+const DEFAULT_SCHEME_VERSION = 'v1'
 const DEFAULT_DAY_COUNT_MODE: SalaryDayCountMode = 'fixed_21_75'
 const DAY_COUNT_LABELS: Record<SalaryDayCountMode, string> = {
   fixed_21_75: '固定 21.75 天',
@@ -53,6 +54,7 @@ const DAY_COUNT_LABELS: Record<SalaryDayCountMode, string> = {
 }
 
 type SchemeFormValues = Record<string, unknown> & {
+  version: string
   day_count_mode: SalaryDayCountMode
   work_calendar_id?: number
 }
@@ -208,6 +210,7 @@ function PayrollContent() {
 
   const createScheme = async (values: SchemeFormValues) => {
     if (!isCurrentPage() || !canCreateScheme) return
+    const version = values.version.trim()
     const dayCountMode = values.day_count_mode
     const calendar = dayCountMode === 'workdays'
       ? workCalendars?.find((option) => option.id === values.work_calendar_id)
@@ -221,6 +224,7 @@ function PayrollContent() {
       const created = await payrollApi.createScheme({
         code: String(values.code),
         name: String(values.name),
+        ...(version === DEFAULT_SCHEME_VERSION ? {} : { version }),
         effective_from: d
           ? d.format('YYYY-MM-DD')
           : String(values.effective_from),
@@ -759,7 +763,7 @@ function PayrollContent() {
         title="新建薪资方案"
         open={schemeModal}
         onCancel={() => {
-          schemeForm.resetFields(['day_count_mode', 'work_calendar_id'])
+          schemeForm.resetFields(['version', 'day_count_mode', 'work_calendar_id'])
           setSchemeModal(false)
         }}
         onOk={() => schemeForm.submit()}
@@ -768,7 +772,7 @@ function PayrollContent() {
         okText="创建"
       >
         <Form form={schemeForm} layout="vertical" onFinish={createScheme}
-          initialValues={{ day_count_mode: DEFAULT_DAY_COUNT_MODE }}>
+          initialValues={{ version: DEFAULT_SCHEME_VERSION, day_count_mode: DEFAULT_DAY_COUNT_MODE }}>
           <Form.Item
             name="code"
             label="方案编码"
@@ -778,6 +782,16 @@ function PayrollContent() {
             ]}
           >
             <Input placeholder="如 MONTHLY-STD" />
+          </Form.Item>
+          <Form.Item name="version" label="方案版本"
+            extra="同一方案编码可以保存不同版本，例如 v2。"
+            rules={[
+              { required: true, whitespace: true, message: '请输入方案版本。' },
+              { validator: async (_, value?: string) => {
+                if ([...(value?.trim() ?? '')].length > 16) throw new Error('方案版本最多填写 16 个字符。')
+              } },
+            ]}>
+            <Input />
           </Form.Item>
           <Form.Item
             name="name"
