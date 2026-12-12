@@ -86,7 +86,7 @@ from app.services.payroll_payslip import (
 from app.services.payroll_state import (
     DETAIL_LOCKED, TASK_CALCULATED, TASK_DRAFT, TASK_LOCKED,
     PayrollStateError, assert_can_lock, idempotency_key, net_after_adjustments,
-    validate_adjustment,
+    task_transition_error, validate_adjustment,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["payroll"])
@@ -769,7 +769,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
         raise NotFound("薪资方案不存在")
     if scheme.status != "published":
         raise NotFound(
-            f"方案「{scheme.name}」当前为{scheme.status}，只有「已发布」的方案才能算薪"
+            f"方案「{scheme.name}」尚未发布，请选择已发布的方案试算。"
         )
     if scheme.effective_from > end:
         raise NotFound(f"方案「{scheme.name}」在所选工资期间尚未生效，请核对方案和月份")
@@ -862,10 +862,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
         if task is not None:
             await _accessible_task(db, principal, access, task.id)
             if task.status == TASK_LOCKED:
-                raise NotFound(
-                    f"{payload.period} 的工资已锁定，不能重新试算覆盖。"
-                    f"如需修正请使用调整单追加补发或冲回。"
-                )
+                raise NotFound(f"{payload.period} 的{task_transition_error(TASK_LOCKED, TASK_CALCULATED)}")
             if task.status not in (TASK_DRAFT, TASK_CALCULATED):
                 raise NotFound('该任务已作废，不能重新试算')
             if existing_details and existing_details.keys() != employee_ids:
