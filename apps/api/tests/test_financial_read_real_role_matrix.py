@@ -282,3 +282,57 @@ async def test_personal_issued_wage_uses_portal_identity_not_management_amount_v
         async with s.factory() as db:
             await db.execute(delete(PayslipIssue).where(PayslipIssue.detail_id == s.fr_detail))
             await db.commit()
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("change", ["none", "display", "permission", "logout"])
+async def test_locked_wage_read_rechecks_login_after_wait(financial_reads, change):
+    """只在独立演示库操作。检查工资取回过程中隐藏金额、收回权限及主动退出。"""
+    import asyncio
+    from sqlalchemy import text
+    from tests.test_training_write_access import wait_for_holder
+
+    s = financial_reads
+    reader = await login_mode(s, "company")
+    path = ROOT + routes(s)["wage_detail"][0]
+    current = await reader.get(path)
+    assert current.status_code == 200
+    original = current.json()
+    assert original["status"] == "locked" and Decimal(original["net_pay"]) > 0
+    before = await business_state(s)
+    async with s.factory() as holder:
+        await holder.execute(text("LOCK TABLE payroll_detail IN ACCESS EXCLUSIVE MODE"))
+        pid = await holder.scalar(text("SELECT pg_backend_pid()"))
+        pending = asyncio.create_task(reader.get(path))
+        try:
+            await wait_for_holder(s, pid, pending)
+            if change == "logout":
+                assert (await reader.post(ROOT + "/auth/logout")).status_code == 200
+            elif change != "none":
+                fields = ({"field_visibility": {}} if change == "display" else
+                          {"permission_codes": ["portal:access"], "field_visibility": {}})
+                changed = await asyncio.wait_for(patch_role(s.a, s.rid, fields), timeout=15)
+                assert changed.status_code == 200
+            assert not pending.done()
+        finally:
+            await holder.rollback()
+            response = await asyncio.wait_for(pending, timeout=30)
+    if change != "none":
+        assert (await reader.get(path)).status_code == 401
+        again, logged_in = await s.login()
+        assert logged_in.status_code == 200
+        fresh = await again.get(path)
+        if change == "permission":
+            assert fresh.status_code == 403
+        else:
+            assert fresh.status_code == 200
+            check_personal_value(s, "wage_detail", fresh.json(), original, change == "display")
+    observer, logged_in = await s.login(is_admin=True)
+    assert logged_in.status_code == 200
+    checked = await observer.get(path)
+    assert checked.status_code == 200 and checked.json() == original
+    assert await business_state(s) == before
+    if change == "none":
+        assert response.status_code == 200 and response.json() == original
+    else:
+        assert response.status_code == 401
+        assert "net_pay" not in response.text and "items" not in response.json()
