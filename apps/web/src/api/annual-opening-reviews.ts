@@ -6,21 +6,26 @@ export interface OpeningReview {
   previous_id: number | null; previous_digest: string | null; request_key: string; reason: string; created_by: number; created_at: string
   opening: { through_period: string; paid_annual: string }; months: { period: string; amount: string; wage_count: number }[]
   status: 'SAVED' | 'CURRENT' | 'NEEDS_REVIEW' | 'OTHER_OPENING' | 'PENDING_EXTERNAL_DOCUMENTS'; message: string
-  external_documents_pending: boolean; is_current_plan: boolean; matches_current_opening: boolean; payroll_integration: false
+  external_documents_pending: boolean; is_current_plan: boolean; matches_current_opening: boolean; payroll_integration: boolean
+}
+export interface OpeningExternalMonth {
+  period: string; amount: string; wage_count: number; source: 'external' | 'system_preferred'
 }
 export interface OpeningReviewState {
   employee_id: number; year: number; plan_id: number | null; plan_version: number | null; plan_digest: string | null
   opening: { through_period: string; paid_annual: string } | null; opening_digest: string | null; native_read_revision: string | null
   expected_previous_digest: string | null; configuration_token: string | null; can_save: boolean; total: number; items: OpeningReview[]
   status: 'OPENING_REQUIRED' | 'PENDING_EXTERNAL_DOCUMENTS' | 'NEEDS_REVIEW' | 'NEEDS_ORIGINAL_WAGES' | 'REVIEW_REQUIRED'
-  external_documents_pending: boolean; payroll_integration: false; message: string
+  external_documents_pending: boolean; payroll_integration: boolean; message: string
+  adoption_available?: boolean; external_months?: OpeningExternalMonth[]
 }
 export interface ReviewConfirmation { detail_id: number; expected_snapshot_digest: string; item_ids: number[]; no_annual_income: boolean; reason: string; reference: string }
 export interface OpeningReviewCreate {
   plan_id: number; plan_digest: string; expected_configuration_token: string; native_read_revision: string
   expected_previous_digest: string | null; confirmations: ReviewConfirmation[]; request_key: string; reason: string
+  adopt_for_payroll?: true
 }
-export interface OpeningReviewSaved { id: number; idempotent: boolean; review: OpeningReview; payroll_integration: false; message: string }
+export interface OpeningReviewSaved { id: number; idempotent: boolean; review: OpeningReview; payroll_integration: boolean; message: string }
 const id = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0
 const text = (v: unknown) => typeof v === 'string' && !!v.trim()
 const digest = (v: unknown) => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)
@@ -39,14 +44,14 @@ function validRow(row: OpeningReview, year: number) {
     || new Set(row.months.map(m => m.period)).size !== row.months.length
     || !['SAVED', 'CURRENT', 'NEEDS_REVIEW', 'OTHER_OPENING', 'PENDING_EXTERNAL_DOCUMENTS'].includes(row.status) || !text(row.message)
     || [row.external_documents_pending, row.is_current_plan, row.matches_current_opening].some(v => typeof v !== 'boolean')
-    || row.payroll_integration !== false) return false
+    || typeof row.payroll_integration !== 'boolean' || (row.payroll_integration && !row.months.length)) return false
   if (row.version === 1 ? row.previous_id !== null || row.previous_digest !== null : !id(row.previous_id) || !digest(row.previous_digest)) return false
   return row.months.reduce((n, m) => n + units(m.amount), 0n) === units(row.opening.paid_annual)
 }
 export async function loadOpeningReviews(employee: number, year: number, page = 1, pageSize = 10): Promise<OpeningReviewState> {
   const r = await api.get<OpeningReviewState>(`/v1/hr/employees/${employee}/annual-opening-sources/reviews?year=${year}&page=${page}&page_size=${pageSize}`)
   if (!r || r.employee_id !== employee || r.year !== year || typeof r.can_save !== 'boolean' || typeof r.external_documents_pending !== 'boolean'
-    || r.payroll_integration !== false || !text(r.message) || !['OPENING_REQUIRED', 'PENDING_EXTERNAL_DOCUMENTS', 'NEEDS_REVIEW', 'NEEDS_ORIGINAL_WAGES', 'REVIEW_REQUIRED'].includes(r.status)
+    || typeof r.payroll_integration !== 'boolean' || !text(r.message) || !['OPENING_REQUIRED', 'PENDING_EXTERNAL_DOCUMENTS', 'NEEDS_REVIEW', 'NEEDS_ORIGINAL_WAGES', 'REVIEW_REQUIRED'].includes(r.status)
     || !Number.isSafeInteger(r.total) || r.total < 0 || !Array.isArray(r.items)
     || r.items.length !== Math.min(pageSize, Math.max(r.total - (page - 1) * pageSize, 0))
     || r.items.some(row => !validRow(row, year)) || new Set(r.items.map(row => row.id)).size !== r.items.length
@@ -58,6 +63,16 @@ export async function loadOpeningReviews(employee: number, year: number, page = 
     || !r.opening || !period(r.opening.through_period) || !money(r.opening.paid_annual)
     || !(r.opening.through_period.startsWith(`${year}-`) || r.opening.through_period === `${year - 1}-12`)) throw reviewError()
   if (r.can_save ? r.status !== 'REVIEW_REQUIRED' || r.external_documents_pending || !digest(r.configuration_token) : r.configuration_token !== null) throw reviewError()
+  if ((r.adoption_available !== undefined && (typeof r.adoption_available !== 'boolean' || r.adoption_available !== r.can_save))
+    || (r.adoption_available === true && r.external_months === undefined)) throw reviewError()
+  if (r.external_months !== undefined) {
+    if (!Array.isArray(r.external_months) || (r.can_save && r.external_months.length > 0 && r.adoption_available !== true)
+      || r.external_months.some(month => !month || !r.opening
+      || !period(month.period) || !month.period.startsWith(`${year}-`) || month.period > r.opening.through_period
+      || !money(month.amount) || !id(month.wage_count)
+      || (month.source !== 'external' && (month.source !== 'system_preferred' || units(month.amount) !== 0n)))
+      || new Set(r.external_months.map(month => month.period)).size !== r.external_months.length) throw reviewError()
+  }
   return r
 }
 export function checkedReviewWages(state: OpeningReviewState, native: NativeSources): NativeWage[] {
@@ -77,13 +92,41 @@ export function checkedReviewWages(state: OpeningReviewState, native: NativeSour
       || (candidates.length > 0 && (w.candidate_annual_amount === null || w.can_confirm_no_annual_income))
       || (candidates.length === 0 && w.candidate_annual_amount !== null)) throw reviewError()
   }
-  if (!wages.some(w => w.can_select_for_opening)) throw reviewError('没有可用于本次补录的原工资，请先补齐原资料，不能按0保存。')
+  const selectable = wages.filter(w => w.can_select_for_opening)
+  if (state.adoption_available === true) {
+    const months = state.external_months
+    if (!months) throw reviewError()
+    const systemPeriods = new Set(native.months.map(month => month.period))
+    if (months.some(month => systemPeriods.has(month.period) !== (month.source === 'system_preferred'))) {
+      throw reviewError('系统工资和外部原件的月份对不上，请重新读取后核对。')
+    }
+    const external = months.filter(month => month.source === 'external')
+    if (!selectable.length && !external.length) throw reviewError('没有可用于本次核对的原工资，请先补齐原资料，不能按0保存。')
+    const systemTotal = selectable.reduce((total, wage) => {
+      const amount = wage.items.filter(item => item.is_annual_candidate).reduce((sum, item) => {
+        const original = units(item.amount)
+        if (original % 100n !== 0n) throw reviewError('系统工资的年度款金额精度需要核对，请先核对原项目。')
+        return sum + original
+      }, 0n)
+      if (wage.candidate_annual_amount !== null && amount !== units(wage.candidate_annual_amount)) throw reviewError()
+      return total + amount
+    }, 0n)
+    const total = external.reduce((sum, month) => sum + units(month.amount), systemTotal)
+    if (total !== units(state.opening.paid_annual)) {
+      const cents = (total / 100n).toString().padStart(3, '0')
+      const amount = `${cents.slice(0, -2)}.${cents.slice(-2)}`
+      throw reviewError(`可计入的年度款合计${amount}元，与计划已发年度款${state.opening.paid_annual}元不一致，请核对原资料和计划金额。`)
+    }
+  } else if (!selectable.length) {
+    throw reviewError('没有可用于本次补录的原工资，请先补齐原资料，不能按0保存。')
+  }
   return wages
 }
 export async function saveOpeningReview(employee: number, year: number, body: OpeningReviewCreate): Promise<OpeningReviewSaved> {
   const r = await api.post<OpeningReviewSaved>(`/v1/hr/employees/${employee}/annual-opening-sources/reviews?year=${year}`, body)
-  if (!r || !id(r.id) || typeof r.idempotent !== 'boolean' || r.payroll_integration !== false || !text(r.message)
-    || !validRow(r.review, year) || r.review.id !== r.id || r.review.plan_id !== body.plan_id || r.review.plan_digest !== body.plan_digest
+  if (!r || !id(r.id) || typeof r.idempotent !== 'boolean' || r.payroll_integration !== (body.adopt_for_payroll === true) || !text(r.message)
+    || !validRow(r.review, year) || r.review.payroll_integration !== r.payroll_integration
+    || r.review.id !== r.id || r.review.plan_id !== body.plan_id || r.review.plan_digest !== body.plan_digest
     || r.review.request_key !== body.request_key || r.review.previous_digest !== body.expected_previous_digest) {
     throw reviewError('提交结果暂时没有完整返回，请重试本次提交以确认原记录，不要重复另存。', 'ANNUAL_OPENING_RESPONSE_INCOMPLETE')
   }

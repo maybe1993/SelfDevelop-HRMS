@@ -6,7 +6,7 @@ import dayjs from 'dayjs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError, type CurrentUser } from '../api/client'
 import type { NativeSources } from '../api/annual-opening-sources'
-import type { OpeningReview, OpeningReviewCreate, OpeningReviewState } from '../api/annual-opening-reviews'
+import type { OpeningExternalMonth, OpeningReview, OpeningReviewCreate, OpeningReviewState } from '../api/annual-opening-reviews'
 import AnnualOpeningReviews from '../components/AnnualOpeningReviews'
 import { RoleAccessProvider } from '../components/RoleAccess'
 import SalaryProfilesPage from '../pages/SalaryProfilesPage'
@@ -80,14 +80,14 @@ async function open() {
   await within(dialog).findByText('本单明确0元的年度款')
   return dialog
 }
-function fill(dialog: HTMLElement) {
+function fill(dialog: HTMLElement, reasonLabel = '本次另存说明') {
   fireEvent.click(within(within(dialog).getByRole('group', { name: '工资单77有无年度款' })).getByRole('radio', { name: '确认本单有年度款（含0元项目）' }))
   fireEvent.click(within(within(dialog).getByRole('group', { name: '工资单88有无年度款' })).getByRole('radio', { name: '确认本单无年度款' }))
   for (const id of [77, 88]) {
     fireEvent.change(within(dialog).getByLabelText(`工资单${id}核对说明`), { target: { value: `已核对工资单${id}原项目` } })
     fireEvent.change(within(dialog).getByLabelText(`工资单${id}核对依据`), { target: { value: `本系统工资单${id}` } })
   }
-  fireEvent.change(within(dialog).getByLabelText('本次另存说明'), { target: { value: '补齐本年已发来源' } })
+  fireEvent.change(within(dialog).getByLabelText(reasonLabel), { target: { value: '补齐本年已发来源' } })
 }
 async function employee(user = who(false)) {
   render(<ConfigProvider locale={zhCN}><App><SalaryProfilesPage user={user} /></App></ConfigProvider>)
@@ -131,6 +131,7 @@ it('HR逐单明确有无年度款，0元项目保留，提交只含当前凭据�
   expect(path).toBe(`/v1/hr/employees/11/annual-opening-sources/reviews?year=${year}`)
   expect(body).toMatchObject({ plan_id: 21, plan_digest: hash('a'), expected_configuration_token: hash('d'), native_read_revision: hash('b'), expected_previous_digest: null,
     confirmations: [{ detail_id: 77, item_ids: [79], no_annual_income: false }, { detail_id: 88, item_ids: [], no_annual_income: true }], reason: '补齐本年已发来源' })
+  expect(body).not.toHaveProperty('adopt_for_payroll')
   expect(JSON.stringify(body)).not.toMatch(/"amount"|"actor_id"|"normalized"|"historical_wages"/)
   await screen.findByText('补齐本年已发来源')
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -247,4 +248,146 @@ it('关闭正在读取的核对表单后，晚到原工资不会重新打开表�
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   await act(async () => finish(native()))
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); expect(api.post).not.toHaveBeenCalled()
+})
+
+const externalOctober: OpeningExternalMonth = { period: `${year}-10`, amount: '200.50', wage_count: 1, source: 'external' }
+const skippedNovember: OpeningExternalMonth = { period: `${year}-11`, amount: '0.00', wage_count: 1, source: 'system_preferred' }
+
+function mockAdoption(externalMonths: OpeningExternalMonth[], paid: string, onlyExternal = false, write = true) {
+  const source = { ...native(), opening: { through_period: `${year}-11`, paid_annual: paid } }
+  if (onlyExternal) {
+    source.months = []
+    source.wage_count = 0
+  } else {
+    const wage = source.months[0].wages[0]
+    wage.items[1].name = '本单明确的年度款'
+    wage.items[1].amount = '100.2500'
+    wage.gross_pay = '1100.2500'
+    wage.net_pay = '1094.2500'
+    wage.candidate_annual_amount = '100.25'
+  }
+  vi.mocked(api.get).mockImplementation(async path => path.includes('/native?') ? source as never : {
+    ...state(write), opening: source.opening, external_months: externalMonths, adoption_available: write,
+    payroll_integration: saved.some(item => item.payroll_integration && item.status === 'CURRENT'),
+  } as never)
+}
+
+function approvedAdoption(body: OpeningReviewCreate, amount: string, months: OpeningReview['months']) {
+  const item = { ...row(1, amount), request_key: body.request_key, reason: body.reason, months,
+    payroll_integration: true, message: '已确认本次核对。' }
+  saved = [item]
+  return { id: item.id, idempotent: false, review: item, payroll_integration: true, message: '已确认用于后续算薪。' }
+}
+
+async function openAdoption() {
+  render(component())
+  await screen.findByText('该员工本年还没有保存逐月核对')
+  fireEvent.click(screen.getByRole('button', { name: '开始核对已发年度款' }))
+  return await screen.findByRole('dialog')
+}
+
+const adoptionCheckbox = '我已核对上述资料，确认用于后续算薪'
+const adoptionButton = '确认用于后续算薪'
+
+it('仅有外部原件时，薪资专员明确确认后空系统工资单也能用于后续算薪', async () => {
+  mockAdoption([externalOctober], '200.50', true)
+  vi.mocked(api.post).mockImplementation(async (_, body) => approvedAdoption(body as OpeningReviewCreate, '200.50',
+    [{ period: externalOctober.period, amount: externalOctober.amount, wage_count: externalOctober.wage_count }]) as never)
+  const dialog = await openAdoption()
+  await within(dialog).findByText('补充该月已发年度款')
+  expect(within(dialog).getByText('可计入的年度款合计200.50元，与计划已发金额一致。')).toBeInTheDocument()
+  const submit = within(dialog).getByRole('button', { name: adoptionButton })
+  expect(submit).toBeDisabled()
+  fireEvent.change(within(dialog).getByLabelText('本次核对说明'), { target: { value: '已核对十月原表' } })
+  expect(submit).toBeDisabled()
+  expect(api.post).not.toHaveBeenCalled()
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: adoptionCheckbox }))
+  fireEvent.click(submit)
+  await screen.findByText('本接续期已确认用于后续算薪。')
+  expect(api.post).toHaveBeenCalledTimes(1)
+  expect(vi.mocked(api.post).mock.calls[0][1]).toMatchObject({
+    adopt_for_payroll: true, confirmations: [], reason: '已核对十月原表',
+  })
+  fireEvent.click(screen.getByRole('button', { name: '查看记录501的核对明细' }))
+  await screen.findByText('已确认用于后续算薪。')
+})
+
+it('混合来源按月份核对，同月外部原件跳过，系统工资仍逐份确认', async () => {
+  mockAdoption([externalOctober, skippedNovember], '300.75')
+  vi.mocked(api.post).mockImplementation(async (_, body) => approvedAdoption(body as OpeningReviewCreate, '300.75', [
+    { period: externalOctober.period, amount: '200.50', wage_count: 1 },
+    { period: skippedNovember.period, amount: '100.25', wage_count: 2 },
+  ]) as never)
+  const dialog = await openAdoption()
+  const skipped = (await within(dialog).findByText('该月已有系统工资，外部原件已跳过')).closest('tr')
+  expect(skipped).not.toBeNull()
+  expect(within(skipped!).getByText('0.00')).toBeInTheDocument()
+  expect(within(dialog).getByText('可计入的年度款合计300.75元，与计划已发金额一致。')).toBeInTheDocument()
+  fill(dialog, '本次核对说明')
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: adoptionCheckbox }))
+  fireEvent.click(within(dialog).getByRole('button', { name: adoptionButton }))
+  await screen.findByText('本接续期已确认用于后续算薪。')
+  const body = vi.mocked(api.post).mock.calls[0][1]
+  expect(body).toMatchObject({ adopt_for_payroll: true, confirmations: [
+    { detail_id: 77, item_ids: [79], no_annual_income: false }, { detail_id: 88, item_ids: [], no_annual_income: true },
+  ] })
+  expect(JSON.stringify(body)).not.toMatch(/"amount"|"actor_id"|"external_months"/)
+})
+
+it.each([
+  { months: [externalOctober], paid: '200.51', warning: '可计入的年度款合计200.50元，与计划已发年度款200.51元不一致，请核对原资料和计划金额。' },
+  { months: [], paid: '0.00', warning: '没有可用于本次核对的原工资，请先补齐原资料，不能按0保存。' },
+  { months: [skippedNovember], paid: '0.00', warning: '系统工资和外部原件的月份对不上，请重新读取后核对。' },
+])('核对月份或金额无法确认时阻止提交（$warning）', async ({ months, paid, warning }) => {
+  mockAdoption(months, paid, true)
+  const dialog = await openAdoption()
+  await within(dialog).findByText(warning)
+  expect(within(dialog).getByRole('button', { name: adoptionButton })).toBeDisabled()
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+it('系统已有工资的月份被误标为外部补充时阻止提交', async () => {
+  mockAdoption([{ ...externalOctober, period: skippedNovember.period }], '300.75')
+  const dialog = await openAdoption()
+  await within(dialog).findByText('系统工资和外部原件的月份对不上，请重新读取后核对。')
+  expect(within(dialog).getByRole('button', { name: adoptionButton })).toBeDisabled()
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+it('应跳过的外部月份返回非零金额时拒绝读取', async () => {
+  mockAdoption([{ ...skippedNovember, amount: '100.25' }], '100.25')
+  render(component())
+  await screen.findByText('核对资料未读完整，请重新读取后再处理。')
+  expect(screen.getByRole('button', { name: '开始逐单核对' })).toBeDisabled()
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+it.each([false, true])('提交回执未完整确认用于后续算薪时保留原请求（外层标记%s）', async topIntegration => {
+  mockAdoption([externalOctober], '200.50', true)
+  vi.mocked(api.post).mockImplementationOnce(async (_, body) => {
+    const review = { ...row(1, '200.50'), request_key: (body as OpeningReviewCreate).request_key,
+      payroll_integration: false, status: 'SAVED' }
+    return { id: review.id, idempotent: false, review, payroll_integration: topIntegration, message: '已保存。' } as never
+  })
+  const dialog = await openAdoption()
+  await within(dialog).findByText('补充该月已发年度款')
+  fireEvent.change(within(dialog).getByLabelText('本次核对说明'), { target: { value: '已核对十月原表' } })
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: adoptionCheckbox }))
+  fireEvent.click(within(dialog).getByRole('button', { name: adoptionButton }))
+  await within(dialog).findByText('暂时无法确认提交结果')
+  expect(screen.queryByText('本接续期已确认用于后续算薪。')).not.toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: '重试本次提交' })).toBeEnabled()
+  expect(api.post).toHaveBeenCalledTimes(1)
+})
+
+it('只读历史保留曾确认用于后续算薪且来源有变化的记录', async () => {
+  saved = [{ ...row(1, '200.50'), status: 'NEEDS_REVIEW', payroll_integration: true, message: '原资料有变化，请重新核对。' }]
+  mockAdoption([externalOctober], '200.50', true, false)
+  render(component(who(false)))
+  await screen.findByText('待重新核对')
+  expect(screen.queryByRole('button', { name: '开始核对已发年度款' })).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '查看记录501的核对明细' }))
+  await screen.findByText('这份历史记录曾确认用于后续算薪。')
+  expect(screen.queryByText('本接续期已确认用于后续算薪。')).not.toBeInTheDocument()
+  expect(vi.mocked(api.get).mock.calls.some(([path]) => path.includes('/native?'))).toBe(false)
 })
