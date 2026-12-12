@@ -253,22 +253,7 @@ async def validate_scheme(
         return {
             "valid": False,
             "message": "校验未通过，请修正后发布",
-            "problems": [{"code": "-", "name": "整体依赖", "message": str(e)}],
-        }
-
-    # 整体通过后，再给每项的独立结论（便于前端逐条展示）
-    problems = []
-    for it in items:
-        try:
-            validate_fields(it, {i.code for i in items})
-        except PayrollRuleError as e:
-            problems.append({"code": it.code, "name": it.name, "message": str(e)})
-
-    if problems:
-        return {
-            "valid": False,
-            "message": f"发现 {len(problems)} 处问题，请修正后发布",
-            "problems": problems,
+            "problems": [{"code": "-", "name": "工资方案", "message": str(e)}],
         }
 
     return {
@@ -326,24 +311,10 @@ async def publish_scheme(
         )
         for r in rows
     ]
-    problems: list[dict] = []
     try:
         validate_graph(items)
     except PayrollRuleError as e:
-        problems.append({"code": "-", "name": "整体依赖", "message": str(e)})
-    else:
-        for it in items:
-            try:
-                validate_fields(it, {i.code for i in items})
-            except PayrollRuleError as e:
-                problems.append({"code": it.code, "name": it.name, "message": str(e)})
-    if problems:
-        detail = "；".join(
-            f"{p['name']}({p['code']})：{p['message']}" for p in problems
-        )
-        raise NotFound(
-            f"校验未通过，共 {len(problems)} 处问题，修正后才能发布：{detail}"
-        )
+        raise NotFound(f"工资方案未发布。{e}") from e
 
     scheme.status = "published"
     await _recheck_payroll_management_write(request, db, principal)
@@ -504,9 +475,6 @@ async def create_salary_item(
         item_type=payload.item_type, calc_order=payload.calc_order,
         taxable=payload.taxable, allow_negative=payload.allow_negative,
     )
-    # 先判定"引用的薪资项是否尚未创建"——这是**正常的操作顺序问题**
-    # （HR 可能想先建汇总项），必须明确告诉他先建哪个，
-    # 而不是笼统报"引用了未知变量"。
     sibling_codes = {
         r.code
         for r in (
@@ -515,23 +483,11 @@ async def create_salary_item(
             )
         ).scalars().all()
     }
-    not_yet = (
-        collect_references(payload.formula)
-        - sibling_codes
-        - set(FIELD_SPECS.keys())
-        - {payload.code}
-    )
-    if not_yet:
-        raise NotFound(
-            f"公式引用了尚未创建的薪资项：{sorted(not_yet)}。"
-            f"请先创建这些薪资项，再创建本项（引用统一用编码，如 {sorted(not_yet)[0]}）。"
-        )
-
     # 即时校验：语法错、字段拼错立即拦下，不让错误堆积
     try:
         validate_fields(candidate, sibling_codes)
     except PayrollRuleError as e:
-        raise NotFound(f"公式有问题：{e}")
+        raise NotFound(str(e)) from e
 
     row = SalaryItem(
         scheme_id=scheme_id, code=payload.code, name=payload.name,
@@ -696,7 +652,7 @@ async def update_salary_item(
         validate_fields(candidate, sibling_codes)
     except PayrollRuleError as e:
         await db.rollback()
-        raise NotFound(f"公式有问题：{e}")
+        raise NotFound(str(e)) from e
 
     await _recheck_payroll_management_write(request, db, principal)
     await db.commit()
