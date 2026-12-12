@@ -214,6 +214,8 @@ def explanation(detail):
     extra = {}
     if isinstance(day_count, dict):
         extra['day_count'] = {key: day_count[key] for key in ('mode', 'days', 'start_date', 'end_date')}
+        if 'daily_work_hours' in day_count:
+            extra['day_count']['daily_work_hours'] = day_count['daily_work_hours']
         if 'fixed_tail_pay' in basis:
             extra['fixed_tail_day_count'] = str(STANDARD_WORKDAYS)
     plan = basis.get('day_salary_proration') if isinstance(basis,dict) else None
@@ -302,7 +304,8 @@ async def rate_status(db, detail, start, end, *, scheme=None, calendar_cache=Non
             db, scheme=scheme, employee=employee, start=start, end=end, calendar_cache=calendar_cache,
         )
         # 旧的固定方式草稿没有单独记录折算天数，复核时沿用原来的记录格式。
-        if day_count_basis['mode'] == 'fixed_21_75' and 'day_count_basis' not in saved:
+        if (day_count_basis['mode'] == 'fixed_21_75' and 'day_count_basis' not in saved
+                and 'daily_work_hours' not in day_count_basis):
             day_count_basis = None
         from app.services.payroll_tenures import payroll_salary_basis
         current = await payroll_salary_basis(db, employee, profiles, rows, start, end,
@@ -319,6 +322,9 @@ async def rate_status(db, detail, start, end, *, scheme=None, calendar_cache=Non
     if await disputed_basis(db, detail.employee_id, current):
         return '本期采用的月薪与已核对的合同金额不一致，请先核对合同和薪资档案。'
     if saved.get('day_count_basis') != (current or {}).get('day_count_basis'):
+        if ((saved.get('day_count_basis') or {}).get('daily_work_hours')
+                != ((current or {}).get('day_count_basis') or {}).get('daily_work_hours')):
+            return '工资方案的每日标准工时已变化，请重新试算后再锁定。'
         return '本期工资的折算天数或原依据已变化，请重新试算后再锁定。'
     current_plan = (current or {}).get('day_salary_proration')
     saved_plan = saved.get('day_salary_proration')

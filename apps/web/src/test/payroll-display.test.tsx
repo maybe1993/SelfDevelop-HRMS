@@ -103,6 +103,7 @@ it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效�
 
   render(page(visible))
   expect(await screen.findByText('固定 21.75 天', {}, uiWait)).toBeVisible()
+  expect(screen.getByText('8 小时')).toBeVisible()
   fireEvent.click(await screen.findByRole('button', { name: /新建方案/ }, uiWait))
   const dialog = within(await screen.findByRole('dialog', { name: '新建薪资方案' }, uiWait))
   const createButton = () => dialog.getByRole('button', { name: /^创\s*建$/ })
@@ -115,6 +116,8 @@ it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效�
   const schemeForm = [...forms].find((form) => form.getFieldValue('day_count_mode') !== undefined)
   expect(schemeForm?.getFieldValue('day_count_mode')).toBe('fixed_21_75')
   expect(dialog.getByRole('textbox', { name: '方案版本' })).toHaveValue('v1')
+  expect(dialog.getByRole('textbox', { name: '每日标准工时' })).toHaveValue('8')
+  expect(dialog.getByText('用于计算时薪和按时薪计发的加班费。已锁定工资保留原计算结果。')).toBeVisible()
   expect(listCalendars).not.toHaveBeenCalled()
   await choose('工资折算方式', '工作日天数')
   expect(await dialog.findByText('工作日历未能读取。', {}, uiWait)).toBeInTheDocument()
@@ -139,7 +142,7 @@ it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效�
   fireEvent.click(createButton())
   await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2), uiWait)
   expect(vi.mocked(api.post).mock.calls[1]?.[1]).toEqual(expect.objectContaining({
-    code: 'WORK-DAYS', day_count_mode: 'scheduled_days',
+    code: 'WORK-DAYS', day_count_mode: 'scheduled_days', daily_work_hours: '8',
   }))
   expect(vi.mocked(api.post).mock.calls[1]?.[1]).not.toHaveProperty('work_calendar_id')
   expect(vi.mocked(api.post).mock.calls[1]?.[1]).not.toHaveProperty('version')
@@ -147,10 +150,11 @@ it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效�
   await waitFor(() => expect(screen.queryByRole('dialog', { name: '新建薪资方案' })).not.toBeInTheDocument(), uiWait)
 }, 120000)
 
-it('同一编码可以创建另一个版本，去除两端空格后选中并可切回旧版', async () => {
+it('同一编码可创建另一个版本并设置 7.5 小时，版本去空格后选中并可切回旧版', async () => {
   const schemePath = '/v1/payroll/schemes'
   const version = '2026-12-salary02'
-  const newScheme = { id: 2, code: 'DISPLAY', name: '显示权限核对', version, status: 'draft', effective_from: '2026-12-01' }
+  const newScheme = { id: 2, code: 'DISPLAY', name: '显示权限核对', version,
+    status: 'draft', effective_from: '2026-12-01', daily_work_hours: '7.50' }
   const get = vi.mocked(api.get)
   const originalGet = get.getMockImplementation()!
   let created = false
@@ -170,17 +174,20 @@ it('同一编码可以创建另一个版本，去除两端空格后选中并可�
 
   const dialog = await openFilledSchemeForm()
   fireEvent.change(dialog.getByRole('textbox', { name: '方案版本' }), { target: { value: ` ${version} ` } })
+  fireEvent.change(dialog.getByRole('textbox', { name: '每日标准工时' }), { target: { value: '7.5' } })
   fireEvent.click(dialog.getByRole('button', { name: /^创\s*建$/ }))
   await waitFor(() => expect(api.post).toHaveBeenCalledExactlyOnceWith(schemePath, {
     code: 'DISPLAY', name: '显示权限核对', version, effective_from: '2026-12-01',
-    description: undefined, day_count_mode: 'fixed_21_75',
+    description: undefined, day_count_mode: 'fixed_21_75', daily_work_hours: '7.5',
   }), uiWait)
   expect(await screen.findByText('新版工资项目', {}, uiWait)).toBeVisible()
+  expect(screen.getByText('7.50 小时')).toBeVisible()
   expect(screen.getByText(`显示权限核对（${version}）`, { selector: '.ant-select-selection-item' })).toBeVisible()
   fireEvent.mouseDown(screen.getByRole('combobox', { name: '选择薪资方案' }))
   fireEvent.click(await screen.findByText('显示权限核对（v1）', { selector: '.ant-select-item-option-content' }, uiWait))
   expect(await screen.findByText('基本工资', {}, uiWait)).toBeVisible()
   expect(screen.queryByText('新版工资项目')).not.toBeInTheDocument()
+  expect(screen.getByText('8 小时')).toBeVisible()
 }, 120000)
 
 it.each([
@@ -196,6 +203,34 @@ it.each([
   expect(api.post).not.toHaveBeenCalled()
 }, 120000)
 
+it.each([
+  { label: '空白', value: '', message: '请输入每日标准工时。' },
+  ...['0', '-1', '24.01', '7.501'].map(value => ({
+    label: value, value, message: '每日标准工时须大于 0 且不超过 24 小时，最多两位小数。',
+  })),
+])('每日标准工时 $label 在表单中提示并禁止提交', async ({ value, message }) => {
+  const dialog = await openFilledSchemeForm()
+  const hoursInput = dialog.getByRole('textbox', { name: '每日标准工时' })
+  fireEvent.change(hoursInput, { target: { value } })
+  fireEvent.click(dialog.getByRole('button', { name: /^创\s*建$/ }))
+  expect(await dialog.findByText(message, {}, uiWait)).toBeVisible()
+  expect(hoursInput).toHaveAttribute('aria-invalid', 'true')
+  expect(api.post).not.toHaveBeenCalled()
+}, 120000)
+
+it('工资只读账号可查看方案标准工时', async () => {
+  const get = vi.mocked(api.get)
+  const originalGet = get.getMockImplementation()!
+  get.mockImplementation(async path => path === '/v1/payroll/schemes' ? [{
+    id: 1, code: 'DISPLAY', name: '显示权限核对', version: 'v1', status: 'published',
+    effective_from: '2026-01-01', daily_work_hours: '7.50',
+  }] as never : originalGet(path))
+  render(page({ ...visible, permissions: ['payroll:read'] }))
+  expect(await screen.findByText('7.50 小时', {}, uiWait)).toBeVisible()
+  expect(screen.queryByRole('button', { name: /新建方案/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: '每日标准工时' })).not.toBeInTheDocument()
+  expect(api.post).not.toHaveBeenCalled()
+})
 
 it.each(['position_salary', 'meal_allowance', 'performance_bonus'])('已发布方案引用 %s 时提醒核对档案金额', async (code) => {
   amountsHidden = false

@@ -3,7 +3,7 @@ from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from app.core.employment_dates import employment_day
 from app.models.system import Employee
-from app.services.payroll_basis import STANDARD_WORKDAYS
+from app.services.payroll_basis import DAILY_WORK_HOURS, STANDARD_WORKDAYS
 from app.services.rule_versions import digest
 
 POLICY = 'payroll-last-pay-date-v1'
@@ -91,7 +91,8 @@ def continue_salary_fields(fields, employee, start, end):
     return result
 
 
-def period_fields(profile, attendance, period, employee, window, *, day_count: Decimal = STANDARD_WORKDAYS):
+def period_fields(profile, attendance, period, employee, window, *, day_count: Decimal = STANDARD_WORKDAYS,
+                  daily_hours: Decimal = DAILY_WORK_HOURS):
     from app.services.payroll_inputs import build_payroll_fields
     from app.services.payroll_dst_attendance import fixed_minutes
     from app.services.payroll_insurance import Workload, proration_factor
@@ -100,7 +101,7 @@ def period_fields(profile, attendance, period, employee, window, *, day_count: D
     employed = context['pay_work_calendar_days']
     fields = build_payroll_fields(
         profile=profile, attendance=attendance, period=period, employed_days=employed,
-        standard_workdays=day_count, monthly_salary_days=day_count,
+        standard_workdays=day_count, monthly_salary_days=day_count, daily_work_hours=daily_hours,
     )
     if window.basis is not None:
         calendar_days = (end - start).days + 1

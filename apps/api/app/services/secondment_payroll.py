@@ -122,7 +122,8 @@ def _overtime_pay(amount, basis, ranges, scenes):
             rate = next(segment for start, segment in reversed(rate_segments) if day >= start)
             choice = choices.get((row['day'], scene))
             ratio = Decimal(choice['ratio']) if choice else OVERTIME_MULTIPLIERS[scene]
-            hourly = hourly_rate(Decimal(rate['reference']), day_count, DAILY_WORK_HOURS)
+            hours = Decimal(basis.get('day_count_basis', {}).get('daily_work_hours', DAILY_WORK_HOURS))
+            hourly = hourly_rate(Decimal(rate['reference']), day_count, hours)
             weights[ix] += hourly * row['effective_minutes'] * ratio / 60
             minutes += row['effective_minutes']
         if minutes != sum(segment[scene + '_ot'] for _, segment in rate_segments):

@@ -27,6 +27,7 @@ export interface SalaryScheme {
   effective_from: string
   description: string | null
   day_count_mode?: SalaryDayCountMode
+  daily_work_hours?: string
   work_calendar_id?: number | null
   work_calendar_name?: string | null
 }
@@ -113,6 +114,7 @@ export const payrollApi = {
     effective_from: string
     description?: string
     day_count_mode: SalaryDayCountMode
+    daily_work_hours?: string | number
     work_calendar_id?: number
   }) => api.post<SalaryScheme>('/v1/payroll/schemes', body),
   listItems: (schemeId: number) =>

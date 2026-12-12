@@ -46,6 +46,7 @@ import {
 const { Text } = Typography
 
 const DEFAULT_SCHEME_VERSION = 'v1'
+const DEFAULT_DAILY_WORK_HOURS = '8'
 const DEFAULT_DAY_COUNT_MODE: SalaryDayCountMode = 'fixed_21_75'
 const DAY_COUNT_LABELS: Record<SalaryDayCountMode, string> = {
   fixed_21_75: '固定 21.75 天',
@@ -57,6 +58,7 @@ const DAY_COUNT_LABELS: Record<SalaryDayCountMode, string> = {
 type SchemeFormValues = Record<string, unknown> & {
   version: string
   day_count_mode: SalaryDayCountMode
+  daily_work_hours: string
   work_calendar_id?: number
 }
 
@@ -234,6 +236,7 @@ function PayrollContent() {
           : String(values.effective_from),
         description: values.description ? String(values.description) : undefined,
         day_count_mode: dayCountMode,
+        daily_work_hours: values.daily_work_hours.trim().replace(/^\./, '0.'),
         ...(calendar ? { work_calendar_id: calendar.id } : {}),
       })
       toast.success('已保存为草稿，请继续添加薪资项。')
@@ -690,6 +693,9 @@ function PayrollContent() {
               <Descriptions.Item label="工资折算方式">
                 {DAY_COUNT_LABELS[selected.day_count_mode ?? DEFAULT_DAY_COUNT_MODE] ?? '请核对方案'}
               </Descriptions.Item>
+              <Descriptions.Item label="每日标准工时">
+                {selected.daily_work_hours ?? DEFAULT_DAILY_WORK_HOURS} 小时
+              </Descriptions.Item>
               {selected.day_count_mode === 'workdays' && <Descriptions.Item label="工作日历">
                 {selected.work_calendar_name || (selected.work_calendar_id ? `日历编号 ${selected.work_calendar_id}` : '请核对方案')}
               </Descriptions.Item>}
@@ -773,7 +779,7 @@ function PayrollContent() {
         title="新建薪资方案"
         open={schemeModal}
         onCancel={() => {
-          schemeForm.resetFields(['version', 'day_count_mode', 'work_calendar_id'])
+          schemeForm.resetFields(['version', 'day_count_mode', 'work_calendar_id', 'daily_work_hours'])
           setSchemeModal(false)
         }}
         onOk={() => schemeForm.submit()}
@@ -782,7 +788,11 @@ function PayrollContent() {
         okText="创建"
       >
         <Form form={schemeForm} layout="vertical" onFinish={createScheme}
-          initialValues={{ version: DEFAULT_SCHEME_VERSION, day_count_mode: DEFAULT_DAY_COUNT_MODE }}>
+          initialValues={{
+            version: DEFAULT_SCHEME_VERSION,
+            day_count_mode: DEFAULT_DAY_COUNT_MODE,
+            daily_work_hours: DEFAULT_DAILY_WORK_HOURS,
+          }}>
           <Form.Item
             name="code"
             label="方案编码"
@@ -832,6 +842,20 @@ function PayrollContent() {
             {calendarMessage && <Alert showIcon type="warning" message={calendarMessage}
               action={<RoleButton size="small" disabled={busy} onClick={reloadWorkCalendars}>重新读取</RoleButton>} />}
           </>}
+          <Form.Item name="daily_work_hours" label="每日标准工时"
+            extra="用于计算时薪和按时薪计发的加班费。已锁定工资保留原计算结果。"
+            rules={[
+              { required: true, whitespace: true, message: '请输入每日标准工时。' },
+              { validator: async (_, value?: string) => {
+                const hours = value?.trim()
+                const numericHours = Number(hours)
+                if (hours && (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(hours) || numericHours <= 0 || numericHours > 24)) {
+                  throw new Error('每日标准工时须大于 0 且不超过 24 小时，最多两位小数。')
+                }
+              } },
+            ]}>
+            <Input inputMode="decimal" suffix="小时" disabled={busy} />
+          </Form.Item>
           <Form.Item name="description" label="描述（可选）">
             <Input.TextArea rows={2} />
           </Form.Item>

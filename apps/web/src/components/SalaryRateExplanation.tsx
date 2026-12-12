@@ -20,6 +20,7 @@ interface OvertimeCompensation {
 }
 
 interface SalaryDayCountBasis {
+  daily_work_hours?: string
   mode: SalaryDayCountMode
   days: string
   start_date: string
@@ -102,6 +103,7 @@ export function SalaryRateExplanation({ value, visible = true }: { value?: Salar
       <p>折算方式：{dayCountLabels[dayCount.mode] ?? '请核对方案'}</p>
       <p>考勤期间：{dayCount.start_date} 至 {dayCount.end_date}</p>
       <p>折算天数：{dayCount.days} 天</p>
+      <p>本期按每天 {dayCount.daily_work_hours ?? '8'} 小时折算时薪。</p>
       {value.fixed_tail_day_count && <p>跨月离职的固定工资尾款按 {value.fixed_tail_day_count} 天折算。</p>}
     </section>}
     {value.employment_terms !== undefined ? <EmploymentTermExplanation terms={value.employment_terms} />
