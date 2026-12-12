@@ -55,7 +55,7 @@ it('新建固定试卷按题型和题干选题，按选择顺序提交原题目�
   const create = vi.spyOn(trainingApi, 'createPaperManual').mockResolvedValue({ paper_id: 90, question_count: 2, message: '已保存' })
   await management()
   fireEvent.click(screen.getByText('试卷', { selector: '.ant-segmented-item-label' }))
-  fireEvent.click(await screen.findByRole('button', { name: '新建固定试卷' }))
+  fireEvent.click(await screen.findByRole('button', { name: /新建固定试卷$/ }))
   const form = within(await screen.findByRole('dialog', { name: '新建固定试卷（自选题目）' }))
   fireEvent.mouseDown(form.getByRole('combobox', { name: '所属课程' }))
   fireEvent.click(await screen.findByText('合成课程', { selector: '.ant-select-item-option-content' }))
