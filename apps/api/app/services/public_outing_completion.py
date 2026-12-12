@@ -9,7 +9,7 @@ from app.services.request_contract import RESERVED,normalize_detail,payload_hash
 from app.services.approval_completion import CompletionError
 
 KINDS=('outing','business_trip')
-MESSAGE='已保存批准来源；是否形成外出或出差单列分钟，须另行明确计时方案并正常重算。不会自动补卡、消除异常或产生工资、调休。'
+MESSAGE='原审批记录已保留。外出或出差时长单独统计，实际计入出勤的时间请查看按适用方案重算后的考勤日报。'
 
 def source(inst):
     form=inst.form_snapshot or {};meta=form.get('_request') or {}
@@ -86,7 +86,7 @@ async def cancel(db,row,actor,reason):
 
 async def view(db,row,can_cancel=False):
     effect=await db.scalar(select(PublicOutingApprovalEffect).where(PublicOutingApprovalEffect.special_record_id==row.id))
-    if effect is None:return dict(verified=False,can_cancel=False,message='历史公出尚无可靠审批生效记录，请HR核对；不会自动补写或改变考勤。')
+    if effect is None:return dict(verified=False,can_cancel=False,message='未查到生效记录。请考勤管理员核对原审批和考勤日报。')
     inst=await db.get(FlowInstance,effect.instance_id)
     if inst is None or inst.status!='approved':raise CompletionError('原公出审批状态无法核对')
     verify(effect,row,inst)

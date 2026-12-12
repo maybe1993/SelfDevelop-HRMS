@@ -2,7 +2,7 @@ import { overtimeRuleTestManager } from './attendanceTestRender'
 import { render } from '@testing-library/react'
 import { AttendanceAccessProvider } from '../components/AttendanceAccess'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { App } from 'antd'
 import { RuleVersionPanel } from '../components/RuleVersionPanel'
 import { api, ApiError } from '../api/client'
@@ -34,6 +34,9 @@ it('规则存档只有明确确认后才会用于重算', async () => {
   vi.mocked(api.post).mockResolvedValue({ ...row, consumer_state: 'enabled', execution_event_id: 1 })
   open()
   fireEvent.click(await screen.findByRole('button', { name: '用于重算' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByText(/四种计时方式均可按页面所列条件使用/)).toHaveTextContent('2026-11-01 至 2026-11-30')
+  expect(within(dialog).getByText(/含起止当天/)).toHaveTextContent('请重算相关日报')
   expect(api.post).not.toHaveBeenCalled()
   fireEvent.click(await screen.findByRole('button', { name: '确认用于重算' }))
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/attendance/rule-versions/8/execution/enabled', { expected_digest: 'a'.repeat(64), expected_event_id: 0 }))
@@ -56,3 +59,17 @@ it('存档只选服务器确认可管理的原规则，并正常保存', async (
   fireEvent.click(screen.getByRole('button', { name: '保存规则存档' }))
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/attendance/rule-versions', expect.objectContaining({ source_id: 1, expected_digest: digest, effective_from: expect.any(String), effective_to: expect.any(String) })))
 }, 20000)
+
+it('计时说明区分四种方式、跨夜、上限和补偿条件', async () => {
+  vi.mocked(api.get).mockResolvedValue([])
+  open()
+  expect(await screen.findByText(/仅按打卡须关闭审批/)).toHaveTextContent('仅按审批、按重合时段和取较短均须开启审批')
+  expect(screen.getByText(/取较短时分别合计审批和打卡时长/)).toHaveTextContent('两段可以不重合')
+  expect(screen.getByText(/按重合时段只计批准时段/)).toHaveTextContent('与有效打卡重合的部分')
+  expect(screen.getByText(/跨夜请使用需审批的计时方式/)).toHaveTextContent('核对相邻日期的排班和打卡')
+  expect(screen.getByText(/开始日期不能早于原规则的计划生效日/)).toBeInTheDocument()
+  expect(screen.getByText(/有单日上限时先按上限截取/)).toHaveTextContent('再检查是否达到起算时长')
+  expect(screen.getByText(/周、月上限用于须审批的规则/)).toHaveTextContent('提交和最终批准时都检查')
+  expect(screen.getByText(/分别至少为 1.5、2 和 3 倍/)).toHaveTextContent('休息日可在加班费和调休中选一种')
+  expect(api.post).not.toHaveBeenCalled()
+})

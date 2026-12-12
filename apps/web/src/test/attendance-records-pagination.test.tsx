@@ -8,11 +8,12 @@ import { schedulingApi, type RecordDetail, type RecordRow } from '../api/schedul
 vi.mock('antd', async () => {
  const actual = await vi.importActual<typeof import('antd')>('antd')
  const { forwardRef, useImperativeHandle } = await import('react')
- type TableProps = { dataSource: { id: number }[]; pagination: false | { current?: number; onChange?: (p: number) => void }; columns?: { key?: string; render?: (value: unknown, row: RecordRow) => ReactNode }[]; virtual?: boolean }
+ type TableProps = { dataSource: { id: number }[]; pagination: false | { current?: number; onChange?: (p: number) => void }; columns?: { key?: string; dataIndex?: string; render?: (value: unknown, row: RecordRow) => ReactNode }[]; virtual?: boolean }
  const Table = forwardRef<{ scrollTo: () => void }, TableProps>((p, ref) => {
   useImperativeHandle(ref, () => ({ scrollTo: () => {} }), [])
   return <div data-virtualized={String(!!p.virtual)}>
    {p.dataSource[0] && p.columns?.find(c => c.key === 'act')?.render?.(null, p.dataSource[0] as RecordRow)}
+   {p.dataSource[0] && p.columns?.find(c => c.dataIndex === 'remark')?.render?.(null, p.dataSource[0] as RecordRow)}
    <div data-testid="page-data">{p.dataSource.map(r => r.id).join(',')}</div>
    {p.pagination && <><span>当前页{p.pagination.current ?? 1}</span><button onClick={() => p.pagination && p.pagination.onChange?.((p.pagination.current ?? 1) + 1)}>下一页</button></>}
   </div>
@@ -21,7 +22,8 @@ vi.mock('antd', async () => {
 })
 const daily = (page: number, total = 201) => ({ total, items: Array.from({ length: Math.max(0, Math.min(200, total - (page - 1) * 200)) }, (_, i) => ({ id: (page - 1) * 200 + i + 1 } as RecordRow)) })
 const leave = (page: number) => ({ total: 101, items: Array.from({ length: page === 1 ? 100 : 1 }, (_, i) => ({ id: (page - 1) * 100 + i + 1 })) })
-const open = () => render(<App><AttendanceRecordsPage /></App>)
+const reader = { user_id: 1, username: '合成查询', employee_id: 1, roles: ['custom'], permissions: ['attendance:read', 'leave:read'] }
+const open = () => render(<App><AttendanceRecordsPage user={reader} /></App>)
 const data = () => screen.getByTestId('page-data').textContent
 beforeEach(() => {
  vi.spyOn(schedulingApi, 'records').mockImplementation(async qs => daily(Number(new URLSearchParams(qs).get('page') ?? 1)))
@@ -220,4 +222,45 @@ it('夏令时结束的日报详情同时显示约定工时和按真实时间核�
   open()
   fireEvent.click(await screen.findByText('详情'))
   expect(await screen.findByText('本班按 America/New_York 当地时间排班。排班应出勤 8 小时，按实际经过时间计入出勤 9 小时。')).toBeInTheDocument()
+})
+
+it('补卡撤销需要维护权限，确认时改为只读立即关闭且重新打开不显示撤销', async () => {
+ const user = { user_id: 2, username: '合成账号', employee_id: 2, roles: ['custom'], permissions: ['attendance:read', 'attendance:write'] }
+ const view = (permissions: string[]) => <App><AttendanceRecordsPage user={{ ...user, permissions }} /></App>
+ const detail = publicDetail()
+ detail.punches = [{ id: 7, punch_type: '上班', time: '09:00', source_system: 'makeup_approval', manually_corrected: false, remark: null, can_revoke: true }]
+ vi.spyOn(schedulingApi, 'recordDetail').mockResolvedValue(detail)
+ const revoke = vi.spyOn(schedulingApi, 'revokeMakeup')
+ const page = render(view(user.permissions))
+ fireEvent.click(await screen.findByText('详情'))
+ fireEvent.click(await screen.findByText('撤销补卡'))
+ await screen.findByLabelText('撤销原因')
+ page.rerender(view(['attendance:read']))
+ await waitFor(() => expect(screen.queryByLabelText('撤销原因')).not.toBeInTheDocument())
+ fireEvent.click(await screen.findByText('详情'))
+ await screen.findByText('未达到排班全勤')
+ expect(screen.queryByText('撤销补卡')).not.toBeInTheDocument()
+ expect(revoke).not.toHaveBeenCalled()
+}, 30000)
+
+it.each([false, true])('仅有考勤权限不展示请假明细，并按重算权限指路 %s', async calculate => {
+ const user = { ...reader, permissions: calculate ? ['attendance:read', 'attendance:calculate'] : ['attendance:read'] }
+ vi.mocked(schedulingApi.recalculationStatus).mockResolvedValue({ pending_count: 1, items: [] })
+ vi.spyOn(schedulingApi, 'recordDetail').mockResolvedValue(publicDetail())
+ render(<App><AttendanceRecordsPage user={user} /></App>)
+ await screen.findByTestId('page-data')
+ expect(screen.queryByText('请假')).not.toBeInTheDocument()
+ expect(screen.getByText(calculate ? /重算当天/ : /请联系考勤管理员核对排班/)).toBeInTheDocument()
+ fireEvent.click(screen.getByText('详情'))
+ await screen.findByText('未达到排班全勤')
+ expect(screen.queryByText('请假记录')).not.toBeInTheDocument()
+ expect(schedulingApi.leaves).not.toHaveBeenCalled()
+})
+
+it('只有请假查看权限时直接进入日报也不读取考勤或名单', () => {
+ render(<App><AttendanceRecordsPage user={{ ...reader, permissions: ['leave:read'] }} /></App>)
+ expect(screen.getByText(/当前账号没有查看考勤的权限/)).toBeInTheDocument()
+ expect(schedulingApi.records).not.toHaveBeenCalled()
+ expect(schedulingApi.leaves).not.toHaveBeenCalled()
+ expect(schedulingApi.recalculationStatus).not.toHaveBeenCalled()
 })

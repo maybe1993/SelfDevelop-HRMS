@@ -1691,7 +1691,7 @@ async def my_public_outing_source(instance_id:int,db:DbSession,principal:Current
     from app.models.attendance import AttendanceSpecial
     from app.services.public_outing_completion import view,CompletionError
     effect=await db.get(PublicOutingApprovalEffect,inst.id)
-    if effect is None:return dict(verified=False,can_cancel=False,message='该申请尚无可靠批准来源；历史已通过单不会自动补写，考勤计时尚未接入。')
+    if effect is None:return dict(verified=False,can_cancel=False,message='未查到这份申请的生效记录。请联系考勤管理员核对原审批和考勤日报。')
     row=await db.get(AttendanceSpecial,effect.special_record_id)
     if row is None or row.employee_id!=emp.id:raise NotFound('原申请员工关联已变化，请联系HR核对')
     try:return await view(db,row,False)

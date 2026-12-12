@@ -1059,14 +1059,16 @@ async def daily_record_detail(
     except ValueError as exc:
         shift_warning = str(exc)
         detail_end = 2880  # 仅展示历史关联资料，不重新计算或改写旧结果。
-    leaves = (await db.execute(select(LeaveRecord).where(
-        LeaveRecord.employee_id == r.employee_id,
-        LeaveRecord.start_date <= r.work_date + timedelta(days=detail_end // 1440),
-        LeaveRecord.end_date >= r.work_date,
-    ))).scalars().all()
-    leaves = [lv for lv in leaves
-              if (lv.start_date-r.work_date).days*1440+lv.start_minute < detail_end
-              and (lv.end_date-r.work_date).days*1440+lv.end_minute > 0]
+    leaves = []
+    if principal.has_permission("leave:read"):
+        leaves = (await db.execute(select(LeaveRecord).where(
+            LeaveRecord.employee_id == r.employee_id,
+            LeaveRecord.start_date <= r.work_date + timedelta(days=detail_end // 1440),
+            LeaveRecord.end_date >= r.work_date,
+        ))).scalars().all()
+        leaves = [lv for lv in leaves
+                  if (lv.start_date-r.work_date).days*1440+lv.start_minute < detail_end
+                  and (lv.end_date-r.work_date).days*1440+lv.end_minute > 0]
 
     specials = (await db.execute(
         select(AttendanceSpecial).where(
@@ -1319,4 +1321,4 @@ async def cancel_public_outing(record_id:int,payload:CancelOvertimeIn,request:Re
     except CompletionError as exc:raise NotFound(str(exc)) from None
     await _recheck_cancellation_access(request, db, principal, row.employee_id)
     await db.commit()
-    return dict(id=row.id,idempotent=repeated,message='公出来源已取消，原审批及原因保留；本批不会自动改变考勤或工资。')
+    return dict(id=row.id,idempotent=repeated,message='已取消外出或出差记录，原审批和取消原因已保留。请核对并重算相关日期的考勤。')

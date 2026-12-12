@@ -36,9 +36,11 @@ export default function PerformancePage({ user }: { user?: CurrentUser | null })
 }
 
 function Periods() {
-  const current = useCurrentPage()
+  const current = useCurrentPage(), access = useRoleAccess()
   const [list, setList] = useState<Period[]>([]), [id, setId] = useState<number>()
   const [creating, setCreating] = useState(false), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const activeForm = useRef<{ pending: boolean } | null>(null)
+  const saving = useRef(false)
   const [form] = Form.useForm<Omit<Period, 'id'>>()
   const period = list.find(p => p.id === id)
   useEffect(() => { let active = true
@@ -46,23 +48,50 @@ function Periods() {
       .catch(e => { if (active) setError(explain(e)) })
     return () => { active = false }
   }, [])
-  async function create() {
-    let values: Omit<Period, 'id'>
-    try { values = await form.validateFields() } catch { return }
-    if (busy) return
-    setBusy(true); setError('')
-    try { const saved = await api.post<Period>(base, values)
-      if (current()) { setList(old => [saved, ...old]); setId(saved.id); setCreating(false); form.resetFields() }
-    } catch (e) { if (current()) setError(explain(e)) }
-    finally { if (current()) setBusy(false) }
+  const canCreate = () => current() && access.can('performance:configure')
+  function openCreate() {
+    if (!canCreate() || activeForm.current) return
+    activeForm.current = { pending: false }
+    setCreating(true)
   }
-  return <Card title="绩效考核" extra={<RoleButton permission="performance:configure" onClick={() => setCreating(true)}>新建考核期</RoleButton>}>
+  function closeCreate() {
+    activeForm.current = null
+    setCreating(false)
+  }
+  async function create() {
+    const attempt = activeForm.current
+    if (!canCreate() || !attempt || attempt.pending || saving.current) return
+    attempt.pending = true
+    const values = await form.validateFields().catch(() => undefined)
+    if (!values || !canCreate() || activeForm.current !== attempt || saving.current) {
+      attempt.pending = false
+      return
+    }
+    saving.current = true
+    setBusy(true); setError('')
+    try {
+      const saved = await api.post<Period>(base, values)
+      if (!current()) return
+      setList(old => [saved, ...old])
+      setId(saved.id)
+      if (activeForm.current === attempt) {
+        closeCreate()
+        form.resetFields()
+      }
+    } catch (e) { if (current()) setError(explain(e)) }
+    finally {
+      attempt.pending = false
+      saving.current = false
+      if (current()) setBusy(false)
+    }
+  }
+  return <Card title="绩效考核" extra={<RoleButton permission="performance:configure" onClick={openCreate}>新建考核期</RoleButton>}>
     {error && <Alert type="error" message={error} />}
     <Select aria-label="考核期" placeholder="选择考核期" style={{ minWidth: 260 }} value={id} onChange={setId}
       options={list.map(p => ({ value: p.id, label: p.name + ' · ' + p.start_date + ' 至 ' + p.end_date }))} />
     {period && <PeriodResults key={period.id} period={period} />}
     <RoleModal permission="performance:configure" title="新建考核期" open={creating}
-      onCancel={() => setCreating(false)} onOk={() => void create()} confirmLoading={busy}>
+      onCancel={closeCreate} onOk={() => void create()} confirmLoading={busy}>
       <Form form={form} layout="vertical">
         <Form.Item name="name" label="考核名称" rules={[{ required: true }]}><Input maxLength={100} /></Form.Item>
         <Space>{[['start_date', '开始日期'], ['end_date', '结束日期']].map(([name, label]) =>
@@ -83,6 +112,7 @@ function PeriodResults({ period }: { period: Period }) {
   const [batch, setBatch] = useState<Entry[]>([]), [savedCount, setSavedCount] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
   const selectedFile = useRef(0)
+  const saving = useRef(false)
   useEffect(() => { let live = true
     setLoading(true); setError('')
     api.get<typeof data>(`${base}/${period.id}/results?page=${page}&q=${encodeURIComponent(search)}`)
@@ -91,14 +121,19 @@ function PeriodResults({ period }: { period: Period }) {
     return () => { live = false }
   }, [period.id, page, search, refresh])
   async function save(rows: Entry[]) {
-    if (!rows.length || !access.can() || busy) return
+    if (!current() || !rows.length || !access.can() || saving.current) return
+    saving.current = true
     setBusy(true); setError(''); setSavedCount(0)
     try { const result = await api.post<{ saved: number }>(`${base}/${period.id}/scores`, { rows })
       if (current()) { setPerson(undefined); setBatch([]); setSavedCount(result.saved); setRefresh(r => r + 1) }
     } catch (e) { if (current()) setError(explain(e)) }
-    finally { if (current()) setBusy(false) }
+    finally {
+      saving.current = false
+      if (current()) setBusy(false)
+    }
   }
   async function choose(file?: File) {
+    if (!current() || !access.can() || saving.current) return
     const selection = ++selectedFile.current
     setBatch([]); setError(''); setSavedCount(0)
     if (!file) return
@@ -113,9 +148,12 @@ function PeriodResults({ period }: { period: Period }) {
     <Space wrap><Input.Search aria-label="查找员工" placeholder="输入姓名或工号" onSearch={q => { setSearch(q); setPage(1) }} allowClear />
       {access.can() && <>
         <input ref={fileInput} type="file" hidden accept=".csv,text/csv" onChange={e => { void choose(e.target.files?.[0]); e.target.value = '' }} />
-        <RoleButton onClick={() => fileInput.current?.click()}>导入其他绩效分数</RoleButton>
+        <RoleButton disabled={busy} onClick={() => fileInput.current?.click()}>导入其他绩效分数</RoleButton>
         <span>CSV 表头为“工号、其他绩效分数”。已有成绩可逐人更正。</span>
-        {batch.length > 0 && <RoleButton loading={busy} onClick={() => void save(batch)}>确认导入 {batch.length} 人</RoleButton>}
+        {batch.length > 0 && <>
+          <RoleButton loading={busy} onClick={() => void save(batch)}>确认导入 {batch.length} 人</RoleButton>
+          <RoleButton disabled={busy} onClick={() => void choose()}>取消导入</RoleButton>
+        </>}
       </>}
     </Space>
     <Table<Result> rowKey="employee_no" loading={loading} dataSource={data.items}

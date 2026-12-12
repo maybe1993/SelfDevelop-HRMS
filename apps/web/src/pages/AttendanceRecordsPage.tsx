@@ -1,3 +1,6 @@
+import { AttendanceAccessProvider, AttendanceWriteButton, useAttendanceConfirm } from '../components/AttendanceAccess'
+import { canAccess } from '../utils/role-access'
+import type { CurrentUser } from '../api/client'
 import { overtimeCompensationText } from '../utils/overtime-compensation'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 /**
@@ -105,8 +108,17 @@ const TAB_LABEL: Record<TabKey, string> = {
   business_trip: '出差', outing: '外出',
 }
 
-export default function AttendanceRecordsPage() {
-  const { modal, message } = App.useApp()
+export default function AttendanceRecordsPage({ user }: { user?: CurrentUser | null }) {
+  if (!canAccess(user, 'attendance:read')) {
+    return <Alert type="info" showIcon message="当前账号没有查看考勤的权限。如需查看日报，请联系系统管理员。" />
+  }
+  return <AttendanceAccessProvider user={user}><AttendanceRecordsContent
+    canReadLeave={canAccess(user, 'leave:read')} canCalculate={canAccess(user, 'attendance:calculate')} /></AttendanceAccessProvider>
+}
+
+function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave: boolean; canCalculate: boolean }) {
+  const { message } = App.useApp()
+  const modal = useAttendanceConfirm()
   const [pending, setPending] = useState<{ pending_count: number; items: { employee_name: string; work_date: string; message: string }[] }>({ pending_count: 0, items: [] })
   const [tab, setTab] = useState<TabKey>('daily')
   const [rows, setRows] = useState<RecordRow[]>([])
@@ -256,8 +268,8 @@ export default function AttendanceRecordsPage() {
     { title: '原打卡工时', key: 'raw', width: 90, render: (_, r) => r.raw_attendance ? fmtMin(r.raw_attendance.actual_minutes) : '—' },
     { title: '考勤出勤', dataIndex: 'actual_minutes', width: 90, align: 'right',
       render: (v: number) => fmtMin(v) },
-    { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '未接入' : `${v}分钟` },
-    { title: '出差（单列分钟）', dataIndex: 'trip_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '未接入' : `${v}分钟` },
+    { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '暂无单列统计' : `${v}分钟` },
+    { title: '出差（单列分钟）', dataIndex: 'trip_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '暂无单列统计' : `${v}分钟` },
     { title: '加班', key: 'ot', width: 100, align: 'right',
       render: (_, r) => {
         const ot = r.workday_ot_minutes + r.restday_ot_minutes + r.holiday_ot_minutes
@@ -350,14 +362,16 @@ export default function AttendanceRecordsPage() {
             value={tab}
             onChange={(v) => { setTab(v as TabKey); setPage(1); if (v === 'leave') { setKeyword(''); setSearchText('') } }}
             style={{ marginBottom: 16 }}
-            options={Object.entries(TAB_LABEL).map(([value, label]) => ({ value, label }))}
+            options={Object.entries(TAB_LABEL).filter(([value]) => value !== 'leave' || canReadLeave).map(([value, label]) => ({ value, label }))}
           />
       {error != null && <ErrorState error={error} onRetry={() => void load()} />}
       {error == null && (
         <>
           {tab === 'daily' && pending.pending_count > 0 && <Alert style={{ marginBottom: 16 }} type="warning" showIcon
-            message={`当前日期范围内有${pending.pending_count}个员工日期需要重算，旧结果暂不能用于工资试算。`}
-            description={<Space direction="vertical"><span>请到考勤工作台选择相应员工和日期重新计算；休息日也要排休息班。</span>{pending.items.slice(0, 5).map((p, i) => <span key={i}>{p.employee_name} · {p.work_date}：{p.message}</span>)}</Space>} />}
+            message={`所选日期内有 ${pending.pending_count} 条考勤需要重算，旧结果暂不能用于工资试算。`}
+            description={<Space direction="vertical"><span>{canCalculate
+              ? '核对一名员工的一天，请在「排班与请假」的「排班计划」中找到对应记录，点「重算当天」。整月重算请到「考勤工作台」选择月份。'
+              : '请联系考勤管理员核对排班并重新计算。'}</span>{pending.items.slice(0, 5).map((p, i) => <span key={i}>{p.employee_name} · {p.work_date}：{p.message}</span>)}</Space>} />}
           {loading || loadedKey !== queryKey ? <LoadingSkeleton /> : (
             tab === 'daily' ? (
               <VirtualizedTable
@@ -477,10 +491,11 @@ export default function AttendanceRecordsPage() {
                     : <Space direction="vertical" size={0}>
                       <Text>{v ?? '-'}</Text>
                       {r.replaced && <Tag color="default">原始打卡，已由更正卡代替</Tag>}
-                      {r.can_revoke && <Button type="link" size="small" onClick={() => revokeMakeup(detail.record.id, r)}>撤销补卡</Button>}
+                      {r.can_revoke && r.source_system === 'makeup_approval' && <AttendanceWriteButton type="link" size="small" onClick={() => revokeMakeup(detail.record.id, r)}>撤销补卡</AttendanceWriteButton>}
                     </Space> },
               ]}
             />
+            {canReadLeave && <>
             <Text strong>请假记录</Text>
             <Table
               rowKey="id" size="small" style={{ marginBottom: 16 }}
@@ -499,6 +514,7 @@ export default function AttendanceRecordsPage() {
                 { title: '事由', dataIndex: 'reason', ellipsis: true },
               ]}
             />
+            </>}
             {/* W13 反馈⑦：不同类型单据分开展示明细（各自字段不同） */}
             {(() => {
               const byType = detail.specials_by_type

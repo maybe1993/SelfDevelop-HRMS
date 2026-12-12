@@ -96,7 +96,7 @@ export function AppShell({ user, onLogout, children }: Props) {
     ...(can('department:read')
       ? [{ key: '/departments', icon: <ApartmentOutlined />, label: <Link to="/departments">组织架构</Link> }]
       : []),
-    ...(can('attendance:import') || can('attendance:read') || can('attendance:write') || can('attendance:overtime_rule_manage') || can('leave:read') || canPayrollPeriod
+    ...(can('attendance:import') || can('attendance:read') || can('attendance:overtime_rule_manage') || can('leave:read') || canPayrollPeriod
       ? [{
           key: '/attendance',
           icon: <CloudUploadOutlined />,
@@ -106,7 +106,7 @@ export function AppShell({ user, onLogout, children }: Props) {
               ? [{ key: '/attendance', label: <Link to="/attendance">考勤工作台</Link> }] : []),
             ...(can('attendance:read')
               ? [{ key: '/attendance/shifts', label: <Link to="/attendance/shifts">班次设置</Link> }] : []),
-            ...(can('attendance:write') || can('leave:read')
+            ...(can('attendance:read') || can('leave:read')
               ? [{ key: '/attendance/schedule', label: <Link to="/attendance/schedule">排班与请假</Link> }] : []),
             ...(can('attendance:read')
               ? [{ key: '/attendance/records', label: <Link to="/attendance/records">考勤日报</Link> }] : []),

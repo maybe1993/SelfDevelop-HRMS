@@ -143,7 +143,9 @@ export function SickLeavePayrollReview(props: Props) {
       {mayEdit && !reopen && <p>地区规则和员工工龄、基数在“薪资档案”中维护。保存核对后请回到算薪页，用原方案、月份和人员重新试算。</p>}
       {mayEdit && reopen && <p>{employee}。请核对本次病假，确认后按这里填写的依据试算新版工资。</p>}
       {draft.result && <p>病假工资应付 {draft.result.target_pay} 元，原工资已计入 {draft.result.already_paid} 元，本次差额 {draft.result.adjustment} 元。</p>}
-      {mayEdit && !ready && <Alert type="warning" showIcon message="本次考勤或地区规则依据还不完整。请核对相关设置后重新试算，再回来填写。" />}
+      {mayEdit && !ready && <Alert type="warning" showIcon message={reopen
+        ? '请按上方提示补齐资料，再重新读取本次病假。'
+        : '请按上方提示补齐资料，重新试算后再核对病假工资。'} />}
       {error && <Alert type="error" showIcon message={error} />}
       {noDays && ready && <Checkbox checked={confirmedNoDays}
         onChange={event => setConfirmedNoDays(event.target.checked)}>确认原病假本次无须计入</Checkbox>}

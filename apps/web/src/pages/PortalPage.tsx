@@ -684,8 +684,8 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
     { title: '原打卡工时(小时)', key: 'raw', width: 120, render: (_, d) => d.raw_attendance ? (d.raw_attendance.actual_minutes / 60).toFixed(1) : '—' },
     { title: '出勤(小时)', dataIndex: 'actual_minutes', width: 100,
       render: (v: number | null) => (v ? (v / 60).toFixed(1) : '-') },
-    { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 180, render: (v: number | null | undefined, d) => d.needs_recalculation ? '待重算' : v == null ? '未接入' : <span>{v}分钟<Text type="secondary">（未并入出勤与工资）</Text></span> },
-    { title: '出差（单列分钟）', dataIndex: 'trip_minutes', width: 180, render: (v: number | null | undefined, d) => d.needs_recalculation ? '待重算' : v == null ? '未接入' : <span>{v}分钟<Text type="secondary">（未并入出勤与工资）</Text></span> },
+    { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 180, render: (v: number | null | undefined, d) => d.needs_recalculation ? '待重算' : v == null ? '暂无单列统计' : <span>{v}分钟<Text type="secondary">（仅供统计，实际出勤请看当天结果）</Text></span> },
+    { title: '出差（单列分钟）', dataIndex: 'trip_minutes', width: 180, render: (v: number | null | undefined, d) => d.needs_recalculation ? '待重算' : v == null ? '暂无单列统计' : <span>{v}分钟<Text type="secondary">（仅供统计，实际出勤请看当天结果）</Text></span> },
     { title: '加班补偿', key: 'ot-compensation', width: 180, render: (_, day) =>
       overtimeCompensationText(day.overtime_compensation, day.ot_minutes, day.needs_recalculation) },
     { title: '加班(小时)', dataIndex: 'ot_minutes', width: 100,

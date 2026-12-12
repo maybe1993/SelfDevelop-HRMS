@@ -9,7 +9,7 @@ const who: CurrentUser = { user_id: 1, username: '合成薪资维护', employee_
 beforeEach(() => {
   vi.spyOn(api, 'get').mockImplementation(async path => {
     if (path === '/v1/payroll/schemes') return [{ id: 1, code: 'TAX', name: '计税选项核对', version: 'v1', status: 'draft', effective_from: '2026-01-01' }] as never
-    if (path === '/v1/payroll/schemes/1/items') return [{ id: 8, scheme_id: 1, code: 'FREE', name: '已核对免税收入', formula: '20000', item_type: 'income', calc_order: 1, taxable: false, allow_negative: false }] as never
+    if (path === '/v1/payroll/schemes/1/items') return [{ id: 8, scheme_id: 1, code: 'FREE', name: '已核对免税收入', formula: '20000', item_type: 'income', calc_order: 1, taxable: false, allow_negative: true }] as never
     return [] as never
   })
   vi.spyOn(api, 'post').mockResolvedValue({ message: '合成保存成功' } as never)
@@ -28,17 +28,18 @@ it('新增收入默认计税，明确取消后按不计税提交', async () => {
   fireEvent.change(within(dialog).getByLabelText('工资公式'), { target: { value: '20000' } })
   fireEvent.click(within(dialog).getByRole('checkbox', { name: '计入工资个税' }))
   fireEvent.click(within(dialog).getByRole('button', { name: /^添\s*加$/ }))
-  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/schemes/1/items', expect.objectContaining({ code: 'FREE2', taxable: false })), { timeout: 10000 })
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/schemes/1/items', expect.objectContaining({ code: 'FREE2', taxable: false, allow_negative: false })), { timeout: 10000 })
 })
 it('修改已有不计税收入时保留原选择，不自动改为计税', async () => {
   page(); fireEvent.click(await screen.findByRole('button', { name: 'edit' }))
   const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByRole('checkbox', { name: '允许金额为负数' })).toBeChecked()
   expect(within(dialog).getByLabelText('编码')).toHaveValue('FREE')
   expect(within(dialog).getByLabelText('编码')).toBeDisabled()
   expect(within(dialog).getByRole('checkbox', { name: '计入工资个税' })).not.toBeChecked()
   fireEvent.change(within(dialog).getByLabelText('名称'), { target: { value: '只改名称' } })
   fireEvent.click(within(dialog).getByRole('button', { name: /^保\s*存$/ }))
-  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/v1/payroll/schemes/1/items/8', expect.objectContaining({ name: '只改名称', taxable: false })), { timeout: 10000 })
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/v1/payroll/schemes/1/items/8', expect.objectContaining({ name: '只改名称', taxable: false, allow_negative: true })), { timeout: 10000 })
 })
 it('取消新增不保留未保存的免税选择', async () => {
   page(); fireEvent.click(await screen.findByRole('button', { name: /添加薪资项/ }))
@@ -94,4 +95,20 @@ it('切换到已发布方案时去掉旧草稿的错误和添加入口', async (
   expect(screen.queryByText(message)).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /添加薪资项|发布方案/ })).not.toBeInTheDocument()
   expect(api.post).toHaveBeenCalledTimes(1)
+})
+
+it('新建病假工资差额须主动允许负数，保存时仍为计税收入项', async () => {
+  page()
+  fireEvent.click(await screen.findByRole('button', { name: /添加薪资项/ }))
+  const dialog = within(await screen.findByRole('dialog'))
+  const box = dialog.getByRole('checkbox', { name: '允许金额为负数' })
+  expect(box).not.toBeChecked()
+  fireEvent.change(dialog.getByLabelText('编码'), { target: { value: 'SICK' } })
+  fireEvent.change(dialog.getByLabelText('名称'), { target: { value: '病假工资差额' } })
+  fireEvent.change(dialog.getByLabelText('工资公式'), { target: { value: 'sick_leave_adjustment' } })
+  fireEvent.click(box)
+  fireEvent.click(dialog.getByRole('button', { name: /^添\s*加$/ }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/schemes/1/items', expect.objectContaining({
+    code: 'SICK', formula: 'sick_leave_adjustment', item_type: 'income', taxable: true, allow_negative: true,
+  })), { timeout: 10000 })
 })

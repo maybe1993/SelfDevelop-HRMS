@@ -260,7 +260,7 @@ function PayrollContent() {
   const openItemEdit = (r: SalaryItem) => {
     setEditingItem(r)
     itemForm.setFieldsValue({
-      code: r.code, name: r.name, formula: r.formula, item_type: r.item_type, calc_order: r.calc_order, taxable: r.taxable,
+      code: r.code, name: r.name, formula: r.formula, item_type: r.item_type, calc_order: r.calc_order, taxable: r.taxable, allow_negative: r.allow_negative === true,
     })
     setItemModal(true)
   }
@@ -299,6 +299,7 @@ function PayrollContent() {
           item_type: String(values.item_type),
           calc_order: Number(values.calc_order ?? 0),
           taxable: values.taxable === true,
+          allow_negative: values.allow_negative === true,
         })
         toast.success(res.message)
       } else {
@@ -309,6 +310,7 @@ function PayrollContent() {
           item_type: String(values.item_type),
           calc_order: Number(values.calc_order ?? 0),
           taxable: values.taxable === true,
+          allow_negative: values.allow_negative === true,
         })
         toast.success('薪资项已添加并即时校验通过')
       }
@@ -929,6 +931,10 @@ function PayrollContent() {
               <InputNumber min={0} max={9999} style={{ width: 100 }} />
             </Form.Item>
           </Space>
+          <Form.Item name="allow_negative" valuePropName="checked" initialValue={false}
+            extra="病假工资差额请单独设为收入项，公式只选“病假工资差额”，并勾选此项。原方案多算时会扣回差额。">
+            <Checkbox>允许金额为负数</Checkbox>
+          </Form.Item>
           <Form.Item name="taxable" valuePropName="checked" initialValue={true} extra="收入项勾选后计入个税收入。已核定旷工引起的扣款部分，勾选后在计算个税前扣除，不勾选按税后扣款处理；其他扣款沿用原口径。请按公司已核对的政策设置，系统不自动认定免税资格。">
             <Checkbox>计入工资个税</Checkbox>
           </Form.Item>

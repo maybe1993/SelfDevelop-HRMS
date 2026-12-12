@@ -196,3 +196,34 @@ async def test_variable_division_publishes_and_uses_the_real_payroll_field_in_tr
     assert pay_item['formula'] == VALID_FORMULA and D(pay_item['amount']) == D(150)
     assert (D(salary['gross_pay']), D(salary['tax']), D(salary['final_net_pay'])) == (D(150), D(0), D(150))
     await assert_locked_unchanged(s, reader)
+
+
+@pytest.mark.asyncio
+async def test_sick_difference_negative_option_readback_and_locked_payroll(formula_case):
+    s = formula_case
+    path = s.candidate_path + '/items'
+    good(await s.specialist.post(path, json=item('BASE', 'base_salary')), 201)
+    adjustment = item('SICK', 'sick_leave_adjustment', order=2)
+    adjustment['allow_negative'] = True
+    row = good(await s.specialist.post(path, json=adjustment), 201)
+    edit = f"{path}/{row['id']}"
+    for allowed in [True, False, True]:
+        good(await s.specialist.put(edit, json={'allow_negative': allowed}))
+        reader = await independent_reader(s)
+        scheme, rows = await candidate_readback(s, reader)
+        saved = {entry['code']: entry for entry in rows}
+        assert saved['BASE']['allow_negative'] is False
+        assert saved['SICK']['allow_negative'] is allowed
+        assert saved['SICK']['taxable'] is True
+        assert saved['SICK']['item_type'] == 'income'
+        assert saved['SICK']['formula'] == 'sick_leave_adjustment'
+        validation = good(await s.specialist.post(s.candidate_path + '/validate', json={}))
+        assert validation['valid'] is allowed
+        if not allowed:
+            denied = await s.specialist.post(s.candidate_path + '/publish', json={})
+            assert denied.status_code == 404 and '允许负数' in denied.json()['message']
+            assert await candidate_readback(s, await independent_reader(s)) == (scheme, rows)
+        await assert_locked_unchanged(s, reader)
+    assert good(await s.specialist.post(s.candidate_path + '/publish', json={}))['status'] == 'published'
+    await assert_locked_unchanged(s, await independent_reader(s))
+    await assert_candidate_has_no_payroll(s)

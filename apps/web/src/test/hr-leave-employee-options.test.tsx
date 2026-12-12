@@ -27,11 +27,13 @@ afterEach(() => { cleanup(); vi.restoreAllMocks() })
 async function open(extra: string[] = []) {
   render(<App><SchedulePage user={{ is_super: false, user_id: 1, username: '人事', employee_id: null,
     roles: [], permissions: ['leave:read', 'leave:write', ...extra] }} /></App>)
-  fireEvent.click(await screen.findByText('请假记录'))
+  expect(await screen.findByRole('tab', { name: '请假记录', selected: true })).toBeInTheDocument()
   await screen.findByText('2027-03-01 09:00 至 2027-03-01 09:30')
   fireEvent.click(await screen.findByRole('button', { name: /代录请假/ }))
   await screen.findByRole('dialog')
   await waitFor(() => expect(screen.getByLabelText('员工')).toBeEnabled())
+  expect(scheduleApi.listSchedule).not.toHaveBeenCalled()
+  expect(scheduleApi.shifts).not.toHaveBeenCalled()
 }
 async function choose(label: string, value: string) {
   fireEvent.mouseDown(screen.getByLabelText(label))

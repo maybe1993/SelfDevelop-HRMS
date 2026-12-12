@@ -32,7 +32,7 @@ afterEach(async () => {
 })
 
 function page(permissions: string[]) {
-  const user: CurrentUser = { user_id: 7, username: '部门排班只读经办', employee_id: 2,
+  const user: CurrentUser = { user_id: 7, username: '部门排班查看人员', employee_id: 2,
     is_super: false, data_scope_unrestricted: false, roles: ['department_readonly'], permissions }
   return render(<ConfigProvider locale={zhCN}><App><SchedulePage user={user} /></App></ConfigProvider>)
 }
@@ -115,8 +115,13 @@ it.each([
   vi.stubGlobal('fetch', fetch)
   const download = watchDownloads()
   page(permissions)
-  await screen.findByText('演示白班')
-  await pickNextMonth()
+  if (permissions.includes(READ)) {
+    await screen.findByText('演示白班')
+    await pickNextMonth()
+  } else {
+    expect(await screen.findByText('当前账号没有排班或请假记录的查看权限。')).toBeVisible()
+    expect(scheduleApi.listSchedule).not.toHaveBeenCalled()
+  }
   expect(screen.queryByRole('button', { name: '导出本月排班' })).not.toBeInTheDocument()
   expect(fetch).not.toHaveBeenCalled()
   expect(download.create).not.toHaveBeenCalled()

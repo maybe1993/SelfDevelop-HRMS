@@ -1,10 +1,10 @@
 import { LeaveProofField, LeaveProofDownload } from '../components/LeaveProofFields'
 import { useCurrentPage } from '../utils/use-current-page'
-import { canAccess } from '../utils/role-access'
+import { accessSignature, canAccess } from '../utils/role-access'
 import type { CurrentUser } from '../api/client'
 import { SchedulePeriodWarnings } from '../components/SchedulePeriodWarnings'
 /**
- * 排班与请假管理页（attendance:read / attendance:write 权限）—— P7 制造业考勤。
+ * 排班与请假管理页。排班、节假日和假期类型使用考勤权限，请假记录使用请假权限。
  *
  * Tab 1 排班计划：按员工批量排班（指定区间逐日选班次）+ 倒班循环
  *   （做一休一 / 做六休一 / 三班倒等，选周期与班次序列一键生成）
@@ -95,7 +95,7 @@ function ScheduleTab({ onChanged, canWrite, canRecalculate, canExport }: { onCha
   useEffect(() => { void load(); return () => { loadSequence.current++ } }, [load])
 
   const exportMonth = async () => {
-    if (!canExport || exporting) return
+    if (!isCurrentPage() || !canExport || exporting) return
     const selectedMonth = month.format('YYYY-MM')
     setExporting(true)
     try {
@@ -133,12 +133,13 @@ function ScheduleTab({ onChanged, canWrite, canRecalculate, canExport }: { onCha
         }
       }
       const res = await scheduleApi.assign(items)
+      if (!isCurrentPage()) return
       toast.success(res.message)
       setAssignOpen(false)
       onChanged()
       await load()
     } catch (e) {
-      if (e instanceof Error) toast.error(e.message)
+      if (isCurrentPage() && e instanceof Error) toast.error(e.message)
     }
   }
 
@@ -156,33 +157,35 @@ function ScheduleTab({ onChanged, canWrite, canRecalculate, canExport }: { onCha
         end_date: v.end_date.format('YYYY-MM-DD'),
         pattern,
       })
+      if (!isCurrentPage()) return
       toast.success(res.message)
       setCycleOpen(false)
       onChanged()
       await load()
     } catch (e) {
-      if (e instanceof Error) toast.error(e.message)
+      if (isCurrentPage() && e instanceof Error) toast.error(e.message)
     }
   }
 
   const clearMonth = async () => {
-    if (!writable.current) return
+    if (!isCurrentPage() || !writable.current) return
     clearConfirm.current = Modal.confirm({
       title: `清空 ${month.format('YYYY-MM')} 全部排班？`,
       content: '清空后这些日期将不能重算。请重新安排班次；休息日也要安排休息班。',
       okText: '清空', okType: 'danger', cancelText: '取消',
       onOk: async () => {
-        if (!writable.current) return
+        if (!isCurrentPage() || !writable.current) return
         try {
           const res = await scheduleApi.clear({
             start_date: month.startOf('month').format('YYYY-MM-DD'),
             end_date: month.endOf('month').format('YYYY-MM-DD'),
           })
+          if (!isCurrentPage()) return
           toast.success(res.message)
           onChanged()
           await load()
         } catch (e) {
-          toast.error(e instanceof Error ? e.message : '操作失败')
+          if (isCurrentPage()) toast.error(e instanceof Error ? e.message : '操作失败')
         }
       },
     })
@@ -192,7 +195,7 @@ function ScheduleTab({ onChanged, canWrite, canRecalculate, canExport }: { onCha
     employees.find((e) => e.id === id)?.name ?? `#${id}`
 
   const recalculateDay = (row: ScheduleItem) => {
-    if (!recalculateAllowed.current) return
+    if (!isCurrentPage() || !recalculateAllowed.current) return
     recalculateConfirm.current?.destroy()
     recalculateConfirm.current = Modal.confirm({
       title: '重算当天考勤？',
@@ -409,11 +412,12 @@ function HolidayTab({ canWrite }: { canWrite: boolean }) {
         d = d.add(1, 'day')
       }
       const res = await scheduleApi.upsertHolidays(items)
+      if (!isCurrentPage()) return
       toast.success(res.message)
       setOpen(false)
       await load()
     } catch (e) {
-      if (e instanceof Error) toast.error(e.message)
+      if (isCurrentPage() && e instanceof Error) toast.error(e.message)
     }
   }
 
@@ -443,7 +447,7 @@ function HolidayTab({ canWrite }: { canWrite: boolean }) {
       </Space>
       <Alert
         type="info" showIcon style={{ marginBottom: 12 }}
-        message="节假日当天出勤按 3 倍加班计算；调休补班日即使落在周末也按工作日计算。重算考勤后生效。"
+        message="节假日出勤按当天适用的加班规则计时和补偿。调休补班日按工作日处理。修改后请重新计算考勤。"
       />
       <Table
         size="small" rowKey="id" columns={columns} dataSource={rows}
@@ -461,7 +465,7 @@ function HolidayTab({ canWrite }: { canWrite: boolean }) {
           <Form.Item name="kind" label="性质" rules={[{ required: true }]} initialValue="holiday">
             <Select
               options={[
-                { value: 'holiday', label: '法定节假日（休息，出勤 3 倍）' },
+                { value: 'holiday', label: '法定节假日' },
                 { value: 'workday', label: '调休补班日（上班）' },
               ]}
             />
@@ -491,13 +495,16 @@ function leaveBoundary(day: string, minute?: number | null) {
   return day + ' ' + hours + ':' + String(minute % 60).padStart(2, '0')
 }
 
-function LeaveTab({ onChanged, canCreate, canReadProof }: { onChanged: () => void; canCreate: boolean; canReadProof: boolean }) {
+function LeaveTab({ onChanged, canWrite, canReadProof }: { onChanged: () => void; canWrite: boolean; canReadProof: boolean }) {
   const isCurrentPage = useCurrentPage()
   const [rows, setRows] = useState<LeaveItem[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
+  const canChangeStatus = canWrite && !loading && error == null
+  const actionableRows = useRef<LeaveItem[]>([])
+  actionableRows.current = canChangeStatus ? rows : []
   const [open, setOpen] = useState(false)
   const [employees, setEmployees] = useState<EmployeeLite[]>([])
   const [employeesReady, setEmployeesReady] = useState(false)
@@ -514,16 +521,16 @@ function LeaveTab({ onChanged, canCreate, canReadProof }: { onChanged: () => voi
     let current = true
     setTypes(undefined)
     setTypeError(false)
-    if (open && canCreate && employeesReady && employeeId) {
+    if (open && canWrite && employeesReady && employeeId) {
       scheduleApi.leaveOptions(employeeId).then(result => {
         if (!Array.isArray(result.items)) throw new Error()
         if (current) setTypes({ employeeId, items: result.items })
       }).catch(() => { if (current) setTypeError(true) })
     }
     return () => { current = false }
-  }, [open, canCreate, employeesReady, employeeId, retry])
+  }, [open, canWrite, employeesReady, employeeId, retry])
   const chosenType = currentTypes?.items.find(option => option.key === selectedType)
-  const canSave = canCreate && employeesReady && !!chosenType && (!chosenType.require_proof || canReadProof)
+  const canSave = canWrite && employeesReady && !!chosenType && (!chosenType.require_proof || canReadProof)
   const { message: toast } = App.useApp()
 
   const load = useCallback(async () => {
@@ -544,15 +551,15 @@ function LeaveTab({ onChanged, canCreate, canReadProof }: { onChanged: () => voi
 
   useEffect(() => () => { employeeSequence.current++ }, [])
   useEffect(() => {
-    if (!canCreate) {
+    if (!canWrite) {
       employeeSequence.current++
       setOpen(false); setEmployees([]); setEmployeesReady(false); setEmployeeError(null)
       form.resetFields()
     }
-  }, [canCreate, form])
+  }, [canWrite, form])
 
   const loadEmployees = async () => {
-    if (!canCreate) return
+    if (!isCurrentPage() || !canWrite) return
     const sequence = ++employeeSequence.current
     setEmployeesReady(false); setEmployeeError(null); setEmployees([])
     form.setFieldsValue({ employee_id: undefined, leave_type: undefined })
@@ -564,7 +571,7 @@ function LeaveTab({ onChanged, canCreate, canReadProof }: { onChanged: () => voi
     } catch (e) { if (sequence === employeeSequence.current) setEmployeeError(e) }
   }
   const openCreate = () => {
-    if (!canCreate) return
+    if (!isCurrentPage() || !canWrite) return
     form.resetFields()
     setOpen(true)
     void loadEmployees()
@@ -588,23 +595,26 @@ function LeaveTab({ onChanged, canCreate, canReadProof }: { onChanged: () => voi
         ...(chosenType?.require_proof && v.proof_id ? { proof_id: String(v.proof_id) } : {}),
         reason: v.reason || undefined,
       })
+      if (!isCurrentPage()) return
       toast.success(res.message)
       setOpen(false)
       onChanged()
       await load()
     } catch (e) {
-      if (e instanceof Error) toast.error(e.message)
+      if (isCurrentPage() && e instanceof Error) toast.error(e.message)
     }
   }
 
   const setStatus = async (id: number, status: 'approved' | 'rejected' | 'cancelled') => {
+    if (!isCurrentPage() || !actionableRows.current.some(row => row.id === id && row.allowed_actions?.includes(status))) return
     try {
       const res = await scheduleApi.setLeaveStatus(id, status)
+      if (!isCurrentPage()) return
       toast.success(res.message)
       onChanged()
       await load()
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '操作失败')
+      if (isCurrentPage()) toast.error(e instanceof Error ? e.message : '操作失败')
     }
   }
 
@@ -633,13 +643,13 @@ function LeaveTab({ onChanged, canCreate, canReadProof }: { onChanged: () => voi
           {r.requires_new_request && (
             <Text type="secondary">{r.status === 'cancelled' ? '已撤销，请重新申请' : '请重新申请'}</Text>
           )}
-          {r.allowed_actions?.includes('approved') && (
+          {canChangeStatus && r.allowed_actions?.includes('approved') && (
             <Button size="small" type="link" onClick={() => void setStatus(r.id, 'approved')}>批准</Button>
           )}
-          {r.allowed_actions?.includes('rejected') && (
+          {canChangeStatus && r.allowed_actions?.includes('rejected') && (
             <Button size="small" type="link" danger onClick={() => void setStatus(r.id, 'rejected')}>驳回</Button>
           )}
-          {r.allowed_actions?.includes('cancelled') && (
+          {canChangeStatus && r.allowed_actions?.includes('cancelled') && (
             <Button size="small" type="link" onClick={() => void setStatus(r.id, 'cancelled')}>撤销</Button>
           )}
         </Space>
@@ -653,7 +663,7 @@ function LeaveTab({ onChanged, canCreate, canReadProof }: { onChanged: () => voi
   return (
     <>
       <Space wrap style={{ marginBottom: 16 }}>
-        {canCreate && <Button type="primary" icon={<PlusOutlined />} onClick={() => void openCreate()}>
+        {canWrite && <Button type="primary" icon={<PlusOutlined />} onClick={() => void openCreate()}>
           代录请假
         </Button>}
         <Button icon={<ReloadOutlined />} onClick={() => void load()}>刷新</Button>
@@ -672,7 +682,7 @@ function LeaveTab({ onChanged, canCreate, canReadProof }: { onChanged: () => voi
       />
       <Modal
         title="代录请假"
-        open={open && canCreate}
+        open={open && canWrite}
         onOk={() => void submit()}
         onCancel={() => { employeeSequence.current++; setOpen(false) }}
         okButtonProps={{ disabled: !canSave }}
@@ -852,33 +862,35 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
       const res = editing
         ? await schedulingApi.updateLeaveType(editing.id, body)
         : await schedulingApi.createLeaveType(body)
+      if (!isCurrentPage()) return
       toast.success(res.message)
       setModalOpen(false)
       setEditing(null)
       await load()
-      onChanged()
+      if (isCurrentPage()) onChanged()
     } catch (e) {
-      if (e instanceof Error) toast.error(e.message)
+      if (isCurrentPage() && e instanceof Error) toast.error(e.message)
     } finally {
       setBusy(false)
     }
   }
 
   const remove = (r: LeaveTypeConfig) => {
-    if (!writable.current) return
+    if (!isCurrentPage() || !writable.current) return
     deleteConfirm.current = Modal.confirm({
       title: `删除假期类型「${r.name}」？`,
       content: '已有请假记录引用时将停用而非删除。',
       okText: '删除', okButtonProps: { danger: true }, cancelText: '取消',
       onOk: async () => {
-        if (!writable.current) return
+        if (!isCurrentPage() || !writable.current) return
         try {
           const res = await schedulingApi.deleteLeaveType(r.id)
+          if (!isCurrentPage()) return
           toast.success(res.message)
           await load()
-          onChanged()
+          if (isCurrentPage()) onChanged()
         } catch (e) {
-          toast.error(e instanceof Error ? e.message : '删除失败')
+          if (isCurrentPage()) toast.error(e instanceof Error ? e.message : '删除失败')
         }
       },
     })
@@ -1164,29 +1176,34 @@ function LeaveTypeTab({ onChanged, canWrite }: { onChanged: () => void; canWrite
 }
 
 export default function SchedulePage({ user }: { user?: CurrentUser | null }) {
-  const canCreateLeave = canAccess(user, 'leave:write')
+  const canReadAttendance = canAccess(user, 'attendance:read')
+  const canReadLeave = canAccess(user, 'leave:read')
   const canManageAttendance = canAccess(user, 'attendance:write')
   const canRecalculate = canAccess(user, 'attendance:calculate')
   const [reloadKey, setReloadKey] = useState(0)
   const bump = () => setReloadKey((k) => k + 1)
+  const items = [
+    ...(canReadAttendance ? [
+      { key: 'schedule', label: '排班计划', children: <ScheduleTab onChanged={bump} canWrite={canManageAttendance}
+        canRecalculate={canRecalculate} canExport={canAccess(user, 'attendance:schedule_export')} /> },
+      { key: 'holidays', label: '节假日调休', children: <HolidayTab canWrite={canManageAttendance} /> },
+    ] : []),
+    ...(canReadLeave ? [
+      { key: 'leaves', label: '请假记录', children: <LeaveTab onChanged={bump} canWrite={canAccess(user, 'leave:write')}
+        canReadProof={canAccess(user, 'attendance:leave_proof_read')} /> },
+    ] : []),
+    ...(canReadAttendance ? [
+      { key: 'leave-types', label: '假期类型', children: <LeaveTypeTab onChanged={bump} canWrite={canManageAttendance} /> },
+    ] : []),
+  ]
 
   return (
     <div style={{ padding: 24 }}>
-      <PageHeader
-        title="排班与请假"
-        description="安排员工班次，维护节假日、调休补班、请假记录和假期类型。修改后请到考勤工作台重新计算。"
-      />
-      <Card key={reloadKey}>
-        <Tabs
-          defaultActiveKey="schedule"
-          items={[
-            { key: 'schedule', label: '排班计划', children: <ScheduleTab onChanged={bump} canWrite={canManageAttendance}
-              canRecalculate={canRecalculate} canExport={canAccess(user, 'attendance:read') && canAccess(user, 'attendance:schedule_export')} /> },
-            { key: 'holidays', label: '节假日调休', children: <HolidayTab canWrite={canManageAttendance} /> },
-            { key: 'leaves', label: '请假记录', children: <LeaveTab onChanged={bump} canCreate={canCreateLeave} canReadProof={canAccess(user, 'attendance:leave_proof_read')} /> },
-            { key: 'leave-types', label: '假期类型', children: <LeaveTypeTab onChanged={bump} canWrite={canManageAttendance} /> },
-          ]}
-        />
+      <PageHeader title="排班与请假" />
+      <Card key={accessSignature(user) + ':' + reloadKey}>
+        {items.length > 0
+          ? <Tabs defaultActiveKey={items[0].key} items={items} />
+          : <Alert type="info" showIcon message="当前账号没有排班或请假记录的查看权限。" />}
       </Card>
     </div>
   )

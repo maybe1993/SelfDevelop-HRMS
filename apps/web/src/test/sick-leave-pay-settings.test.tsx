@@ -46,6 +46,9 @@ async function pick(label: string, option: string) {
 
 it('按参保地分页读取，核对分档百分数，同日另存时只采用当天最新版', async () => {
   render(view())
+  expect(screen.getByText('算薪时使用病假当天生效的参保地规则。')).toBeVisible()
+  expect(screen.getByText('规则保留历史版本。工资方案须单列允许负数的病假工资差额收入项，公式直接使用“病假工资差额”。')).toBeVisible()
+  expect(screen.queryByText(/暂未接入.*算薪/)).not.toBeInTheDocument()
   await waitFor(() => expect(screen.getByRole('button', { name: '加载更多参保地' })).toBeEnabled())
   fireEvent.click(screen.getByRole('button', { name: '加载更多参保地' }))
   await waitFor(() => expect(api.get).toHaveBeenCalledWith(`${root}/regions?offset=1&limit=100`))
@@ -78,6 +81,11 @@ it('同日核定提交原版本编号，后台发现已有更新版本时保留�
   render(view({ ...current, data_scope_unrestricted: false }))
   await pick('选择员工', '合成员工（T11）')
   await screen.findByText('3000.00')
+  expect(screen.getByText('病假当天缺少适用的工龄或病假月工资基数时，请先由薪资专员核定。')).toBeVisible()
+  expect(screen.getByText('试算发现有待核对的病假时，请在工资明细逐日确认原方案已计入的金额。')).toBeVisible()
+  expect(screen.getByText('保存后用原方案、月份和人员重新试算。系统只计病假应付与原方案已计入金额的差额，核对后再锁定。')).toBeVisible()
+  expect(screen.getByText('已锁定工资保留原金额和当时的病假依据。确需重算时，请在工资明细核对能否按人重开。')).toBeVisible()
+  expect(screen.queryByText(/暂未接入.*算薪/)).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: '同日更正核定' }))
   const dialog = within(await screen.findByRole('dialog', { name: '同日更正员工病假工资核定' }))
   expect(dialog.getByLabelText('生效日期')).toBeDisabled()
