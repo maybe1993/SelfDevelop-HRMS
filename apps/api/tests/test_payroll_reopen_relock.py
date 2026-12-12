@@ -472,3 +472,71 @@ async def test_reopen_without_current_sick_leave_checks_old_adoption_before_lock
     assert current.status_code == 200 and current.json() == saved
     assert await protected_rows(sample) == before
     assert await relock_storage(sample, original.task_id) == storage
+
+@pytest.mark.asyncio
+async def test_relock_preserves_bank_export_lines_and_only_authorized_roles_see_count(relock_case, monkeypatch):
+    from secrets import token_urlsafe
+    from pydantic import SecretStr
+    from app.core.config import get_settings
+    from app.models.payroll_bank import PayrollBankAccount, PayrollBankExport, PayrollBankExportLine
+    from tests.test_payroll_bank_exports import EXPORT, FULL, form, path, workbook
+
+    sample, original, base = relock_case
+    monkeypatch.setattr(get_settings(), 'PAYROLL_BANK_KEY', SecretStr(token_urlsafe(48)))
+    exports = f'/api/v1/payroll/tasks/{original.task_id}/bank-exports'
+    number = '000000046503300'
+    selected = {'employee_id': sample.eid}
+    try:
+        created = await sample.a.put(path(sample.eid), json=form(number))
+        assert created.status_code == 200, created.text
+        version = created.json()['account']['version_id']
+        [row] = workbook(await sample.a.post(exports))
+        assert row[1] == number and Decimal(str(row[2])) == original.net_pay
+        history = await sample.b.get(exports)
+        assert history.status_code == 200
+        [record] = history.json()['items']
+        lines = f'{exports}/{record["id"]}/lines'
+        original_lines = await sample.b.get(lines)
+        assert original_lines.status_code == 200
+        [line] = original_lines.json()['items']
+        assert (line['detail_id'], line['version_id']) == (original.id, version)
+        assert Decimal(line['net_pay']) == original.net_pay and number not in original_lines.text
+
+        revision = await register(sample.a, base, sample.eid, 'bank-original')
+        url = f'{base}/revisions/{revision["id"]}/trial'
+        await change_salary(sample, '110000')
+        saved = await save_trial(sample.a, url, sample.eid, 'bank-save')
+        assert saved['original_evidence']['bank_export_count'] == 1
+        assert saved['original_evidence']['payment_status'] == 'unconfirmed'
+        for permissions, fields, expected in (
+            (TRIAL_GRANTS, FULL, None),
+            ([*TRIAL_GRANTS, EXPORT], VISIBLE, None),
+            ([*TRIAL_GRANTS, EXPORT], FULL, 1),
+        ):
+            reader = await role_login(sample, permissions, fields)
+            preview = await reader.post(url, json=selected)
+            draft = await reader.get(url + '/saved', params=selected)
+            for view in (preview, draft):
+                assert view.status_code == 200, view.text
+                assert view.json()['calculation_ref'] == saved['calculation_ref']
+                assert view.json()['original_evidence']['bank_export_count'] == expected
+                assert view.json()['original_evidence']['payment_status'] == 'unconfirmed'
+                assert 'bank_export_lines' not in view.text and number not in view.text
+            assert (await reader.get(lines)).status_code == (403 if expected is None else 200)
+
+        locked = await sample.a.post(url + '/lock', json=lock_request(saved, 'relock-bank'))
+        assert locked.status_code == 200, locked.text
+        assert locked.json()['payment_status'] == 'unconfirmed' and Decimal(locked.json()['net_difference']) == 9000
+        rejected = await sample.a.post(exports)
+        assert rejected.status_code == 409 and rejected.json()['code'] == 'BANK_PAYROLL_REVISED_TASK'
+        observer, login = await sample.login(is_admin=True)
+        assert login.status_code == 200 and observer.cookies['session_id'] != sample.a.cookies['session_id']
+        assert (await observer.get(exports)).json() == history.json()
+        assert (await observer.get(lines)).json() == original_lines.json()
+        assert await read_receipt(observer, url + '/lock', sample.eid) == locked.json()
+    finally:
+        async with sample.factory.begin() as db:
+            ids = select(PayrollBankExport.id).where(PayrollBankExport.task_id == original.task_id)
+            await db.execute(delete(PayrollBankExportLine).where(PayrollBankExportLine.export_id.in_(ids)))
+            await db.execute(delete(PayrollBankExport).where(PayrollBankExport.task_id == original.task_id))
+            await db.execute(delete(PayrollBankAccount).where(PayrollBankAccount.employee_id == sample.eid))
