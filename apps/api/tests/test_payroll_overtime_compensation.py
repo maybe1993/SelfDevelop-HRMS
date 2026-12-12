@@ -451,3 +451,46 @@ async def test_legacy_or_incomplete_locked_salary_keeps_unproven_days_for_review
     actual = dict(old,overtime_days=[dict(day=day(2).isoformat(),scene='workday',pay_mode='ot_pay',effective_minutes=120)])
     assert _locked_choice(actual,day(2)) == ('ot_pay',120)
     assert _locked_choice(actual,day(16)) == ('none',0)
+
+
+async def test_golden_three_overtime_payments_lock_once_and_keep_separate_lines(overtime_case):
+    """PAY-G06、G07。时薪 50，两次工作日各一小时、休息日及节假日各一小时。"""
+    case = overtime_case
+    async with case.factory.begin() as db:
+        db.add(HolidayCalendar(holiday_date=day(9), kind='holiday', name=case.ot_prefix, year=2026))
+        for code, label, formula in (
+            ('REST_OT', '休息日加班费', 'restday_ot_pay'),
+            ('HOLIDAY_OT', '节假日加班费', 'holiday_ot_pay'),
+        ):
+            db.add(SalaryItem(scheme_id=case.schemes[0], code=code, name=label, formula=formula, item_type='income'))
+        for n in (8, 9):
+            for side, minute in [('punch_in', 540), ('punch_out', 600)]:
+                db.add(PunchRecord(employee_id=case.eid, work_date=day(n), punch_type=side, punch_minute=minute,
+                                   source_system='csv', external_id=f'{case.ot_prefix}_{n}_{side}', content_hash='a'*64))
+    await enable(case, 8, 'ot_pay', '2', 'restday')
+    await enable(case, 9, 'ot_pay', '3', 'holiday')
+    await recalculate_attendance(case)
+    assert (await result_day(case, 8)).restday_ot_minutes == 60
+    assert (await result_day(case, 9)).holiday_ot_minutes == 60
+    specialist = await payroll_specialist(case)
+    calculated = await trial(case, client=specialist)
+    assert calculated.status_code == 200, calculated.text
+    draft = await statement(case)
+    amounts = dict(BASE=8700, WORK_OT=150, REST_OT=100, HOLIDAY_OT=150, MINUTES=240, ALL_PAY=400, SIHF=600)
+    assert {k: v['amount'] for k, v in draft['lines'].items()} == amounts
+    lock_url = f"/api/v1/payroll/tasks/{calculated.json()['task_id']}/lock"
+    locked = await specialist.post(lock_url, json={})
+    assert locked.status_code == 200 and not locked.json()['idempotent']
+    before = await statement(case)
+    assert before['task']['locked_by_user_id'] == case.uid
+    retry = await specialist.post(lock_url, json={})
+    assert retry.status_code == 200 and retry.json()['idempotent']
+    reader, signed_in = await case.login()
+    assert signed_in.status_code == 200 and reader.cookies['session_id'] != specialist.cookies['session_id']
+    found = await reader.get(f"/api/v1/payroll/details/{draft['detail']['id']}")
+    assert found.status_code == 200
+    wage_view = found.json()
+    assert wage_view['status'] == 'locked'
+    assert {row['code']: Decimal(row['amount']) for row in wage_view['items']} == amounts
+    assert tuple(Decimal(wage_view[k]) for k in ('gross_pay', 'tax', 'final_net_pay')) == (9100, 105, 8395)
+    assert await statement(case) == before
