@@ -137,6 +137,25 @@ async def test_basis_uses_salary_roles_scope_and_amount_display(sample,mode):
 
 
 @pytest.mark.asyncio
+async def test_contract_basis_requires_salary_read_for_selection_and_registration(sample):
+    s = sample
+    url = path(s.eid, s.first)
+    before = await s.a.get(url)
+    assert before.status_code == 200
+    client = await role_login(s, ['salary:write'], FULL)
+    assert (await client.get(url + '/contracts')).status_code == 403
+    refused = await client.post(url, json=paper())
+    reader, login = await s.login(is_admin=True)
+    assert login.status_code == 200 and reader.cookies['session_id'] != client.cookies['session_id']
+    after = await reader.get(url)
+    assert refused.status_code == 403 and after.status_code == 200 and after.json() == before.json()
+    editor = await role_login(s, ['payroll:read', 'salary:write'], FULL)
+    assert (await editor.get(url + '/contracts')).status_code == 200
+    assert (await editor.post(url, json=paper())).status_code == 201
+    assert (await reader.get(url)).json()['status'] == 'confirmed'
+
+
+@pytest.mark.asyncio
 async def test_first_monthly_profile_only_other_old_profiles_are_not_inferred(sample):
     s=sample
     second=await save(s.a,s.eid,monthly_salary='22000',effective_from='2027-01-01')

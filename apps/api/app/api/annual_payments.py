@@ -119,6 +119,8 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
                  principal: CurrentPrincipal, year: int = Query(ge=1900, le=9998)):
     if not principal.has_permission('salary:write'):
         raise Forbidden('salary:write')
+    if not principal.has_permission('payroll:read'):
+        raise Forbidden('payroll:read')
     require_visible(principal, 'payroll:view_amount', 'payroll')
     reason = payload.reason.strip()
     if not reason or reason == '***':
