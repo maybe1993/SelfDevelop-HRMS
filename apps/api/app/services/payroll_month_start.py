@@ -43,7 +43,7 @@ async def employees_with_started_next_payroll_month(
 
 
 async def employees_with_previous_payroll_reopen(
-    db: AsyncSession, period_start: date, employee_ids: Collection[int], *, review_status: str,
+    db: AsyncSession, period_start: date, employee_ids: Collection[int], *, review_status: str | tuple[str, ...],
 ) -> set[int]:
     """上一个自然工资月指定重开状态的员工。调用方须持有这些员工的行锁。"""
     if not employee_ids or period_start == date.min:
@@ -60,7 +60,8 @@ async def employees_with_previous_payroll_reopen(
             PayrollTask.period == previous_period,
             PayrollTask.status == TASK_LOCKED,
             PayrollDetail.status.in_((DETAIL_LOCKED, DETAIL_ADJUSTED)),
-            PayrollReopenRevision.review_status == review_status,
+            PayrollReopenRevision.review_status.in_(
+                (review_status,) if isinstance(review_status, str) else review_status),
         )
     )
     return set((await db.scalars(stmt)).all())

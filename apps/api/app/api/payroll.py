@@ -898,7 +898,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
                 task, task_key = separate_task, separate_key
                 existing_details = await _trial_detail_ids(db, task)
             elif existing_details and employee_ids == await employees_with_previous_payroll_reopen(
-                db, start, employee_ids, review_status='cancelled',
+                db, start, employee_ids, review_status=('cancelled', 'locked'),
             ):
                 task, task_key, existing_details = None, separate_key, {}
 
@@ -1477,6 +1477,16 @@ async def lock_task(
 
 
 # ---------- 调整单 ----------
+async def _require_current_wages(db, details):
+    """原明细锁等待结束后另读一次，防止按等待前的旧工资发条或追加调整。"""
+    ids = {row.id for row in details}
+    current = set(await db.scalars(select(PayrollCurrentDetail.detail_id).where(
+        PayrollCurrentDetail.detail_id.in_(ids))))
+    if current != ids:
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_DETAIL_REPLACED', '这份工资已有新版，请刷新后核对当前工资明细。', 409)
+
+
 @router.post("/payroll/details/{detail_id}/adjustments", status_code=201)
 async def create_adjustment(
     detail_id: int,
@@ -1508,6 +1518,7 @@ async def create_adjustment(
     await access.require_ids(db, [detail.employee_id], "工资单不存在或无权访问")
     await require_whole_payroll(db, access, detail)
 
+    await _require_current_wages(db, [detail])
     if payload.expected_last_adjustment_id is not None:
         latest = await db.scalar(select(func.max(PayrollAdjustment.id)).where(PayrollAdjustment.detail_id == detail.id))
         if payload.expected_last_adjustment_id != (latest or 0):
@@ -1848,6 +1859,7 @@ async def issue_payslip(
             "already_issued": already, "message": msg,
         }
 
+    await _require_current_wages(db, [detail])
     emp = await db.get(Employee, detail.employee_id)
     issue = PayslipIssue(
         detail_id=detail_id, employee_id=detail.employee_id,
@@ -1894,6 +1906,7 @@ async def issue_task_payslips(
     ).scalars().all()
     if not details:
         raise NotFound("该任务没有任何工资单")
+    await _require_current_wages(db, details)
     if any(detail.revision_no > 1 for detail in details):
         from app.api.auth import ApiError
         raise ApiError("PAYROLL_REVISED_TASK_ISSUE_REVIEW", "这批工资已有修订，请按员工和工资版本核对后逐份发放。", 409)

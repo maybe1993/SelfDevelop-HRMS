@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.models.payroll import PayrollCurrentDetail, PayrollDetail, PayrollDetailItem, PayrollTask
+from app.models.payroll import PayrollAdjustment, PayslipIssue, PayrollCurrentDetail, PayrollDetail, PayrollDetailItem, PayrollTask
 from tests.test_payroll_reopen_tax import _lock
 from tests.test_payroll_transactions import accounts, payroll_transactions
 
@@ -69,7 +69,19 @@ async def test_current_detail_picks_one_employee_version_and_preserves_original(
     issue = await sample.b.post(path + "/issue-payslips")
     assert issue.status_code == 409 and issue.json()["code"] == "PAYROLL_REVISED_TASK_ISSUE_REVIEW"
 
+    old_path = f"/api/v1/payroll/details/{original.id}"
+    stale_issue = await sample.b.post(old_path + "/payslip")
+    stale_adjust = await sample.b.post(old_path + "/adjustments", json={
+        "adjust_type": "supplement", "amount": "100", "reason": "合成旧页误操作",
+    })
+    for refused in (stale_issue, stale_adjust):
+        assert refused.status_code == 409 and refused.json()["code"] == "PAYROLL_DETAIL_REPLACED"
+    reader, login = await sample.login(is_admin=True)
+    assert login.status_code == 200
+    assert (await reader.get(old_path)).json() == explicit_old.json()
     async with sample.factory() as db:
+        assert await db.scalar(select(PayslipIssue.id).where(PayslipIssue.detail_id == original.id)) is None
+        assert await db.scalar(select(PayrollAdjustment.id).where(PayrollAdjustment.detail_id == original.id)) is None
         assert (await db.execute(select(PayrollDetailItem.__table__).where(
             PayrollDetailItem.detail_id == original.id,
         ).order_by(PayrollDetailItem.id))).all() == original_items

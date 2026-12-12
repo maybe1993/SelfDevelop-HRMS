@@ -125,8 +125,7 @@ async def relock(db, request, principal, task_id, revision_id, payload, calculat
         if ledger is None:
             raise changed()
         entries = await replay_tax_at_position(db, projection.sealed_year_entries, draft, replaced_detail_id=original.id)
-        if any(str_value != projection.final_balances[key] for key, str_value in
-               _ending_balances(entries).items()):
+        if _ending_balances(entries) != projection.final_balances:
             raise changed('后续月份的个税累计有变化，请重新核对。')
         await apply_tax_generation(db, ledger, entries, cause_detail_id=draft.id, cause_revision_id=revision.id)
         moved = await db.scalar(update(PayrollCurrentDetail).where(

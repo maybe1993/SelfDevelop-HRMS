@@ -166,7 +166,9 @@ function validLockHistory(target: PayrollReopenTarget, selectedDetailId: number,
 }
 
 export function isLockForTrial(lock: PayrollReopenLock, trial: SavedPayrollReopenTrial) {
-  return lock.saved_trial_id === trial.saved_trial.id && lock.calculation_ref === trial.calculation_ref
+  return lock.revision_id === trial.revision_id && lock.employee_id === trial.employee_id && lock.period === trial.period
+    && lock.original_detail_id === trial.original_detail_id
+    && lock.saved_trial_id === trial.saved_trial.id && lock.calculation_ref === trial.calculation_ref
     && amountUnits(lock.net_difference) === amountUnits(trial.net_difference)
 }
 
@@ -282,12 +284,12 @@ export const payrollReopenApi = {
     return result
   },
   async lockTrial(key: PayrollReopenTrialKey, draft: SavedPayrollReopenTrial, requestKey: string) {
+    if (!validTrial(draft, key) || !draft.saved_trial) throw incompleteResponse()
     const result = await api.post<PayrollReopenLock>(`${trialPath(key)}/lock`, {
       employee_id: key.employeeId, saved_trial_id: draft.saved_trial.id,
       calculation_ref: draft.calculation_ref, request_key: requestKey,
     })
-    if (!validLock(result, key.employeeId, key.period) || result.revision_id !== key.revisionId
-      || result.original_detail_id !== key.detailId || !isLockForTrial(result, draft)) throw incompleteResponse()
+    if (!validLock(result, key.employeeId, key.period) || !isLockForTrial(result, draft)) throw incompleteResponse()
     return result
   },
   async cancel(taskId: number, employeeId: number, detailId: number, revisionId: number, reason: string) {

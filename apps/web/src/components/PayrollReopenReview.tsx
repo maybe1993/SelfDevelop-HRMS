@@ -52,8 +52,10 @@ const amountLabels: Record<keyof PayrollReopenAmounts, string> = {
 const itemLabels = { income: '收入', deduction: '扣款', statistical: '仅统计', tax: '计税' }
 
 function sameSavedTrial(a: SavedPayrollReopenTrial, b: SavedPayrollReopenTrial) {
-  return a.revision_id === b.revision_id && a.saved_trial.id === b.saved_trial.id
-    && a.calculation_ref === b.calculation_ref
+  return a.revision_id === b.revision_id && a.original_detail_id === b.original_detail_id
+    && a.employee_id === b.employee_id && a.period === b.period && a.saved_trial.id === b.saved_trial.id
+    && a.calculation_ref === b.calculation_ref && a.original.net_pay === b.original.net_pay
+    && a.proposed.net_pay === b.proposed.net_pay && a.net_difference === b.net_difference
 }
 
 function TrialAmounts({ result }: { result: PayrollReopenTrial }) {
