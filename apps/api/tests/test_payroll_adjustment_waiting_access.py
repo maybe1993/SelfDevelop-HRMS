@@ -44,6 +44,12 @@ async def test_adjustment_waiting_rechecks_current_role(payroll_transactions,cha
         response=await asyncio.wait_for(pending,10)
     try:
         assert response.status_code==(201 if change=='none' else 401)
+        independent, auth = await s.login(is_admin=True)
+        assert auth.status_code == 200 and independent.cookies['session_id'] != worker.cookies['session_id']
+        reread = await independent.get(f'/api/v1/payroll/details/{did}')
+        assert reread.status_code == 200
+        assert len(reread.json()['adjustments']) == (1 if change == 'none' else 0)
+        assert reread.json()['status'] == ('adjusted' if change == 'none' else 'locked')
         async with s.factory() as db:
             rows=list((await db.scalars(select(PayrollAdjustment).where(PayrollAdjustment.detail_id==did))).all())
             assert len(rows)==(1 if change=='none' else 0)

@@ -1544,11 +1544,11 @@ async def create_adjustment(
     await require_whole_payroll(db, access, detail)
 
     await _require_current_wages(db, [detail])
-    if payload.expected_last_adjustment_id is not None:
-        latest = await db.scalar(select(func.max(PayrollAdjustment.id)).where(PayrollAdjustment.detail_id == detail.id))
-        if payload.expected_last_adjustment_id != (latest or 0):
-            from app.api.auth import ApiError
-            raise ApiError('PAYROLL_ADJUSTMENT_CHANGED', '这份工资已有新的调整记录，请重新核对，避免重复补发或扣回。', status=409)
+    # 旧页面没有带末笔编号时，只允许在从未调整过的工资上登记第一笔。
+    latest = await db.scalar(select(func.max(PayrollAdjustment.id)).where(PayrollAdjustment.detail_id == detail.id))
+    if (payload.expected_last_adjustment_id or 0) != (latest or 0):
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_ADJUSTMENT_CHANGED', '这份工资已有新的调整记录，请重新核对，避免重复补发或扣回。', status=409)
 
     if (not payload.amount.is_finite() or (payload.adjust_type == "supplement" and payload.amount <= 0)
             or (payload.adjust_type == "reversal" and payload.amount >= 0)
