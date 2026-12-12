@@ -37,12 +37,12 @@ function SalaryItems({ row, visible }: { row: Row; visible: boolean }) {
     ]} />
 }
 
-export default function TaskSalaryReview({ task }: { task: { id: number; period: string; status?: string } }) {
+export default function TaskSalaryReview({ task, refreshTotals }: { task: { id: number; period: string; status?: string }; refreshTotals?: () => void }) {
   const access = useRoleAccess(), alive = useCurrentPage(), visible = access.canView('payroll:view_amount', 'payroll')
   const [open, setOpen] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState<unknown>(null)
   const [rows, setRows] = useState<Row[]>([]), [total, setTotal] = useState(0), [page, setPage] = useState(1)
   const mayIssue = task.status === 'locked' && visible && access.can('payroll:issue_payslip')
-  const mayAdjust = task.status === 'locked' && visible && access.can('payroll:adjust')
+  const mayAdjust = task.status === 'locked' && visible && access.can('payroll:read') && access.can('payroll:adjust')
   const mayReopen = task.status === 'locked' && visible && access.can('payroll:read') && access.can(PAYROLL_REOPEN)
   const [reopening, setReopening] = useState<(Row & { employee_id: number }) | null>(null)
   const [adjusting, setAdjusting] = useState<Row | null>(null)
@@ -147,11 +147,11 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
     {open && mayReopen && reopening && <PayrollReopenReview key={`${task.id}-${reopening.id}`}
       taskId={task.id} employeeId={reopening.employee_id} detailId={reopening.id} period={task.period}
       title={`${task.period} ${reopening.employee_name}（${reopening.employee_no}）工资重开`}
-      refreshCurrentDetail={() => void load(page, true)}
+      refreshCurrentDetail={() => { void load(page, true); refreshTotals?.() }}
       close={() => setReopening(null)} />}
     {open && mayAdjust && adjusting && <PayrollAdjustmentDialog key={adjusting.id} detailId={adjusting.id}
       name={adjusting.employee_name} employeeNo={adjusting.employee_no} period={task.period}
-      close={() => setAdjusting(null)} saved={() => { setAdjusting(null); setNotice({type: 'success', text: '工资调整已登记，请核对调整后的实发金额。'}); void load(page, true) }} />}
+      close={() => setAdjusting(null)} saved={() => { setAdjusting(null); setNotice({type: 'success', text: '工资调整已登记，请核对调整后的实发金额。'}); void load(page, true); refreshTotals?.() }} />}
     <Modal title="确认发放此人工资条？" open={open && mayIssue && !!recipient} onCancel={() => setRecipient(null)}
       okText="确认发放" cancelText="取消" onOk={() => void issue()} confirmLoading={sending}
       cancelButtonProps={{ disabled: sending }} closable={!sending} keyboard={!sending} maskClosable={!sending}>

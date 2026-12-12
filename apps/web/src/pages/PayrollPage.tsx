@@ -14,7 +14,7 @@ import { PAYROLL_REOPEN } from '../api/payroll-reopen'
  * 易用性设计：
  * - 顶部步骤指示当前进行到哪一步，HR 不用猜"下一步该干嘛"
  * - 试算按钮明确说明幂等（可反复点），降低操作顾虑
- * - 锁定是唯一不可逆操作 → 用危险确认框，说清后果与替代路径（调整单）
+ * - 锁定前说明个税、按人重开和调整单的处理方式
  * - 公式校验错误逐条列出"哪一项、什么问题"，而不是一个笼统红条
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -180,6 +180,19 @@ function PayrollContent() {
   useEffect(() => {
     void load()
   }, [load])
+
+  // 只刷新工资汇总，保留已打开的明细，方便核对补发或扣回结果。
+  const refreshTotals = async () => {
+    setBusy(true)
+    try {
+      setTasks(await payrollApi.listTasks())
+    } catch {
+      setTasks([])
+      toast.error('工资合计暂时无法更新，请刷新算薪记录后再核对。')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const step = useMemo(() => currentStep(selected, tasks), [selected, tasks])
 
@@ -429,9 +442,9 @@ function PayrollContent() {
       title: `锁定 ${task.period} 的工资？`,
       content: (
         <Space direction="vertical" size={4}>
-          <Text>锁定后金额不可修改，个税台账将正式累加。</Text>
+          <Text>锁定后，本期工资将计入个税累计记录。</Text>
           <Text type="secondary">
-            如后续发现错误，用「调整单」追加补发或冲回，历史不会被篡改。
+            员工下月工资尚未开始试算时，薪资专员可按人重开。补发或扣回可登记调整单。原工资记录保留，付款需另行核对。
           </Text>
         </Space>
       ),
@@ -526,7 +539,7 @@ function PayrollContent() {
         return <Space direction="vertical" size={0}>
           {partiallyVisibleLocked
             ? canReopen && <ScopedPayrollReopen key={t.id} taskId={t.id} period={t.period} />
-            : <TaskSalaryReview task={t} />}
+            : <TaskSalaryReview task={t} refreshTotals={refreshTotals} />}
           {t.status === 'calculated' && t.whole_task_visible ? (
             <RoleButton permission="payroll:lock" size="small" danger onClick={() => doLock(t)}>
               锁定
@@ -570,7 +583,7 @@ function PayrollContent() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="薪资管理"
-        description="配置薪资方案 → 校验发布 → 按月试算 → 确认锁定。锁定后金额不可改，修正走调整单。"
+        description="发布薪资方案后，按月试算并核对工资。锁定后如有差错，请在工资明细中核对能否按人重开，或办理工资调整。"
       />
       <PayrollTaxPanel />
       {amountsVisible && access.can('payroll:read') && <SecondmentPayrollPanel period={period} canEdit={access.can('payroll:write')} />}

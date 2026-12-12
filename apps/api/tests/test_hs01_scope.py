@@ -360,3 +360,23 @@ def test_role_scope_union_and_disabled_roles():
            SimpleNamespace(role_id=3,scope_type='company',target_department_id=None)]
     assert scopes_for_roles([role(1,'self'),role(2,'dept_custom'),role(3,'company','disabled'),role(4,'dept')],rules)=={
         'self':[],'dept_custom':[23],'dept':[]}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('scope,indices', MATRIX)
+async def test_adjusted_task_total_keeps_only_current_visible_people(sample, scope, indices):
+    from app.models.payroll import PayrollAdjustment
+    s = sample
+    for i, row in enumerate(s.details[:5]):
+        for diff in (i + 2, -1):
+            s.db.add(PayrollAdjustment(detail_id=row.id, amount=Decimal(diff), reason='演示调整',
+                                       adjust_type='supplement' if diff > 0 else 'reversal'))
+    await s.db.flush()
+    s.set_scope(scope, [s.departments[1].id] if scope == 'dept_custom' else [])
+    response = await s.client.get('/api/v1/payroll/tasks')
+    assert response.status_code == 200
+    mixed = next(row for row in response.json() if row['id'] == s.tasks[0].id)
+    assert mixed['employee_count'] == len(indices)
+    assert Decimal(mixed['total_net']) == sum(Decimal((i + 1) * 11) for i in indices)
+    assert Decimal(mixed['total_tax']) == sum(Decimal(i + 1) for i in indices)
+    assert s.tasks[0].total_net == 150
