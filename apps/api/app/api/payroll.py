@@ -838,7 +838,9 @@ async def calculate(
     key = idempotency_key(scheme.id, payload.period, "v1")
     from app.services.attendance_freshness import lock_payroll_key, lock_employees
     from app.services.payroll_employment import checked_snapshot
-    from app.services.payroll_month_start import record_payroll_month_starts
+    from app.services.payroll_month_start import (
+        employees_with_pending_previous_payroll_reopen, record_payroll_month_starts,
+    )
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
     await lock_payroll_key(db, key)
@@ -861,6 +863,19 @@ async def calculate(
     except ValueError as exc:
         from app.api.auth import ApiError
         raise ApiError('PAYROLL_EMPLOYMENT_REVIEW_REQUIRED',str(exc),409) from None
+
+    pending_reopen = await employees_with_pending_previous_payroll_reopen(db, start, windows.keys())
+    if pending_reopen:
+        from app.api.auth import ApiError
+
+        employee_nos = '、'.join(employee.employee_no for employee in employees if employee.id in pending_reopen)
+        raise ApiError(
+            'PAYROLL_PREVIOUS_REOPEN_PENDING',
+            f'工号为 {employee_nos} 的员工上月工资正在办理重开。请在修订完成或取消后重新试算。'
+            '本次所选员工均未保存试算，可缩小员工范围先试算其他员工。',
+            409,
+        )
+
     task = (
         await db.execute(select(PayrollTask).where(PayrollTask.idempotency_key == key))
     ).scalar_one_or_none()

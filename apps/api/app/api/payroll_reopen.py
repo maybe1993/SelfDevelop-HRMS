@@ -1,0 +1,82 @@
+"""按员工登记、查看和取消工资重开。"""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+
+from app.api.deps import CurrentPrincipal, DbSession, Forbidden
+from app.models.payroll_reopen import PayrollReopenRevision
+from app.services.payroll_reopen import (
+    REOPEN_PERMISSION, cancel_payroll_reopen_revision, register_payroll_reopen_revision,
+)
+from app.services.payroll_reopen_eligibility import preview_payroll_reopen
+from app.services.payroll_reopen_tax import check_payroll_reopen_tax
+
+
+router = APIRouter(prefix='/api/v1/payroll/tasks', tags=['payroll-reopen'])
+EmployeeId = Annotated[int, Field(gt=0, strict=True)]
+
+
+class ReopenSelection(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    employee_ids: list[EmployeeId] = Field(min_length=1)
+
+
+class ReopenReason(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    employee_id: EmployeeId
+    reason: str = Field(min_length=1, max_length=300)
+
+
+class ReopenRequest(ReopenReason):
+    request_key: str = Field(min_length=1, max_length=160)
+
+
+def _revision_view(row):
+    return dict(id=row.id, original_detail_id=row.original_detail_id, status=row.review_status,
+        reason=row.reason, operator=row.actor_login, created_at=row.created_at,
+        cancelled_at=row.cancelled_at, cancel_reason=row.cancel_reason, cancelled_by=row.cancelled_by_login)
+
+
+@router.post('/{task_id}/reopen/preview')
+async def preview(task_id: int, payload: ReopenSelection, db: DbSession, principal: CurrentPrincipal):
+    if not principal.has_permission(REOPEN_PERMISSION):
+        raise Forbidden(REOPEN_PERMISSION)
+    targets = await preview_payroll_reopen(db, principal, task_id, payload.employee_ids)
+    if not targets:
+        return {'items': []}
+    revisions = await db.scalars(select(PayrollReopenRevision).where(
+        PayrollReopenRevision.original_detail_id.in_(row.detail_id for row in targets),
+    ).order_by(PayrollReopenRevision.id.desc()))
+    histories = {row.detail_id: [] for row in targets}
+    for revision in revisions:
+        histories[revision.original_detail_id].append(_revision_view(revision))
+    return {'items': [dict(employee_id=row.employee_id, detail_id=row.detail_id, status=row.status,
+        can_register=row.eligible and not any(r['status'] == 'pending_review' for r in histories[row.detail_id]),
+        revisions=histories[row.detail_id]) for row in targets]}
+
+
+@router.post('/{task_id}/reopen/revisions', status_code=201)
+async def register(task_id: int, payload: ReopenRequest, request: Request, db: DbSession, principal: CurrentPrincipal):
+    row = await register_payroll_reopen_revision(db, request, principal, task_id=task_id,
+        employee_id=payload.employee_id, request_key=payload.request_key, reason=payload.reason)
+    result = _revision_view(row)
+    if row.review_status == 'pending_review':
+        tax = await check_payroll_reopen_tax(db, row.original_detail_id)
+        result['tax_check'] = {'status': tax.status, 'message': tax.reason}
+    await db.commit()
+    return result
+
+
+@router.post('/{task_id}/reopen/revisions/{revision_id}/cancel')
+async def cancel(task_id: int, revision_id: int, payload: ReopenReason, request: Request,
+                 db: DbSession, principal: CurrentPrincipal):
+    row = await cancel_payroll_reopen_revision(db, request, principal, task_id=task_id,
+        employee_id=payload.employee_id, revision_id=revision_id, reason=payload.reason)
+    result = _revision_view(row)
+    await db.commit()
+    return result
