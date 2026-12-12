@@ -163,10 +163,17 @@ async def test_pay_g22_actual_22_shifts_and_fixed_divisor_on_same_attendance(per
 
     worker = await role_login(s, ['payroll:read', 'payroll:write', 'payroll:calculate', 'payroll:lock'],
                               {'payroll:view_amount': {'payroll': 'visible'}})
+    # 10 月 26 日和 11 月 16 日各延时一小时。11 月 26 日和 30 日属于下一期。
+    from app.models.attendance import DailyAttendance
+    async with s.factory() as db:
+        overtime = await db.execute(select(DailyAttendance.work_date, DailyAttendance.workday_ot_minutes).where(
+            DailyAttendance.employee_id == s.eid, DailyAttendance.workday_ot_minutes > 0,
+            DailyAttendance.work_date.between(date.fromisoformat(FIRST), date.fromisoformat(LAST))))
+        assert dict(overtime.all()) == {date(2026, 10, 26): 60, date(2026, 11, 16): 60}
     snapshots = {}
     for mode, days, daily, hourly, ot in (
-        ('fixed_21_75', '21.75', '1000', '125', '187.50'),
-        ('scheduled_days', '22', '988.64', '123.58', '185.37'),
+        ('fixed_21_75', '21.75', '1000', '125', '375.00'),
+        ('scheduled_days', '22', '988.64', '123.58', '370.74'),
     ):
         created = await worker.post(f'{ROOT}/payroll/schemes', json={
             'code': uuid4().hex, 'name': f'演示折算{days}', 'effective_from': '2026-10-01', 'day_count_mode': mode})
