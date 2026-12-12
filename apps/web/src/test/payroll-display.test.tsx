@@ -9,6 +9,7 @@ const permissions = ['payroll:read','payroll:write','payroll:calculate','payroll
 const user: CurrentUser = { user_id: 7, username: '合成工资角色', employee_id: 1, roles: ['configured'], permissions, field_visibility: {} }
 const visible = {...user, field_visibility: {'payroll:view_amount': {payroll: 'visible' as const}}}
 const page = (who: CurrentUser) => <App><PayrollPage user={who} /></App>
+const uiWait = { timeout: 90000 }
 let amountsHidden: boolean
 beforeEach(() => {
   amountsHidden = true
@@ -23,10 +24,35 @@ beforeEach(() => {
 })
 afterEach(() => {cleanup();vi.restoreAllMocks()})
 
+function captureForms() {
+  const originalUseForm = Form.useForm
+  const forms = new Set<FormInstance>()
+  vi.spyOn(Form, 'useForm').mockImplementation((form) => {
+    const result = originalUseForm(form)
+    forms.add(result[0])
+    return result
+  })
+  return forms
+}
+
+async function openFilledSchemeForm() {
+  const forms = captureForms()
+  render(page(visible))
+  fireEvent.click(await screen.findByRole('button', { name: /新建方案/ }, uiWait))
+  const dialog = within(await screen.findByRole('dialog', { name: '新建薪资方案' }, uiWait))
+  const form = [...forms].find((entry) => entry.getFieldValue('version') === 'v1')
+  if (!form) throw new Error('未找到新建薪资方案表单。')
+  act(() => {
+    form.setFieldsValue({ code: 'DISPLAY', name: '显示权限核对', effective_from: dayjs('2026-12-01') })
+  })
+  return dialog
+}
+
 it('金额不可见时保留工资页面和状态，关闭全部金额维护入口及选人', async () => {
   render(page(user));await screen.findByText('方案：显示权限核对', {}, {timeout:90000})
   expect(screen.getAllByText('¥ ***')).toHaveLength(2)
   expect(screen.queryAllByRole('button', {name:/新建方案|新增薪资项|取消发布|试算|锁定|发放工资条/})).toHaveLength(0)
+  expect(screen.queryByRole('textbox', { name: '方案版本' })).not.toBeInTheDocument()
   expect(screen.queryByRole('combobox', {name:'选择试算员工'})).not.toBeInTheDocument()
   expect(vi.mocked(api.get).mock.calls.some(([path]) => path.includes('staff-options'))).toBe(false)
   fireEvent.click(screen.getByRole('button', {name:'个税资料'}))
@@ -51,7 +77,6 @@ it('只收回金额显示许可时销毁旧工资发放确认，恢复后不自�
 })
 
 it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效的工作日历', async () => {
-  const uiWait = { timeout: 90000 }
   const calendarPath = '/v1/payroll/scheme-work-calendars'
   const schemePath = '/v1/payroll/schemes'
   const listCalendars = vi.fn()
@@ -65,13 +90,7 @@ it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效�
   vi.mocked(api.post).mockRejectedValueOnce(new ApiError(409, {
     code: 'PAYROLL_WORK_CALENDAR_UNAVAILABLE', message: calendarError,
   }))
-  const originalUseForm = Form.useForm
-  const forms = new Set<FormInstance>()
-  vi.spyOn(Form, 'useForm').mockImplementation((form) => {
-    const result = originalUseForm(form)
-    forms.add(result[0])
-    return result
-  })
+  const forms = captureForms()
 
   render(page(visible))
   expect(await screen.findByText('固定 21.75 天', {}, uiWait)).toBeVisible()
@@ -86,6 +105,7 @@ it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效�
   expect(await dialog.findByText('固定 21.75 天', { selector: '.ant-select-selection-item' }, uiWait)).toBeInTheDocument()
   const schemeForm = [...forms].find((form) => form.getFieldValue('day_count_mode') !== undefined)
   expect(schemeForm?.getFieldValue('day_count_mode')).toBe('fixed_21_75')
+  expect(dialog.getByRole('textbox', { name: '方案版本' })).toHaveValue('v1')
   expect(listCalendars).not.toHaveBeenCalled()
   await choose('工资折算方式', '工作日天数')
   expect(await dialog.findByText('工作日历未能读取。', {}, uiWait)).toBeInTheDocument()
@@ -113,6 +133,56 @@ it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效�
     code: 'WORK-DAYS', day_count_mode: 'scheduled_days',
   }))
   expect(vi.mocked(api.post).mock.calls[1]?.[1]).not.toHaveProperty('work_calendar_id')
+  expect(vi.mocked(api.post).mock.calls[1]?.[1]).not.toHaveProperty('version')
   expect(listCalendars).toHaveBeenCalledTimes(3)
   await waitFor(() => expect(screen.queryByRole('dialog', { name: '新建薪资方案' })).not.toBeInTheDocument(), uiWait)
+}, 120000)
+
+it('同一编码可以创建另一个版本，去除两端空格后选中并可切回旧版', async () => {
+  const schemePath = '/v1/payroll/schemes'
+  const version = '2026-12-salary02'
+  const newScheme = { id: 2, code: 'DISPLAY', name: '显示权限核对', version, status: 'draft', effective_from: '2026-12-01' }
+  const get = vi.mocked(api.get)
+  const originalGet = get.getMockImplementation()!
+  let created = false
+  get.mockImplementation(async path => {
+    if (path === schemePath && created) {
+      const schemes = await originalGet(path) as object[]
+      return [...schemes, newScheme] as never
+    }
+    if (path === `${schemePath}/2/items`) return [{ id: 15, code: 'BASE', name: '新版工资项目',
+      formula: '9500', item_type: 'income', calc_order: 1, taxable: true }] as never
+    return originalGet(path)
+  })
+  vi.mocked(api.post).mockImplementationOnce(async () => {
+    created = true
+    return { id: newScheme.id, code: newScheme.code, name: newScheme.name, status: newScheme.status } as never
+  })
+
+  const dialog = await openFilledSchemeForm()
+  fireEvent.change(dialog.getByRole('textbox', { name: '方案版本' }), { target: { value: ` ${version} ` } })
+  fireEvent.click(dialog.getByRole('button', { name: /^创\s*建$/ }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledExactlyOnceWith(schemePath, {
+    code: 'DISPLAY', name: '显示权限核对', version, effective_from: '2026-12-01',
+    description: undefined, day_count_mode: 'fixed_21_75',
+  }), uiWait)
+  expect(await screen.findByText('新版工资项目', {}, uiWait)).toBeVisible()
+  expect(screen.getByText(`显示权限核对（${version}）`, { selector: '.ant-select-selection-item' })).toBeVisible()
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: '选择薪资方案' }))
+  fireEvent.click(await screen.findByText('显示权限核对（v1）', { selector: '.ant-select-item-option-content' }, uiWait))
+  expect(await screen.findByText('基本工资', {}, uiWait)).toBeVisible()
+  expect(screen.queryByText('新版工资项目')).not.toBeInTheDocument()
+}, 120000)
+
+it.each([
+  { label: '空白', value: '   ', message: '请输入方案版本。' },
+  { label: '超过十六个字符', value: ' 12345678901234567 ', message: '方案版本最多填写 16 个字符。' },
+])('$label 版本在表单中提示并禁止提交', async ({ value, message }) => {
+  const dialog = await openFilledSchemeForm()
+  const versionInput = dialog.getByRole('textbox', { name: '方案版本' })
+  fireEvent.change(versionInput, { target: { value } })
+  fireEvent.click(dialog.getByRole('button', { name: /^创\s*建$/ }))
+  expect(await dialog.findByText(message, {}, uiWait)).toBeVisible()
+  expect(versionInput).toHaveAttribute('aria-invalid', 'true')
+  expect(api.post).not.toHaveBeenCalled()
 }, 120000)

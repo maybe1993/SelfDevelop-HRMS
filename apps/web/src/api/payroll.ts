@@ -109,6 +109,7 @@ export const payrollApi = {
   createScheme: (body: {
     code: string
     name: string
+    version?: string
     effective_from: string
     description?: string
     day_count_mode: SalaryDayCountMode

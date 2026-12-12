@@ -18,7 +18,7 @@ from dataclasses import replace
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from hashlib import sha256
-from typing import Literal
+from typing import Annotated, Literal
 from app.core.employment_dates import employment_day
 from app.services.payroll_employment import (
     attendance_rows as payroll_attendance_rows, employment_context, ensure_payroll_sources,
@@ -29,7 +29,7 @@ from app.services.annual_payment_projection import AnnualPaymentError
 from app.services.annual_payroll import explanation as annual_explanation
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import and_, delete, func, insert, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
@@ -370,7 +370,7 @@ async def unpublish_scheme(
 class SchemeCreate(BaseModel):
     code: str = Field(min_length=1, max_length=32)
     name: str = Field(min_length=1, max_length=64)
-    version: str = Field(default="v1", max_length=16)
+    version: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16)] = "v1"
     effective_from: date
     description: str | None = Field(default=None, max_length=500)
     day_count_mode: Literal["fixed_21_75", "calendar_days", "workdays", "scheduled_days"] = "fixed_21_75"
@@ -798,6 +798,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
         raise NotFound(f"薪资项配置有误，无法算薪：{e}")
 
     # 方案同月的主批和补算批共用试算闸门，校验重叠和保存处于同一事务。
+    # 每个方案版本有独立的编号。保留原来的批次查找方式，以便找到旧草稿和已锁工资。
     key = idempotency_key(scheme.id, payload.period, "v1")
     from app.services.attendance_freshness import lock_payroll_key, lock_employees
     from app.services.payroll_employment import checked_snapshot
@@ -896,10 +897,13 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
         if task is None:
             task = PayrollTask(
                 period=payload.period, scheme_id=scheme.id, status=TASK_DRAFT,
-                rule_version="v1", idempotency_key=task_key, created_by=principal.employee_id,
+                rule_version=scheme.version, idempotency_key=task_key, created_by=principal.employee_id,
             )
             db.add(task)
             await db.flush()
+        else:
+            # 早期试算统一记作 v1。只在重新计算未锁定草稿时校正。
+            task.rule_version = scheme.version
     else:
         existing_details = {}
     # 取薪资档案（年薪逐人配置）
