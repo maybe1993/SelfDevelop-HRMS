@@ -14,6 +14,10 @@ def reopen_trial_snapshot(revision_id, task, original, result):
     def amounts(row):
         return {key: str(getattr(row, key)) for key in ('gross_pay', 'tax', 'net_pay', 'si_employee', 'hf_employee')}
 
+    def balances(values):
+        return {key: str(value) for key, value in values.items()}
+
+    tax_ledger = result.tax_projection.current_ledger
     summary = dict(employee_id=original.employee_id, period=original.period, original_detail_id=original.id,
         original=amounts(original), proposed=amounts(result.summary), net_difference=str(result.net_difference),
         later_tax_review_required=len(result.tax_projection.months) > 1,
@@ -23,10 +27,15 @@ def reopen_trial_snapshot(revision_id, task, original, result):
         summary=summary, original_rule_snapshot=task.rule_snapshot, original_tax_snapshot=original.tax_snapshot,
         calculation=result.calculation_basis, draft_tax_snapshot=result.draft.tax_snapshot,
         attendance_snapshot=result.draft.attendance_snapshot, absence_basis=result.draft.absence_payroll_basis,
+        current_tax_ledger=dict(id=tax_ledger.id, version=tax_ledger.version, months_paid=tax_ledger.months_paid,
+                                basis=tax_ledger.basis, balances=balances(tax_ledger.values)),
         projected_tax_months=[dict(original_detail_id=month.original_detail_id, period=month.period,
-            original_tax=str(month.original_tax), projected_tax=str(month.projected_tax))
+            original_tax=str(month.original_tax), projected_tax=str(month.projected_tax),
+            original_tax_ref=month.original_tax_ref, original_opening=balances(month.original_opening),
+            original_after=balances(month.original_after), projected_opening=balances(month.projected_opening),
+            projected_after=balances(month.projected_after))
             for month in result.tax_projection.months],
-        projected_tax_balances={key: str(value) for key, value in result.tax_projection.final_balances.items()})
+        projected_tax_balances=balances(result.tax_projection.final_balances))
 
 
 def reopen_trial_view(snapshot):
