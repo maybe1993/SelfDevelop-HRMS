@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.payroll import PayrollDetail
 from app.services import payroll_reopen_tax as sealed
+from app.services.payroll_attendance_periods import attendance_windows
+from app.services.payroll_employment import attendance_detail_status
 from app.services.payroll_tax_settlement import BALANCES, digest
 
 
@@ -40,17 +42,22 @@ class PayrollTaxProjection:
     sealed_year_entries: tuple[dict, ...]
 
 
-def _replacement_basis(draft: PayrollDetail, original: PayrollDetail) -> PayrollDetail:
+async def _replacement_basis(db: AsyncSession, draft: PayrollDetail, original: PayrollDetail) -> PayrollDetail:
     if (not isinstance(draft, PayrollDetail) or draft.status != 'draft' or draft.original_detail_id != original.id
             or draft.id == original.id or draft.employee_id != original.employee_id
             or draft.period != original.period or draft.task_id != original.task_id):
         raise ValueError('修订归属不一致')
 
-    if ((original.annual_payroll_basis is not None and draft.annual_payroll_basis is None)
-            or (original.absence_payroll_basis is not None and draft.absence_payroll_basis is None)):
+    if original.annual_payroll_basis is not None and draft.annual_payroll_basis is None:
         raise ValueError('修订缺少原工资项目的扣减复核依据')
     if not isinstance(draft.attendance_snapshot, dict):
         raise ValueError('修订工资依据不完整')
+    if original.absence_payroll_basis is not None and draft.absence_payroll_basis is None:
+        # 原单有旷工时，必须核对本次完整考勤才能去掉旷工计税扣减。
+        window = (await attendance_windows(db, [original.employee_id], original.period))[original.employee_id]
+        issue = await attendance_detail_status(db, draft, window.start, window.end, require_no_absence=True)
+        if issue:
+            raise ValueError(issue)
     if draft.tax_snapshot is not None:
         if (not isinstance(draft.tax_snapshot, dict)
                 or sealed._integer(draft.tax_snapshot['employee_id'], 1) != original.employee_id
@@ -87,7 +94,7 @@ async def _project(db, original_detail_id, draft):
     if checked.status == 'manual_review' or checked.current_ledger is None:
         raise ValueError('原个税资料无法核对')
     original = await db.get(PayrollDetail, original_detail_id, populate_existing=True)
-    replacement = _replacement_basis(draft, original)
+    replacement = await _replacement_basis(db, draft, original)
     year = sealed._month(original.period).year
     sealed_year_entries = checked.generation_entries or await sealed.legacy_tax_year_entries(
         db, original.employee_id, year, checked.current_ledger)
