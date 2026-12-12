@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.core.employment_dates import employment_day
 from app.models.attendance import AttendanceShift, ShiftSchedule
 from app.services.attendance_freshness import lock_sources
-from app.services.payroll_basis import STANDARD_WORKDAYS
+from app.services.payroll_basis import DAILY_WORK_HOURS, STANDARD_WORKDAYS
 from app.services.payroll_insurance import PayrollBasisError
 from app.services.schedule_calendar import basis as work_calendar_basis
 from app.services.shift_definition import shift_from_row
@@ -56,6 +56,12 @@ async def resolve_day_count(db, *, scheme, employee, start: date, end: date,
         raise PayrollBasisError('工资采用的考勤结束日期早于开始日期，请先核对考勤期间。')
     mode = getattr(scheme, 'day_count_mode', 'fixed_21_75')
     proof = dict(mode=mode, start_date=start.isoformat(), end_date=end.isoformat())
+    hours = getattr(scheme, 'daily_work_hours', DAILY_WORK_HOURS)
+    if hours is None or not 0 < hours <= 24:
+        raise PayrollBasisError('请核对工资方案的每日标准工时，须大于 0 且不超过 24 小时。')
+    # 历史方案为 8 小时，继续使用原有记录格式，避免旧工资需重新核对。
+    if hours != DAILY_WORK_HOURS:
+        proof['daily_work_hours'] = format(hours, '.2f')
     if mode == 'fixed_21_75':
         return dict(proof, days=str(STANDARD_WORKDAYS))
     if mode == 'calendar_days':
@@ -70,7 +76,7 @@ async def resolve_day_count(db, *, scheme, employee, start: date, end: date,
         calendar_id = getattr(scheme, 'work_calendar_id', None)
         if calendar_id is None:
             raise PayrollBasisError('薪资方案未选择工作日历，请指定日历后再试算工资。')
-        cache_key = (calendar_id, start, end)
+        cache_key = (calendar_id, start, end, hours)
         if calendar_cache is not None and cache_key in calendar_cache:
             return calendar_cache[cache_key]
         try:

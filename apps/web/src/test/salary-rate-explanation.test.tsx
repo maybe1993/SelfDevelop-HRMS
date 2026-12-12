@@ -30,7 +30,9 @@ it('按留存的折算天数显示缺勤公式，单独的折算依据无需分�
   expect(screen.queryByText(/除以 21.75/)).not.toBeInTheDocument()
   expect(screen.queryByText(/scheduled_days|99231|合成原始排班明细/)).not.toBeInTheDocument()
 
-  view.rerender(<SalaryRateExplanation value={{ day_count: dayCount }} />)
+  expect(screen.getByText('本期按每天 8 小时折算时薪。')).toBeInTheDocument()
+  view.rerender(<SalaryRateExplanation value={{ day_count: {...dayCount, daily_work_hours: '7.50'} }} />)
+  expect(screen.getByText('本期按每天 7.50 小时折算时薪。')).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: '工资折算依据' })).toBeInTheDocument()
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   expect(screen.queryByRole('heading', { name: '本期月薪分段计算' })).not.toBeInTheDocument()

@@ -174,6 +174,7 @@ async def list_schemes(db: DbSession, principal: CurrentPrincipal) -> list[dict]
             "effective_from": s.effective_from.isoformat(),
             "description": s.description,
             "day_count_mode": s.day_count_mode,
+            "daily_work_hours": format(s.daily_work_hours, ".2f"),
             "work_calendar_id": s.work_calendar_id,
             "work_calendar_name": calendar_name,
         }
@@ -373,6 +374,7 @@ class SchemeCreate(BaseModel):
     version: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16)] = "v1"
     effective_from: date
     description: str | None = Field(default=None, max_length=500)
+    daily_work_hours: Decimal = Field(default=Decimal("8.00"), gt=0, le=24, max_digits=4, decimal_places=2)
     day_count_mode: Literal["fixed_21_75", "calendar_days", "workdays", "scheduled_days"] = "fixed_21_75"
     work_calendar_id: int | None = Field(default=None, gt=0)
 
@@ -427,6 +429,7 @@ async def create_scheme(
         code=payload.code, name=payload.name, version=payload.version,
         status="draft", effective_from=payload.effective_from,
         description=payload.description,
+        daily_work_hours=payload.daily_work_hours,
         day_count_mode=payload.day_count_mode, work_calendar_id=payload.work_calendar_id,
     )
     db.add(scheme)
@@ -436,6 +439,7 @@ async def create_scheme(
     return {
         "id": scheme.id, "code": scheme.code, "name": scheme.name,
         "status": scheme.status,
+        "daily_work_hours": format(scheme.daily_work_hours, ".2f"),
         "day_count_mode": scheme.day_count_mode, "work_calendar_id": scheme.work_calendar_id,
         "work_calendar_name": calendar_name,
         "message": "方案已创建（草稿）。配置薪资项并校验通过后即可发布。",
@@ -1053,7 +1057,8 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
             from app.api.auth import ApiError
             raise ApiError('PAYROLL_DAY_COUNT_REVIEW_REQUIRED', message, 409) from None
         day_count = Decimal(day_count_basis['days'])
-        fields = period_fields(prof, agg, payload.period, emp, window, day_count=day_count)
+        daily_hours = Decimal(day_count_basis.get('daily_work_hours', '8'))
+        fields = period_fields(prof, agg, payload.period, emp, window, day_count=day_count, daily_hours=daily_hours)
         comprehensive_hours_basis = hours_proofs[emp.id]
         fields['comprehensive_overtime_minutes'] = Decimal(comprehensive_hours_basis['salary_minutes']) if comprehensive_hours_basis else Decimal(0)
         piecework_basis = piecework_bases.get(emp.id)
@@ -1115,7 +1120,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
                 fixed_salary=agg.fixed_salary.restored('absence') if agg.fixed_salary is not None else None,
                 absent_minutes=0,absent_days=Decimal(agg.absent_days)-agg.confirmed_absent_days,
                 confirmed_absent_days=Decimal(0))
-            restored_fields = period_fields(prof, restored_attendance, payload.period, emp, window, day_count=day_count)
+            restored_fields = period_fields(prof, restored_attendance, payload.period, emp, window, day_count=day_count, daily_hours=daily_hours)
             restored_fields.update(contribution_fields)
             restored_fields['piecework_pay'] = fields['piecework_pay']
             restored_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
@@ -1128,7 +1133,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
                 normal_attendance=replace(agg,actual_minutes=min(agg.standard_minutes,agg.actual_minutes+extra),
                     fixed_salary=agg.fixed_salary.restored('all') if agg.fixed_salary is not None else None,
                     absent_minutes=0,absent_days=Decimal(0),confirmed_absent_days=Decimal(0),leave_minutes=0,late_minutes=0,early_leave_minutes=0)
-                normal_fields = period_fields(prof, normal_attendance, payload.period, emp, window, day_count=day_count)
+                normal_fields = period_fields(prof, normal_attendance, payload.period, emp, window, day_count=day_count, daily_hours=daily_hours)
                 normal_fields.update(contribution_fields)
                 normal_fields['piecework_pay']=fields['piecework_pay']
                 normal_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']

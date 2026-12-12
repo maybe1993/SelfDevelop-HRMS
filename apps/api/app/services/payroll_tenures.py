@@ -87,7 +87,8 @@ async def payroll_salary_basis(db, employee, profiles, rows, start, end, *, day_
     from app.services.payroll_overtime_compensation import SCENES
     by_scene = {kind: Decimal(0) for kind in SCENES}
     standard = Decimal(day_count_basis['days']) if day_count_basis else STANDARD_WORKDAYS
-    fields = dict(standard_workdays=standard, daily_work_hours=DAILY_WORK_HOURS)
+    hours = Decimal((day_count_basis or {}).get('daily_work_hours', DAILY_WORK_HOURS))
+    fields = dict(standard_workdays=standard, daily_work_hours=hours)
     for person, hire, following in terms:
         info = employment_context(person, start, end)
         first = max(hire.effective_date, start)

@@ -38,6 +38,7 @@ class SalaryScheme(Base, TimestampMixin):
             "(day_count_mode IN ('fixed_21_75', 'calendar_days', 'scheduled_days') AND work_calendar_id IS NULL)",
             name="day_count_calendar",
         ),
+        CheckConstraint("daily_work_hours > 0 AND daily_work_hours <= 24", name="daily_work_hours"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -48,6 +49,9 @@ class SalaryScheme(Base, TimestampMixin):
     # draft草稿 / published已发布 / disabled已停用
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft", server_default="draft")
     effective_from: Mapped[date] = mapped_column(Date, nullable=False)
+    daily_work_hours: Mapped[Decimal] = mapped_column(
+        Numeric(4, 2), nullable=False, default=Decimal("8.00"), server_default="8.00",
+    )
     day_count_mode: Mapped[str] = mapped_column(
         String(16), nullable=False, default="fixed_21_75", server_default="fixed_21_75",
     )
