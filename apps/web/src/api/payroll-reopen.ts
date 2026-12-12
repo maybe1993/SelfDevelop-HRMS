@@ -48,6 +48,14 @@ export interface PayrollReopenAmounts {
 
 const trialItemKinds = ['income', 'deduction', 'statistical', 'tax'] as const
 
+export interface PayrollReopenTrialKey {
+  taskId: number
+  employeeId: number
+  detailId: number
+  revisionId: number
+  period: string
+}
+
 export interface PayrollReopenTrial {
   revision_id: number
   status: 'trial_review'
@@ -58,6 +66,8 @@ export interface PayrollReopenTrial {
   proposed: PayrollReopenAmounts
   net_difference: string
   later_tax_review_required: boolean
+  calculation_ref: string
+  saved_trial: { id: number; operator: string; created_at: string } | null
   items: { name: string; amount: string; item_type: typeof trialItemKinds[number] }[]
 }
 
@@ -99,6 +109,25 @@ function validAmounts(value: PayrollReopenAmounts | undefined): value is Payroll
 
 function reopenPath(taskId: number) {
   return `/v1/payroll/tasks/${taskId}/reopen`
+}
+
+function trialPath(key: PayrollReopenTrialKey) {
+  return `${reopenPath(key.taskId)}/revisions/${key.revisionId}/trial`
+}
+
+function validTrial(result: PayrollReopenTrial | null | undefined, key: PayrollReopenTrialKey): result is PayrollReopenTrial {
+  if (!result || result.status !== 'trial_review' || result.revision_id !== key.revisionId
+    || result.employee_id !== key.employeeId || result.original_detail_id !== key.detailId || result.period !== key.period
+    || !validAmounts(result.original) || !validAmounts(result.proposed) || !validAmount(result.net_difference)
+    || amountUnits(result.proposed.net_pay) - amountUnits(result.original.net_pay) !== amountUnits(result.net_difference)
+    || typeof result.later_tax_review_required !== 'boolean'
+    || typeof result.calculation_ref !== 'string' || result.calculation_ref.length !== 64
+    || !/^[0-9a-f]{64}$/.test(result.calculation_ref) || !Array.isArray(result.items) || !result.items.length
+    || result.items.some(item => !item || !hasText(item.name) || !validAmount(item.amount)
+      || !trialItemKinds.includes(item.item_type))) return false
+  const saved = result.saved_trial
+  return saved === null || (!!saved && Number.isSafeInteger(saved.id) && saved.id > 0
+    && hasText(saved.operator) && hasDate(saved.created_at))
 }
 
 export const payrollReopenApi = {
@@ -145,17 +174,21 @@ export const payrollReopenApi = {
     if (!validRevision(row, detailId) || row.reason !== reason) throw incompleteResponse()
     return row
   },
-  async trial(taskId: number, employeeId: number, detailId: number, revisionId: number, period: string) {
-    const result = await api.post<PayrollReopenTrial>(`${reopenPath(taskId)}/revisions/${revisionId}/trial`, {
-      employee_id: employeeId,
+  async trial(key: PayrollReopenTrialKey) {
+    const result = await api.post<PayrollReopenTrial>(trialPath(key), { employee_id: key.employeeId })
+    if (!validTrial(result, key) || result.saved_trial !== null) throw incompleteResponse()
+    return result
+  },
+  async readSavedTrial(key: PayrollReopenTrialKey) {
+    const result = await api.get<PayrollReopenTrial | null>(`${trialPath(key)}/saved?employee_id=${key.employeeId}`)
+    if (result !== null && (!validTrial(result, key) || !result.saved_trial)) throw incompleteResponse()
+    return result
+  },
+  async saveTrial(key: PayrollReopenTrialKey, calculationRef: string) {
+    const result = await api.post<PayrollReopenTrial>(`${trialPath(key)}/save`, {
+      employee_id: key.employeeId, calculation_ref: calculationRef,
     })
-    if (!result || result.status !== 'trial_review' || result.revision_id !== revisionId
-      || result.employee_id !== employeeId || result.original_detail_id !== detailId || result.period !== period
-      || !validAmounts(result.original) || !validAmounts(result.proposed) || !validAmount(result.net_difference)
-      || amountUnits(result.proposed.net_pay) - amountUnits(result.original.net_pay) !== amountUnits(result.net_difference)
-      || typeof result.later_tax_review_required !== 'boolean' || !Array.isArray(result.items) || !result.items.length
-      || result.items.some(item => !item || !hasText(item.name) || !validAmount(item.amount)
-        || !trialItemKinds.includes(item.item_type))) throw incompleteResponse()
+    if (!validTrial(result, key) || !result.saved_trial || result.calculation_ref !== calculationRef) throw incompleteResponse()
     return result
   },
   async cancel(taskId: number, employeeId: number, detailId: number, revisionId: number, reason: string) {
