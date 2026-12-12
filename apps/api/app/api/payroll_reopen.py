@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden
+from app.api.payroll import CalculateRequest, SickLeaveReviewDayRequest, _calculate_payroll
+from app.services.payroll_reopen_sick_leave import ReopenSickReview
 from app.models.payroll_reopen import PayrollReopenRevision
 from app.services.payroll_reopen import (
     REOPEN_PERMISSION, cancel_payroll_reopen_revision, locked_reopen_trial_target, register_payroll_reopen_revision,
@@ -43,7 +45,32 @@ class ReopenTrialRequest(BaseModel):
     employee_id: EmployeeId
 
 
-class SaveReopenTrialRequest(ReopenTrialRequest):
+class ReassessSickLeave(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    quote_ref: str = Field(pattern=r'^[0-9a-f]{64}$')
+    confirm_no_days: bool = Field(strict=True)
+    days: list[SickLeaveReviewDayRequest] = Field(max_length=1000)
+
+
+class ReassessedTrialRequest(ReopenTrialRequest):
+    sick_leave_review: ReassessSickLeave | None = None
+
+    def checked_submission(self, principal):
+        from app.api.auth import ApiError
+        from app.services.sick_leave_pay import SickLeavePayConfigError
+        review = self.sick_leave_review
+        if review is None:
+            return None
+        if not principal.has_permission('payroll:sick_leave_assess'):
+            raise Forbidden('payroll:sick_leave_assess')
+        try:
+            return dict(quote_ref=review.quote_ref, confirm_no_days=review.confirm_no_days,
+                        days=[row.review_values() for row in review.days], actor_id=principal.user_id)
+        except SickLeavePayConfigError as exc:
+            raise ApiError('PAYROLL_SICK_LEAVE_REVIEW_REQUIRED', str(exc), 409) from None
+
+
+class SaveReopenTrialRequest(ReassessedTrialRequest):
     calculation_ref: str = Field(pattern=r'^[0-9a-f]{64}$')
     request_key: TrialRequestKey
 
@@ -110,14 +137,29 @@ async def cancel(task_id: int, revision_id: int, payload: ReopenReason, request:
     return result
 
 
+@router.post('/{task_id}/reopen/revisions/{revision_id}/trial/sick-leave')
+async def sick_leave_preview(task_id: int, revision_id: int, payload: ReopenTrialRequest, request: Request,
+                             db: DbSession, principal: CurrentPrincipal):
+    principal, task, original = await locked_reopen_trial_target(db, request, principal,
+        task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id, original_records=True)
+    if not principal.has_permission('payroll:sick_leave_assess'):
+        raise Forbidden('payroll:sick_leave_assess')
+    quote = await _calculate_payroll(
+        CalculateRequest(period=task.period, scheme_id=task.scheme_id, employee_ids=[original.employee_id]),
+        request, db, principal, reopen_original=original, sick_context=ReopenSickReview(revision_id, quote_only=True))
+    return dict(employee_id=original.employee_id, period=task.period, original_detail_id=original.id,
+                revision_id=revision_id, sick_leave=quote)
+
+
 @router.post('/{task_id}/reopen/revisions/{revision_id}/trial')
-async def trial(task_id: int, revision_id: int, payload: ReopenTrialRequest, request: Request,
+async def trial(task_id: int, revision_id: int, payload: ReassessedTrialRequest, request: Request,
                 db: DbSession, principal: CurrentPrincipal):
     from app.services.payroll_reopen_trial_store import reopen_trial_view
 
     principal, task, original = await locked_reopen_trial_target(db, request, principal,
         task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id, original_records=True)
-    snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal)
+    snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal,
+            submitted=payload.checked_submission(principal))
     return reopen_trial_view(snapshot, principal)
 
 
@@ -128,10 +170,11 @@ async def save_trial(task_id: int, revision_id: int, payload: SaveReopenTrialReq
 
     principal, task, original = await locked_reopen_trial_target(db, request, principal,
         task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id, original_records=True)
+    submitted = payload.checked_submission(principal)
     row = await read_reopen_trial_receipt(db, revision_id, principal.user_id, payload.request_key,
                                           calculation_ref=payload.calculation_ref)
     if row is None:
-        snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal)
+        snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal, submitted=submitted)
         row = await save_reopen_trial(db, principal, snapshot, payload.calculation_ref, payload.request_key)
     response = saved_trial_view(row, principal)
     await db.commit()
@@ -152,14 +195,13 @@ async def saved_trial(task_id: int, revision_id: int, request: Request, db: DbSe
     return saved_trial_view(row, principal) if row is not None else None
 
 
-async def _calculate_trial_snapshot(revision_id, task, original, request, db, principal, *, with_result=False):
-    from app.api.payroll import CalculateRequest, _calculate_payroll
+async def _calculate_trial_snapshot(revision_id, task, original, request, db, principal, *, with_result=False, submitted=None):
     from app.services.payroll_reopen_original_records import read_payroll_reopen_original_records
     from app.services.payroll_reopen_trial_store import reopen_trial_snapshot
 
     result = await _calculate_payroll(
         CalculateRequest(period=task.period, scheme_id=task.scheme_id, employee_ids=[original.employee_id]),
-        request, db, principal, reopen_original=original,
+        request, db, principal, reopen_original=original, sick_context=ReopenSickReview(revision_id, submitted=submitted),
     )
     original_records = await read_payroll_reopen_original_records(db, original)
     snapshot = reopen_trial_snapshot(revision_id, task, original, result, original_records)

@@ -14,7 +14,7 @@ from app.services.payroll_calc import PayrollRuleError, PayrollSummary, SalaryIt
 from app.services.payroll_reopen_tax_projection import PayrollTaxProjection, project_payroll_reopen_tax
 from app.services.payroll_tax_settlement import BALANCES, money_text
 from app.services.sick_leave_pay import SickLeavePayConfigError
-from app.services.sick_leave_payroll_flow import needs_original_sick_review
+from app.services.sick_leave_payroll_flow import difference, needs_original_sick_review
 
 
 class RegularTrialError(ValueError):
@@ -59,7 +59,7 @@ async def trial_regular_payroll_reopen(
     db: AsyncSession, *, original_detail_id: int, employee_id: int, period: str,
     items: list[SalaryItem], fields: dict, attendance_snapshot: dict,
     restored_fields: dict | None, annual_context: dict | None,
-    approved_piecework: dict | None = None, confirmed_hours: dict | None = None,
+    approved_piecework: dict | None = None, confirmed_hours: dict | None = None, sick_review: dict | None = None,
 ) -> RegularReopenTrial:
     """调用方承担授权、来源锁及来源准备。本函数只返回未加入会话的修订结果。"""
     with db.no_autoflush:
@@ -75,12 +75,16 @@ async def trial_regular_payroll_reopen(
         if original is None:
             raise RegularTrialError('请核对原锁定工资的员工、月份及明细。')
         try:
-            if await needs_original_sick_review(db, original):
+            if sick_review is None and await needs_original_sick_review(db, original):
                 raise RegularTrialError('原工资采用过病假记录，请先由薪资专员核对病假工资。')
         except SickLeavePayConfigError as exc:
             raise RegularTrialError(str(exc)) from None
+        adjustment = difference(sick_review['basis']) if sick_review else Decimal(0)
+        if any(Decimal(str(row.get('sick_leave_adjustment', 0))) != adjustment
+               for row in (fields, restored_fields) if row is not None):
+            raise RegularTrialError('病假工资与核定的差额不一致，请重新核对。')
         special_fields = ('annual_payment', 'annual_prior_repayment', 'annual_overpayment_repayment',
-                          'annual_recovery_refund', 'annual_monthly_basis', 'sick_leave_adjustment')
+                          'annual_recovery_refund', 'annual_monthly_basis')
         if (annual_context is not None or original.annual_payroll_basis is not None
                 or any(Decimal(str(fields.get(key, 0))) != 0 for key in special_fields)):
             raise RegularTrialError('本次工资需单独核对年度款或病假来源。')
@@ -94,6 +98,13 @@ async def trial_regular_payroll_reopen(
                 raise RegularTrialError(REOPEN_REVIEW)
             await _keep_piecework(db, original, items, fields, restored_fields, approved_piecework)
             result = await _calculate(db, original, items, fields, attendance_snapshot, restored_fields)
+            if sick_review is not None:
+                basis = sick_review['basis']
+                if basis is not None:
+                    lines = [line for line in result.summary.items if line.code == basis['quote']['item_code']]
+                    if len(lines) != 1 or lines[0].item_type != 'income' or lines[0].amount != adjustment:
+                        raise RegularTrialError('病假工资差额与工资项目不一致，请重新核对。')
+                result.calculation_basis['sick_leave'] = deepcopy(sick_review)
             if confirmed_hours is not None:
                 verify_amount(result.summary, confirmed_hours)
                 result.draft.comprehensive_hours_basis = deepcopy(confirmed_hours)

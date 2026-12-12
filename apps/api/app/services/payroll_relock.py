@@ -104,7 +104,10 @@ async def relock(db, request, principal, task_id, revision_id, payload, calculat
             or not compare_digest(signed(latest.snapshot), latest.calculation_ref)):
         raise changed()
     task = await db.get(PayrollTask, task_id, populate_existing=True)
-    snapshot, result = await calculate(revision_id, task, original, request, db, principal, with_result=True)
+    assessed = latest.snapshot['calculation'].get('sick_leave')
+    submitted = assessed['submitted'] if assessed else None
+    snapshot, result = await calculate(revision_id, task, original, request, db, principal,
+                                       with_result=True, submitted=submitted)
     if not compare_digest(signed(snapshot), latest.calculation_ref):
         raise changed()
     draft = result.draft
@@ -120,6 +123,8 @@ async def relock(db, request, principal, task_id, revision_id, payload, calculat
     try:
         db.add(draft)
         await db.flush()
+        from app.services.payroll_reopen_sick_leave import adopt
+        await adopt(db, result, latest)
         db.add_all([PayrollDetailItem(detail_id=draft.id, item_code=item.code, item_name=item.name,
             amount=item.amount, item_type=item.item_type, formula_used=item.formula, rule_version=scheme.version)
             for item in result.summary.items])
