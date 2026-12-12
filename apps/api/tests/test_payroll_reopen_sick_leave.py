@@ -135,5 +135,11 @@ async def test_reassessed_sick_leave_changes_after_save_or_permissions_revoked(s
     assert auth.status_code == 200
     assert await read_receipt(observer, url + '/lock', s.eid) is None
     current = await observer.get(url + '/saved', params={'employee_id':s.eid})
-    assert current.status_code == 200 and current.json() == saved
+    # 普通薪资专员无银行资料权限，管理员能看到零次导出。其他内容须逐项相同。
+    assert saved['original_evidence']['bank_export_count'] is None
+    assert current.status_code == 200 and current.json() == {
+        **saved, 'original_evidence': {**saved['original_evidence'], 'bank_export_count': 0},
+    }
+    limited = await no_grant.get(url + '/saved', params={'employee_id':s.eid})
+    assert limited.status_code == 200 and limited.json() == saved
     assert await case.stored_state() == before
