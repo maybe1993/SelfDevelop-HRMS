@@ -5,7 +5,8 @@ from decimal import Decimal
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
+from sqlalchemy.exc import IntegrityError
 
 from app.models.hr import SalaryProfile
 from app.models.payroll import PayrollCurrentDetail, PayrollDetail, PayrollMonthStart, PayslipIssue, TaxLedger
@@ -27,6 +28,24 @@ def ledger_ids(employee_id):
     return select(TaxLedger.id).where(TaxLedger.employee_id == employee_id)
 
 
+async def remove_synthetic_history(db, employee_id):
+    """仅在独立测试库清理本例的演示员工，处理期间其他连接不能写入。"""
+    from app.models.system import Employee
+
+    database = await db.scalar(text('SELECT current_database()'))
+    person = await db.get(Employee, employee_id)
+    if (not database.startswith(('isolated', 'hs02_')) or not person.employee_no.startswith('PT-')
+            or person.name != '工资事务合成员工'):
+        raise RuntimeError('不是本次工资测试创建的演示员工，已停止清理。')
+    await db.execute(text('LOCK TABLE payroll_tax_generation IN ACCESS EXCLUSIVE MODE'))
+    # 三步使用同一事务，出错后整体回滚，其他连接始终看不到中间状态。
+    await db.execute(text('ALTER TABLE payroll_tax_generation DISABLE TRIGGER preserve_payroll_tax_rows'))
+    await db.execute(delete(PayrollTaxGeneration).where(
+        PayrollTaxGeneration.ledger_id.in_(ledger_ids(employee_id)),
+    ))
+    await db.execute(text('ALTER TABLE payroll_tax_generation ENABLE TRIGGER preserve_payroll_tax_rows'))
+
+
 @pytest_asyncio.fixture
 async def relock_case(payroll_transactions):
     sample = payroll_transactions
@@ -39,9 +58,7 @@ async def relock_case(payroll_transactions):
             revisions = select(PayrollReopenRevision.id).join(
                 PayrollDetail, PayrollDetail.id == PayrollReopenRevision.original_detail_id,
             ).where(PayrollDetail.task_id == task_id, PayrollDetail.employee_id == sample.eid)
-            await db.execute(delete(PayrollTaxGeneration).where(
-                PayrollTaxGeneration.ledger_id.in_(ledger_ids(sample.eid)),
-            ))
+            await remove_synthetic_history(db, sample.eid)
             # 修订的 saved_trial_id 会在事务提交时核对，先删除试算，再删除修订。
             await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revisions)))
             await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.id.in_(revisions)))
@@ -320,7 +337,7 @@ async def test_relock_gap_and_later_insert_keep_locked_march_and_chain_actual_ba
             revisions = select(PayrollReopenRevision.id).join(
                 PayrollDetail, PayrollDetail.id == PayrollReopenRevision.original_detail_id,
             ).where(PayrollDetail.task_id == january.task_id, PayrollDetail.employee_id == s.eid)
-            await db.execute(delete(PayrollTaxGeneration).where(PayrollTaxGeneration.ledger_id.in_(ledger_ids(s.eid))))
+            await remove_synthetic_history(db, s.eid)
             await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revisions)))
             await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.id.in_(revisions)))
 
@@ -472,3 +489,166 @@ async def test_reopen_without_current_sick_leave_checks_old_adoption_before_lock
     assert current.status_code == 200 and current.json() == saved
     assert await protected_rows(sample) == before
     assert await relock_storage(sample, original.task_id) == storage
+
+@pytest.mark.asyncio
+async def test_relock_preserves_bank_export_lines_and_only_authorized_roles_see_count(relock_case, monkeypatch):
+    from secrets import token_urlsafe
+    from pydantic import SecretStr
+    from app.core.config import get_settings
+    from app.models.payroll_bank import PayrollBankAccount, PayrollBankExport, PayrollBankExportLine
+    from tests.test_payroll_bank_exports import EXPORT, FULL, form, path, workbook
+
+    sample, original, base = relock_case
+    monkeypatch.setattr(get_settings(), 'PAYROLL_BANK_KEY', SecretStr(token_urlsafe(48)))
+    exports = f'/api/v1/payroll/tasks/{original.task_id}/bank-exports'
+    number = '000000046503300'
+    selected = {'employee_id': sample.eid}
+    try:
+        created = await sample.a.put(path(sample.eid), json=form(number))
+        assert created.status_code == 200, created.text
+        version = created.json()['account']['version_id']
+        [row] = workbook(await sample.a.post(exports))
+        assert row[1] == number and Decimal(str(row[2])) == original.net_pay
+        history = await sample.b.get(exports)
+        assert history.status_code == 200
+        [record] = history.json()['items']
+        lines = f'{exports}/{record["id"]}/lines'
+        original_lines = await sample.b.get(lines)
+        assert original_lines.status_code == 200
+        [line] = original_lines.json()['items']
+        assert (line['detail_id'], line['version_id']) == (original.id, version)
+        assert Decimal(line['net_pay']) == original.net_pay and number not in original_lines.text
+
+        revision = await register(sample.a, base, sample.eid, 'bank-original')
+        url = f'{base}/revisions/{revision["id"]}/trial'
+        await change_salary(sample, '110000')
+        saved = await save_trial(sample.a, url, sample.eid, 'bank-save')
+        assert saved['original_evidence']['bank_export_count'] == 1
+        assert saved['original_evidence']['payment_status'] == 'unconfirmed'
+        for permissions, fields, expected in (
+            (TRIAL_GRANTS, FULL, None),
+            ([*TRIAL_GRANTS, EXPORT], VISIBLE, None),
+            ([*TRIAL_GRANTS, EXPORT], FULL, 1),
+        ):
+            reader = await role_login(sample, permissions, fields)
+            preview = await reader.post(url, json=selected)
+            draft = await reader.get(url + '/saved', params=selected)
+            for view in (preview, draft):
+                assert view.status_code == 200, view.text
+                assert view.json()['calculation_ref'] == saved['calculation_ref']
+                assert view.json()['original_evidence']['bank_export_count'] == expected
+                assert view.json()['original_evidence']['payment_status'] == 'unconfirmed'
+                assert 'bank_export_lines' not in view.text and number not in view.text
+            assert (await reader.get(lines)).status_code == (403 if expected is None else 200)
+
+        locked = await sample.a.post(url + '/lock', json=lock_request(saved, 'relock-bank'))
+        assert locked.status_code == 200, locked.text
+        assert locked.json()['payment_status'] == 'unconfirmed' and Decimal(locked.json()['net_difference']) == 9000
+        rejected = await sample.a.post(exports)
+        assert rejected.status_code == 409 and rejected.json()['code'] == 'BANK_PAYROLL_REVISED_TASK'
+        observer, login = await sample.login(is_admin=True)
+        assert login.status_code == 200 and observer.cookies['session_id'] != sample.a.cookies['session_id']
+        assert (await observer.get(exports)).json() == history.json()
+        assert (await observer.get(lines)).json() == original_lines.json()
+        assert await read_receipt(observer, url + '/lock', sample.eid) == locked.json()
+    finally:
+        async with sample.factory.begin() as db:
+            ids = select(PayrollBankExport.id).where(PayrollBankExport.task_id == original.task_id)
+            await db.execute(delete(PayrollBankExportLine).where(PayrollBankExportLine.export_id.in_(ids)))
+            await db.execute(delete(PayrollBankExport).where(PayrollBankExport.task_id == original.task_id))
+            await db.execute(delete(PayrollBankAccount).where(PayrollBankAccount.employee_id == sample.eid))
+
+
+@pytest.mark.asyncio
+async def test_locked_tax_history_cannot_be_removed_or_emptied(relock_case):
+    sample, original, base = relock_case
+    request = await register(sample.a, base, sample.eid, 'protect-history')
+    trial = f'{base}/revisions/{request["id"]}/trial'
+    saved = await save_trial(sample.a, trial, sample.eid, 'protect-save')
+    locked = await sample.a.post(trial + '/lock', json=lock_request(saved, 'protect-lock'))
+    assert locked.status_code == 200, locked.text
+    before = await relock_storage(sample, original.task_id)
+    assert len(before['generations']) == 1
+    protected = await protected_rows(sample)
+    async with sample.factory() as db:
+        database = await db.scalar(text('SELECT current_database()'))
+        if not database.startswith(('isolated', 'hs02_')):
+            raise RuntimeError('只能在独立测试库核对个税历史。')
+        for statement in (
+            delete(PayrollTaxGeneration).where(PayrollTaxGeneration.id == before['generations'][0].id),
+            text('TRUNCATE TABLE payroll_tax_generation'),
+        ):
+            with pytest.raises(IntegrityError, match='个税记录必须保留') as rejected:
+                async with db.begin_nested():
+                    await db.execute(statement)
+            assert rejected.value.orig.sqlstate == '23514'
+        await db.rollback()
+    observer, login = await sample.login(is_admin=True)
+    assert login.status_code == 200 and observer.cookies['session_id'] != sample.a.cookies['session_id']
+    assert await read_receipt(observer, trial + '/lock', sample.eid) == locked.json()
+    assert await relock_storage(sample, original.task_id) == before
+    assert await protected_rows(sample) == protected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('revoke', ['lock', 'amount'])
+async def test_relock_rechecks_access_after_observed_source_wait(relock_case, revoke):
+    import asyncio
+    from app.services.attendance_freshness import lock_sources
+    from tests.rbac_client import patch_role
+
+    sample, original, base = relock_case
+    selected = {'employee_id': sample.eid}
+    writer = await role_login(sample, [*TRIAL_GRANTS, 'payroll:lock'], VISIBLE)
+    revision = await register(writer, base, sample.eid, 'wait-reopen')
+    trial = f'{base}/revisions/{revision["id"]}/trial'
+    await change_salary(sample, '110000')
+    saved = await save_trial(writer, trial, sample.eid, 'wait-save')
+    payload = lock_request(saved, 'wait-lock')
+    before = await protected_rows(sample)
+    storage = await relock_storage(sample, original.task_id)
+    before_preview = await sample.b.post(base + '/preview', json={'employee_ids': [sample.eid]})
+    assert before_preview.status_code == 200
+    before_draft = await sample.b.get(trial + '/saved', params=selected)
+    assert before_draft.status_code == 200 and before_draft.json()['saved_trial'] == saved['saved_trial']
+
+    async def observe_wait(holder_pid, request):
+        while not request.done():
+            async with sample.factory() as db:
+                waiting = await db.scalar(text(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() "
+                    "AND wait_event_type='Lock' AND query LIKE '%pg_advisory_xact_lock%' "
+                    "AND :holder = ANY(pg_blocking_pids(pid)))"
+                ), {'holder': holder_pid})
+                if waiting:
+                    return
+            await asyncio.sleep(.025)
+        pytest.fail('未等到工资重新锁定请求进入等待')
+
+    pending = None
+    try:
+        async with sample.factory.begin() as db:
+            await lock_sources(db)
+            holder_pid = await db.scalar(text('SELECT pg_backend_pid()'))
+            pending = asyncio.create_task(writer.post(trial + '/lock', json=payload))
+            await asyncio.wait_for(observe_wait(holder_pid, pending), timeout=20)
+            updated = ({'permission_codes': TRIAL_GRANTS} if revoke == 'lock'
+                       else {'field_visibility': {}, 'expected_field_visibility': VISIBLE})
+            changed = await patch_role(sample.a, sample.rid, updated)
+            assert changed.status_code == 200 and not pending.done()
+        denied = await asyncio.wait_for(pending, timeout=30)
+        assert denied.status_code in (401, 403), denied.text
+        reader, login = await sample.login(is_admin=True)
+        assert login.status_code == 200 and reader.cookies['session_id'] != writer.cookies['session_id']
+        assert await read_receipt(reader, trial + '/lock', sample.eid) is None
+        viewed = await reader.post(base + '/preview', json={'employee_ids': [sample.eid]})
+        assert viewed.status_code == 200
+        [target] = viewed.json()['items']
+        assert target['detail_id'] == original.id and viewed.json() == before_preview.json()
+        assert target['revisions'][0]['id'] == revision['id'] and target['revisions'][0]['status'] == 'pending_review'
+        assert (await reader.get(trial + '/saved', params=selected)).json() == before_draft.json()
+        assert await protected_rows(sample) == before
+        assert await relock_storage(sample, original.task_id) == storage
+    finally:
+        if pending is not None and not pending.done():
+            await asyncio.wait_for(pending, 30)
