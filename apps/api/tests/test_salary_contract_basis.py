@@ -127,13 +127,18 @@ async def test_basis_uses_salary_roles_scope_and_amount_display(sample,mode):
         assert (await patch_role(s.a,s.rid,{'data_scope_type':'self'})).status_code==200
     client=await role_login(s,role,policy)
     url=path(s.eid,s.first)
-    assert (await s.a.get(url)).status_code==200
+    before = await s.a.get(url)
+    assert before.status_code == 200 and before.json()['items'] == []
     r=await client.get(url)
     assert r.status_code==(200 if read else 404 if mode=='outside' else 403)
     if read:
         assert not r.json()['can_register']
     assert (await client.post(url,json=paper())).status_code==(404 if mode=='outside' else 403)
     assert (await client.get(url+'/contracts')).status_code==(404 if mode=='outside' else 403)
+    reader, login = await s.login(is_admin=True)
+    assert login.status_code == 200 and reader.cookies['session_id'] != client.cookies['session_id']
+    after = await reader.get(url)
+    assert after.status_code == 200 and after.json() == before.json()
 
 
 @pytest.mark.asyncio
