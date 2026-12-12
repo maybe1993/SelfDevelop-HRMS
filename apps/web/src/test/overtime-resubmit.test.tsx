@@ -20,7 +20,24 @@ describe('员工明确修改加班时段后重提', () => {
     fireEvent.click(screen.getByRole('button', { name: '确认修改并重提' }))
     await waitFor(() => expect(portalApi.resubmitRequest).toHaveBeenCalledWith(5, { start_time: '19:30', end_time: '20:30', hours: '1' }))
     expect(await screen.findByText('超过上限，本次未保存')).toBeInTheDocument()
+    expect(screen.getByText('加班申请未能重新提交')).toBeVisible()
+    expect(screen.queryByText('加载失败')).not.toBeInTheDocument()
     expect(close).not.toHaveBeenCalled(); expect(submitted).not.toHaveBeenCalled()
+  })
+  it('暂未收到提交结果时，提示先到我的申请核对', async () => {
+    vi.mocked(portalApi.requestDetail).mockResolvedValue(detail)
+    vi.mocked(portalApi.resubmitRequest).mockRejectedValue(new ApiError(503, {
+      code: 'SERVICE_UNAVAILABLE', message: '服务暂时不可用，请刷新页面重试。',
+    }))
+    const close = vi.fn()
+    render(<App><OvertimeResubmitModal requestId={5} onClose={close} onSubmitted={vi.fn()} /></App>)
+    await waitFor(() => expect(screen.getByLabelText('重提开始时间')).toHaveValue('19:00'))
+    fireEvent.click(screen.getByRole('button', { name: '确认修改并重提' }))
+    expect(await screen.findByText('暂时无法确认是否已重新提交')).toBeVisible()
+    expect(screen.getByText('请到「我的申请」核对，确认未提交后再重试。')).toBeVisible()
+    expect(screen.getByLabelText('重提开始时间')).toHaveValue('19:00')
+    expect(close).not.toHaveBeenCalled()
+    expect(portalApi.resubmitRequest).toHaveBeenCalledTimes(1)
   })
   it('提交人改到另一天时明确提交新的加班日期', async () => {
     vi.mocked(portalApi.requestDetail).mockResolvedValue(detail)
@@ -37,6 +54,7 @@ describe('员工明确修改加班时段后重提', () => {
     vi.mocked(portalApi.requestDetail).mockResolvedValue({ ...detail, status: 'approved' })
     render(<App><OvertimeResubmitModal requestId={5} onClose={vi.fn()} onSubmitted={vi.fn()} /></App>)
     expect(await screen.findByText('这张加班申请已不在驳回状态，或原时段无法核对；请刷新后联系HR。')).toBeInTheDocument()
+    expect(screen.getByText('暂时无法读取原申请')).toBeVisible()
     expect(screen.getByRole('button', { name: '确认修改并重提' })).toBeDisabled()
     expect(portalApi.resubmitRequest).not.toHaveBeenCalled()
   })

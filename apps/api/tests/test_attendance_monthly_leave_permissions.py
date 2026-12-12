@@ -36,11 +36,12 @@ async def test_stored_monthly_summary_retains_attendance_without_leave_read(atte
     assert restricted['actual_days'] == 1
     assert restricted['stored_summary_available'] and not restricted['uses_daily_closing']
     assert not restricted['needs_refresh']
-    assert 'leave_days_by_type' not in restricted
+    assert 'leave_days_by_type' not in restricted and 'leave_type_labels' not in restricted
 
     both_reader = await login_reader(s, ['attendance:read', 'leave:read'])
     full = await read_report(both_reader, PERIOD, s.attendance_target)
     assert full.pop('leave_days_by_type') == {'personal': 0.5}
+    assert full.pop('leave_type_labels') == {'personal': '事假'}
     assert full == restricted
     assert await snapshot(s) == before
 
@@ -77,9 +78,35 @@ async def test_closed_month_masks_leave_breakdown_without_altering_summary_or_lo
     full = await read_report(s.client, period, s.eid)
     assert full.pop('leave_days_by_type') == ({'personal': 1} if stored else {})
     assert full['attendance_result'].pop('leave_days_by_type') == {'personal': 1}
+    assert full.pop('leave_type_labels') == {'personal': '事假'}
     assert full == restricted
     summary = await s.db.scalar(query)
     assert (summary is not None) is stored
     assert (summary.leave_days_by_type if summary is not None else None) == before_summary
     assert (await day(s)).closing_basis == before_closing
     assert (await s.db.get(LeaveRecord, leave_id, populate_existing=True)).status == 'approved'
+
+
+@pytest.mark.asyncio
+async def test_custom_leave_name_only_follows_visible_approval_steps(attendance_writer):
+    from app.models.attendance import LeaveType
+    from app.services.approval_step_fields import project_step_row
+    from app.services.leave_labels import attach_approval_leave_labels
+    from app.services.permissions import Principal
+
+    s = attendance_writer
+    principal = Principal(user_id=1, username="review-test", employee_id=None, is_super=True)
+    async with s.factory() as db:
+        db.add(LeaveType(key="test_care_label", name="演示家庭照护假"))
+        await db.flush()
+        row = {"business_type": "leave", "form": {"leave_type": "test_care_label"}}
+        hidden = project_step_row(row, {"field_access": {"leave_type": {"mode": "hidden"}}}, principal)
+        shown = project_step_row(row, {"field_access": {"leave_type": {"mode": "readonly"}}}, principal)
+        masked = {"business_type": "leave", "form": {"leave_type": "***"}}
+        managed = {"business_type": "leave", "form": {}, "pending_nodes": [hidden, shown]}
+        await attach_approval_leave_labels(db, [managed, masked])
+        assert "leave_type_label" not in hidden and "leave_type_label" not in masked
+        assert "leave_type_label" not in managed and hidden["form"] == {}
+        assert shown["leave_type_label"] == "演示家庭照护假"
+        assert shown["form"] == row["form"] and "leave_type_label" not in row
+        await db.rollback()

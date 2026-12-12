@@ -161,6 +161,10 @@ const SCOPE_LABEL: Record<string, string> = {
   employee: '指定员工', position: '指定职位', department: '按部门', all: '全体', employee_type: '按员工类型',
 }
 
+function groupSelectedLabel(fallback: string) {
+  return ({ label }: { label?: React.ReactNode }) => typeof label === 'string' && label.trim() ? label : fallback
+}
+
 const settingsApi = {
   calendars: () => api.get<WorkCalendarRow[]>('/v1/attendance/settings/calendars'),
   createCalendar: (body: object) => api.post<{ id: number; message: string }>('/v1/attendance/settings/calendars', body),
@@ -567,23 +571,22 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
     { title: '操作', key: 'act', width: 80, render: (_, r) => editBtn('punch', r as unknown as Record<string, unknown>) },
   ]
 
+  const groupScopeChoices: Record<string, { id: number; name: string }[]> = { department: departments, position: positions, employee: employees }
   const groupCols: ColumnsType<GroupRow> = [
     { title: '分组名称', dataIndex: 'name', width: 160 },
     { title: '工作日历', dataIndex: 'calendar_id', width: 130,
-      render: (v: number | null) => calendars.find((c) => c.id === v)?.name ?? '—' },
+      render: (v: number | null) => v == null ? '—' : calendars.find(c => c.id === v)?.name || '工作日历名称待核对' },
     { title: '默认班次', dataIndex: 'default_shift_id', width: 130,
-      render: (v: number | null) => shifts.find((s) => s.id === v)?.name ?? '—' },
+      render: (v: number | null) => v == null ? '—' : shifts.find(s => s.id === v)?.name || '班次名称待核对' },
     { title: '原打卡方案', dataIndex: 'punch_method_ids', width: 160,
-      render: (v: number[] | null) => (v ?? []).length
-        ? v!.map((id) => punchMethods.find((p) => p.id === id)?.name ?? `#${id}`).join('、') : '—' },
+      render: (v: number[] | null) => v?.map(id => punchMethods.find(p => p.id === id)?.name || '打卡方案名称待核对').join('、') || '—' },
     { title: '排班专员', dataIndex: 'specialist_name', width: 110,
-      render: (v: string | null | undefined, r) => v ?? (r.specialist_user_id ? `#${r.specialist_user_id}` : 'HR') },
+      render: (v: string | null | undefined, r) => v?.trim() || (r.specialist_user_id == null ? '未指定，由人事负责' : '排班专员姓名待核对') },
     { title: '适用范围', key: 'scope', width: 160,
       render: (_, r) => {
-        const label = SCOPE_LABEL[r.scope_type] ?? r.scope_type
-        const names = (r.scope_values ?? [])
-          .map((id) => departments.find((d) => d.id === id)?.name ?? employees.find((e) => e.id === id)?.name ?? `#${id}`)
-          .join('、')
+        const label = Object.hasOwn(SCOPE_LABEL, r.scope_type) ? SCOPE_LABEL[r.scope_type] : '适用范围待核对'
+        const choices = Object.hasOwn(groupScopeChoices, r.scope_type) ? groupScopeChoices[r.scope_type] : []
+        const names = r.scope_values?.map(id => choices.find(item => item.id === id)?.name || '名称待核对').join('、')
         return names ? `${label}：${names}` : label
       } },
     { title: '状态', dataIndex: 'status', width: 90,
@@ -767,6 +770,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
         extra={groupDefaults ? '要用于分组补排，请明确选择部门、职位或员工。'
           : companyScope ? undefined : '请明确选择可管理的部门、职位或员工；空名单不代表全公司。'}>
         <Select onChange={() => form.setFieldValue('scope_values', [])}
+          labelRender={groupDefaults ? groupSelectedLabel('适用范围待核对') : undefined}
           options={types.map((t) => ({ value: t, label: SCOPE_LABEL[t] ?? t,
             disabled: !companyScope && (t === 'all' || t === 'employee_type') }))} />
       </Form.Item>
@@ -777,6 +781,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
             return (
               <Form.Item name="scope_values" label="适用部门" rules={companyScope ? [] : [{ type: 'array', min: 1, required: true, message: '请选择可管理的部门' }]}>
                 <Select mode="multiple" showSearch optionFilterProp="label"
+                  labelRender={groupDefaults ? groupSelectedLabel('部门名称待核对') : undefined}
                   placeholder={companyScope && !groupDefaults ? '留空 = 全体部门' : '请选择可管理的部门'}
                   options={departments.map((d) => ({ value: d.id, label: d.name }))} />
               </Form.Item>
@@ -786,6 +791,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
             return (
               <Form.Item name="scope_values" label="适用员工" rules={companyScope ? [] : [{ type: 'array', min: 1, required: true, message: '请选择可管理的员工' }]}>
                 <Select mode="multiple" showSearch optionFilterProp="label"
+                  labelRender={groupDefaults ? groupSelectedLabel('员工姓名待核对') : undefined}
                   placeholder={companyScope && !groupDefaults ? '留空 = 全体员工' : '请选择可管理的员工'}
                   options={employees.map((e) => ({ value: e.id, label: e.name }))} />
               </Form.Item>
@@ -795,6 +801,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
             return (
               <Form.Item name="scope_values" label="适用职位" rules={companyScope ? [] : [{ type: 'array', min: 1, required: true, message: '请选择可管理的职位' }]}>
                 <Select mode="multiple" showSearch optionFilterProp="label"
+                  labelRender={groupDefaults ? groupSelectedLabel('职位名称待核对') : undefined}
                   placeholder={companyScope && !groupDefaults ? '留空 = 全部职位' : '请选择可管理的职位'}
                   options={positions.map((p) => ({ value: p.id, label: p.name }))} />
               </Form.Item>
@@ -1104,21 +1111,25 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
               </Form.Item>
               <Form.Item name="calendar_id" label="工作日历" rules={[{ required: true, message: '必选' }]}>
                 <Select placeholder="选择该分组使用的工作日历"
+                  labelRender={groupSelectedLabel('工作日历名称待核对')}
                   options={calendars.map((c) => ({ value: c.id, label: c.name }))} />
               </Form.Item>
               <Form.Item name="shift_ids" label="可用班次"
                 extra="留空 = 不限制（全部班次可用）">
                 <Select mode="multiple" placeholder="留空为全部班次"
+                  labelRender={groupSelectedLabel('班次名称待核对')}
                   options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
               </Form.Item>
               <Form.Item name="default_shift_id" label="默认班次"
                 extra="考勤管理员可在排班计划用这个班次补排空白日期，确认后才保存。">
                 <Select allowClear placeholder="不指定"
+                  labelRender={groupSelectedLabel('班次名称待核对')}
                   options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
               </Form.Item>
               <Form.Item name="auto_default_shift_id" label="分组排班参考班次"
                 extra="这里只记录常用班次。请由考勤管理员为员工安排实际班次。">
                 <Select allowClear placeholder="不指定"
+                  labelRender={groupSelectedLabel('班次名称待核对')}
                   options={shifts.map((s) => ({ value: s.id, label: s.name }))} />
               </Form.Item>
               <Form.Item name="employee_can_choose_shift" label="员工可选择班次" valuePropName="checked">
@@ -1130,6 +1141,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
               <Form.Item name="punch_method_ids" label="原打卡方案"
                 extra="保留分组关联的方案资料，实际打卡按公司打卡系统办理。">
                 <Select mode="multiple" placeholder="选择分组关联的方案资料"
+                  labelRender={groupSelectedLabel('打卡方案名称待核对')}
                   options={punchMethods.map((p) => ({ value: p.id, label: p.name }))} />
               </Form.Item>
               <Form.Item name="timezone" label="排班所在地时区" extra="有夏令时的地区请选择城市。保存分组后，请到“员工排班时区”选员工和生效排班日。">
@@ -1160,8 +1172,9 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
                 )}
               </Form.Item>
               <Form.Item name="specialist_user_id" label="排班专员"
-                extra="留空 = HR 负责该分组排班">
+                extra="留空时由人事负责该分组排班">
                 <Select allowClear showSearch optionFilterProp="label"
+                  labelRender={groupSelectedLabel('排班专员姓名待核对')}
                   options={specialists.map((s) => ({ value: s.user_id, label: s.name }))} />
               </Form.Item>
               {scopeFields(['department', 'employee', 'position'], true)}

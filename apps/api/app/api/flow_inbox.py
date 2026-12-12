@@ -89,13 +89,18 @@ async def receipt_detail(receipt_id: int, db: DbSession, principal: CurrentPrinc
     projected = approval_row_view({'instance_id': instance.id, 'business_type': instance.business_type,
                                    'form': form}, principal)
     projected = project_step_row(projected, step, principal)
+    from app.services.leave_labels import attach_approval_leave_labels
+    await attach_approval_leave_labels(db, [projected])
     values = projected['form']
     # 使用业务字段清单展示。证明原件及其编号有独立查看权限，抄送不提供原件入口。
     for field in step_field_catalog(instance.business_type):
         key = field['value']
         value = values.get(key)
         if key != 'proof_id' and value is not None and not isinstance(value, (list, dict)):
-            result['fields'].append({'key': key, 'label': field['label'], 'value': value})
+            shown = {'key': key, 'label': field['label'], 'value': value}
+            if key == 'leave_type' and 'leave_type_label' in projected:
+                shown['leave_type_label'] = projected['leave_type_label']
+            result['fields'].append(shown)
     return result
 
 

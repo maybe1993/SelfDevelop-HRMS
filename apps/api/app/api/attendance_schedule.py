@@ -18,6 +18,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 from fastapi import APIRouter, Query, Request
+from app.services.leave_labels import LEAVE_TYPES, visible_leave_names
 from app.services.overtime_engine import validate_pay_mode
 from pydantic import BaseModel, Field, StrictInt, field_validator
 from sqlalchemy import delete, func, or_, select
@@ -67,13 +68,6 @@ async def _recheck_schedule_access(request, db, principal, employee_ids=(), *, s
         await access.require_ids(db, employee_ids)
     else:
         await require_attendance_dates(db, access, spans)
-
-LEAVE_TYPES: dict[str, str] = {
-    "sick": "病假", "personal": "事假", "annual": "年假",
-    "marriage": "婚假", "maternity": "产假", "paternity": "陪产假",
-    "bereavement": "丧假", "injury": "工伤假",
-}
-
 
 # ---------- 排班计划 ----------
 from app.services.schedule_assignments import AssignItem
@@ -527,8 +521,7 @@ async def list_leaves(
             name_map[e.id] = e.name
     from app.services.leave_proofs import visible_record_proofs
     proofs = await visible_record_proofs(db, principal, rows) if rows else {}
-    leave_names = dict((await db.execute(select(LeaveType.key, LeaveType.name).where(
-        LeaveType.key.in_({r.leave_type for r in rows})))).all()) if rows else {}
+    leave_names = await visible_leave_names(db, {r.leave_type for r in rows})
     return {
         "total": total,
         "items": [{
@@ -536,7 +529,7 @@ async def list_leaves(
             "employee_name": name_map.get(r.employee_id),
             "leave_type": r.leave_type,
             "proof": proofs.get(r.id),
-            "leave_type_label": leave_names.get(r.leave_type, LEAVE_TYPES.get(r.leave_type, r.leave_type)),
+            "leave_type_label": leave_names[r.leave_type],
             "start_date": r.start_date.isoformat(), "end_date": r.end_date.isoformat(),
             "start_minute": r.start_minute, "end_minute": r.end_minute,
             "leave_days": float(r.leave_days), "reason": r.reason,
@@ -940,7 +933,7 @@ def _leave_quota_row_out(r, types) -> dict:
         **leave_balance_settings.display_amounts(r, kind),
         "id": r.id, "employee_id": r.employee_id,
         "leave_type": r.leave_type,
-        "leave_type_label": kind.name if kind else r.leave_type,
+        "leave_type_label": kind.name if kind else LEAVE_TYPES.get(r.leave_type, "假别待核对"),
         "year": r.year,
         "granted_days": float(r.granted_days),
         "used_days": float(r.used_days),
@@ -1208,6 +1201,14 @@ async def monthly_report(
         if can_read_leave:
             item["leave_days_by_type"] = json.loads(s.leave_days_by_type) if s.leave_days_by_type else {}
         items.append(item)
+    if can_read_leave:
+        # 原月报和锁定后的核定结果可能不同。只给每一行附上自身用到的名称。
+        keys_by_row = [set(row["leave_days_by_type"] or {}) |
+                       set((row["attendance_result"] or {}).get("leave_days_by_type") or {})
+                       for row in items]
+        names = await visible_leave_names(db, {k for keys in keys_by_row for k in keys})
+        for row, keys in zip(items, keys_by_row):
+            row["leave_type_labels"] = {k: names[k] for k in sorted(keys)}
     return {"period": period, "items": items}
 
 

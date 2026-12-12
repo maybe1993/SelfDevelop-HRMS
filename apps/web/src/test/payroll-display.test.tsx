@@ -10,12 +10,20 @@ const user: CurrentUser = { user_id: 7, username: '合成工资角色', employee
 const visible = {...user, field_visibility: {'payroll:view_amount': {payroll: 'visible' as const}}}
 const page = (who: CurrentUser) => <App><PayrollPage user={who} /></App>
 const uiWait = { timeout: 90000 }
+const catalogPath = '/v1/payroll/variable-catalog'
+const rawFormula = 'base_salary * attendance_factor'
+const catalog = (salaryName: string) => [{ group: '工资资料', items: [
+  { code: 'base_salary', label: salaryName, name: salaryName },
+  { code: 'attendance_factor', label: '出勤系数', name: '出勤系数' },
+] }]
 let amountsHidden: boolean
+let formulaOverride: string | undefined
 beforeEach(() => {
   amountsHidden = true
+  formulaOverride = undefined
   vi.spyOn(api, 'get').mockImplementation(async path => {
     if (path === '/v1/payroll/schemes') return [{id:1,code:'DISPLAY',name:'显示权限核对',version:'v1',status:'published',effective_from:'2026-01-01'}] as never
-    if (path === '/v1/payroll/schemes/1/items') return [{id:2,code:'BASE',name:'基本工资',formula:amountsHidden?'***':'9600',item_type:'income',calc_order:1,taxable:true}] as never
+    if (path === '/v1/payroll/schemes/1/items') return [{id:2,code:'BASE',name:'基本工资',formula:formulaOverride ?? (amountsHidden?'***':'9600'),item_type:'income',calc_order:1,taxable:true}] as never
     if (path === '/v1/payroll/tasks') return [{id:3,whole_task_visible:true,period:'2026-11',status:'locked',employee_count:1,total_net:amountsHidden?'***':'9600',total_tax:amountsHidden?'***':'0'}] as never
     if (path.includes('staff-options') || path.includes('/payroll/tax/')) return {total:0,items:[]} as never
     return [] as never
@@ -62,6 +70,104 @@ it('金额不可见时保留工资页面和状态，关闭全部金额维护入�
   expect(screen.queryByRole('button', {name:'核对员工个税'})).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
 })
+
+it('公式中文名称读取失败后可查看和复制原公式，重试后恢复中文名称', async () => {
+  formulaOverride = rawFormula
+  const readCatalog = vi.fn()
+    .mockRejectedValueOnce(new Error('internal catalog error'))
+    .mockResolvedValueOnce(catalog('月基本工资'))
+  const get = vi.mocked(api.get)
+  const originalGet = get.getMockImplementation()!
+  get.mockImplementation(path => path === catalogPath ? readCatalog() : originalGet(path))
+  const originalCopy = Object.getOwnPropertyDescriptor(document, 'execCommand')
+  const copy = vi.fn(() => document.getSelection()?.toString() === rawFormula)
+  Object.defineProperty(document, 'execCommand', { configurable: true, value: copy })
+  try {
+    render(page({ ...visible, permissions: ['payroll:read'] }))
+    expect(await screen.findByText('暂时无法读取公式中的中文项目名称。', {}, uiWait)).toBeVisible()
+    expect(screen.queryByText(rawFormula)).not.toBeInTheDocument()
+    expect(screen.queryByText('internal catalog error', { exact: false })).not.toBeInTheDocument()
+
+    const showFormula = screen.getByRole('button', { name: '查看原公式' })
+    fireEvent.click(showFormula)
+    expect(await screen.findByText(rawFormula, {}, uiWait)).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '复制原公式' }))
+    await waitFor(() => expect(copy).toHaveBeenCalledExactlyOnceWith('copy'), uiWait)
+    expect(copy).toHaveReturnedWith(true)
+    fireEvent.click(showFormula)
+
+    fireEvent.click(screen.getByRole('button', { name: '重新读取公式名称' }))
+    expect(await screen.findByText('月基本工资 * 出勤系数', {}, uiWait)).toBeVisible()
+    expect(screen.queryByText('暂时无法读取公式中的中文项目名称。')).not.toBeInTheDocument()
+    const formulaRow = within(screen.getByRole('row', { name: /月基本工资/ }))
+    fireEvent.click(formulaRow.getByRole('button', { name: '复制原公式' }))
+    await waitFor(() => expect(copy).toHaveBeenCalledTimes(2), uiWait)
+    expect(copy.mock.results[1]?.value).toBe(true)
+    expect(readCatalog).toHaveBeenCalledTimes(2)
+    expect(api.post).not.toHaveBeenCalled()
+  } finally {
+    if (originalCopy) Object.defineProperty(document, 'execCommand', originalCopy)
+    else Reflect.deleteProperty(document, 'execCommand')
+  }
+}, 120000)
+
+it('目录成功返回空列表时保留原公式入口，固定金额仍可查看，页面不自动重试', async () => {
+  amountsHidden = false
+  const get = vi.mocked(api.get)
+  const originalGet = get.getMockImplementation()!
+  get.mockImplementation(async path => {
+    if (path === '/v1/payroll/schemes/1/items') {
+      const items = await originalGet(path) as object[]
+      return [...items, { id: 4, code: 'ATT', name: '出勤工资', formula: rawFormula,
+        item_type: 'income', calc_order: 2, taxable: true }] as never
+    }
+    return originalGet(path)
+  })
+  render(page(visible))
+  expect(await screen.findByText('没有可用的公式中文项目名称。', {}, uiWait)).toBeVisible()
+  expect(within(screen.getByRole('row', { name: /基本工资/ })).getByText('9600')).toBeVisible()
+  expect(screen.getByRole('button', { name: '查看原公式' })).toBeVisible()
+  expect(screen.queryByText(rawFormula)).not.toBeInTheDocument()
+  expect(get.mock.calls.filter(([path]) => path === catalogPath)).toHaveLength(1)
+}, 120000)
+
+it('隐藏金额时即使收到原公式也不显示、不载入名称且无法复制', async () => {
+  formulaOverride = rawFormula
+  render(page(user))
+  expect(await screen.findByRole('row', { name: /基本工资/ }, uiWait)).toBeVisible()
+  expect(within(screen.getByRole('row', { name: /基本工资/ })).getByText('***')).toBeVisible()
+  expect(screen.queryByText(rawFormula)).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /原公式|重新读取公式名称/ })).not.toBeInTheDocument()
+  expect(vi.mocked(api.get).mock.calls.some(([path]) => path === catalogPath)).toBe(false)
+}, 120000)
+
+it.each([true, false])('切换账号后，旧公式目录请求结果不影响当前账号（旧请求成功 %s）', async (oldRequestSucceeds) => {
+  formulaOverride = rawFormula
+  let finishOldCatalog!: () => void
+  const oldCatalog = new Promise((resolve, reject) => {
+    finishOldCatalog = oldRequestSucceeds
+      ? () => resolve(catalog('旧账号工资名称'))
+      : () => reject(new Error('旧账号读取失败'))
+  })
+  const readCatalog = vi.fn()
+    .mockReturnValueOnce(oldCatalog)
+    .mockResolvedValueOnce(catalog('当前账号工资名称'))
+  const get = vi.mocked(api.get)
+  const originalGet = get.getMockImplementation()!
+  get.mockImplementation(path => path === catalogPath ? readCatalog() : originalGet(path))
+  const view = render(page(visible))
+  expect(await screen.findByText('正在读取公式中的中文项目名称。', {}, uiWait)).toBeVisible()
+  view.rerender(page({ ...visible, user_id: visible.user_id + 1 }))
+  expect(await screen.findByText('当前账号工资名称 * 出勤系数', {}, uiWait)).toBeVisible()
+
+  await act(async () => {
+    finishOldCatalog()
+    await oldCatalog.catch(() => undefined)
+  })
+  expect(screen.getByText('当前账号工资名称 * 出勤系数')).toBeVisible()
+  expect(screen.queryByText(/旧账号工资名称|暂时无法读取公式中的中文项目名称/)).not.toBeInTheDocument()
+  expect(readCatalog).toHaveBeenCalledTimes(2)
+}, 120000)
 
 it('选中的方案没有薪资项目时提示联系薪资专员', async () => {
   const get = vi.mocked(api.get)

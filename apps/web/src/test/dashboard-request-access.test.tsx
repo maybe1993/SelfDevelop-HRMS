@@ -23,6 +23,18 @@ it('保留实际标题，未知类型也不显示内部代码',async()=>{
  vi.mocked(portalApi.todo).mockResolvedValue([todo('leave','员工填写的标题'),{...todo('internal_unrecognized_code'),node_id:8}])
  render(view());expect(await screen.findByText('员工填写的标题')).toBeInTheDocument();expect(screen.getByText('待核对的申请')).toBeInTheDocument();expect(screen.queryByText('internal_unrecognized_code')).not.toBeInTheDocument()
 })
+it.each([undefined, null, '  '])('旧待办缺少申请人姓名 %j 时提示待核对', async applicantName => {
+ const missingName = todo('leave', '合成旧申请')
+ const knownName = todo('leave', '合成新申请')
+ vi.mocked(portalApi.todo).mockResolvedValue([
+  {...missingName, applicant_id: 927, form: {...missingName.form, applicant_name: applicantName}},
+  {...knownName, node_id: 8, form: {...knownName.form, applicant_name: '合成申请人'}},
+ ])
+ render(view())
+ expect(await screen.findByText('申请人：姓名待核对')).toBeVisible()
+ expect(screen.getByText('申请人：合成申请人')).toBeVisible()
+ expect(screen.queryByText(/#927/)).not.toBeInTheDocument()
+})
 it('没有员工中心权限不读取待办，也不显示审批按钮',async()=>{
  render(view(user(3,['department:read'])));await screen.findByText('暂无待处理事项')
  expect(portalApi.todo).not.toHaveBeenCalled();expect(screen.queryByRole('button',{name:/通\s*过/})).not.toBeInTheDocument()

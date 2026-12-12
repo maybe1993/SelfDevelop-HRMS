@@ -29,9 +29,10 @@ it.each([
   const limited = {
     ...summary, uses_daily_closing: closing, attendance_result: closing ? verified : null,
   }
-  const verifiedWithLeave = { ...verified, leave_days_by_type: { 病假: 1.5 } }
+  const verifiedWithLeave = { ...verified, leave_days_by_type: { sick: 1.5 } }
   const full: MonthlyReportRow = {
-    ...limited, leave_days_by_type: { 事假: 0.5 },
+    ...limited, leave_days_by_type: { personal: 0.5 },
+    leave_type_labels: { personal: '事假', sick: '病假' },
     attendance_result: closing ? verifiedWithLeave : null,
   }
   const get = vi.spyOn(schedulingApi, 'monthlyReport').mockResolvedValue({
@@ -40,7 +41,7 @@ it.each([
   const view = render(page(attendanceReader))
   let employee = await employeeRow()
   expect(employee.getByText(days)).toBeVisible()
-  expect(employee.getByText('1h 5m')).toBeVisible()
+  expect(employee.getByText('1 小时 5 分')).toBeVisible()
   expect(employee.getByText('无权查看请假明细')).toBeVisible()
   expect(employee.queryByText(/病假|事假/)).not.toBeInTheDocument()
 
@@ -65,4 +66,16 @@ it('获准查看但响应缺少明细时，显示明细暂不可用', async () =
   })
   render(page(leaveReader))
   expect((await employeeRow()).getByText('请假明细暂不可用')).toBeVisible()
+})
+
+it('月报按自定义名称展示，未找到的假别提示核对', async () => {
+  vi.spyOn(schedulingApi, 'monthlyReport').mockResolvedValue({
+    period: summary.period, items: [{ ...summary, leave_days_by_type: { care: 2, unknown_type: 1 },
+      leave_type_labels: { care: '家庭照护假' } }],
+  })
+  render(page(leaveReader))
+  const row = await employeeRow()
+  expect(row.getByText('家庭照护假: 2')).toBeVisible()
+  expect(row.getByText('假别待核对: 1')).toBeVisible()
+  expect(row.queryByText(/care|unknown_type/)).not.toBeInTheDocument()
 })

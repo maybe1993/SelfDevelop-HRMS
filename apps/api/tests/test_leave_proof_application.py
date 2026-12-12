@@ -57,6 +57,8 @@ async def test_original_is_bound_to_one_application_and_assigned_review_and_hr_r
     todo = await s.client.get('/api/v1/my/todo')
     task = next(r for r in todo.json() if r['instance_id'] == iid)
     assert task['proof']['id'] == first and 'proof_id' not in task['form']
+    assert task['form']['leave_type'] == 'personal'
+    assert task['leave_type_label'] == await s.db.scalar(select(LeaveType.name).where(LeaveType.key == 'personal'))
     approved = await act(s, iid)
     assert approved.status_code == 200, approved.text
     leaves = await s.client.get('/api/v1/attendance/leaves')

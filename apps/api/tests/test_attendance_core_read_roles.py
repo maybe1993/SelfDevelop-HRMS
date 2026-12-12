@@ -213,6 +213,7 @@ async def test_daily_leave_detail_requires_distinct_permission_and_current_emplo
         response = await specialist.get(path)
         assert response.status_code == 200
         [visible] = response.json()['leaves']
+        assert visible['leave_type'] == 'personal' and visible['leave_type_label'] == '事假'
         assert (visible['id'], visible['reason'], visible['status']) == (leave_id, note, 'pending')
         again = await login_reader(s, ['attendance:read'])
         assert (await again.get(path)).json()['leaves'] == []

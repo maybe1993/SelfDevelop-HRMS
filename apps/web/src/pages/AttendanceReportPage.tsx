@@ -26,15 +26,14 @@ import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
 import { ApiError, onUnauthorized, type CurrentUser } from '../api/client'
 import { useCurrentPage } from '../utils/use-current-page'
+import { formatDuration } from '../utils/attendance'
+import { leaveLabel } from '../utils/leave-label'
 import { QuotaReviewModal } from '../components/QuotaReviewModal'
 
 const { Text } = Typography
 
 function fmtMin(m: number): string {
-  if (m === 0) return '-'
-  const h = Math.floor(m / 60)
-  const mm = m % 60
-  return h > 0 ? `${h}h${mm ? ` ${mm}m` : ''}` : `${mm}m`
+  return m === 0 ? '-' : formatDuration(m)
 }
 
 const QUOTA_SOURCE: Record<string, { text: string; color: string }> = {
@@ -119,6 +118,8 @@ function AttendanceReportPageContent({ canReadPeriod, canReadLeave }: { canReadP
         if (keyword) qs.set('keyword', keyword)
         const res = await schedulingApi.leaveQuotas(qs.toString())
         if (!isCurrent()) return
+        // 调动后查询仍可能成功，但不应保留原员工的旧明细。
+        closeDetails()
         setQuotas(res.items)
       }
       setLoadedKey(queryKey)
@@ -126,7 +127,7 @@ function AttendanceReportPageContent({ canReadPeriod, canReadLeave }: { canReadP
       if (!isCurrent()) return
       if (e instanceof ApiError && e.status === 401) expireSession()
       else {
-        if (e instanceof ApiError && e.status === 403) closeDetails()
+        if (e instanceof ApiError && (e.status === 403 || e.status === 404)) closeDetails()
         setError(e)
       }
     } finally {
@@ -216,7 +217,7 @@ function AttendanceReportPageContent({ canReadPeriod, canReadLeave }: { canReadP
         return (
           <Space size={4} wrap>
             {entries.map(([k, v]) => (
-              <Tag key={k} color="cyan">{k}: {v}</Tag>
+              <Tag key={k} color="cyan">{leaveLabel(k, r.leave_type_labels?.[k])}: {v}</Tag>
             ))}
           </Space>
         )

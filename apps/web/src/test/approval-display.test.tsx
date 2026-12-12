@@ -90,3 +90,18 @@ it('旧字段名称碰到对象自带属性时仍显示可读内容，不执行�
   expect(screen.getByText('原单补充说明')).toBeInTheDocument()
   expect(screen.queryByText('constructor')).not.toBeInTheDocument();expect(screen.queryByText('toString')).not.toBeInTheDocument()
 })
+
+it.each([['personal', '事假'], ['unknown_type', '假别待核对'], ['***', '***']])('审批旧单假别 %s 的显示', (key, expected) => {
+  render(<App><ApprovalContent item={{...item(), business_type:'leave', form:{leave_type:key}}}/></App>)
+  expect(screen.getByText(expected)).toBeVisible()
+  expect(screen.queryByText(/personal|unknown_type/)).not.toBeInTheDocument()
+})
+
+it('只展示当前审批步骤可见的自定义假别名', () => {
+  const request = {...item(), business_type:'leave', leave_type_label:'家庭照护假'}
+  const view = render(<App><ApprovalContent item={{...request, form:{leave_type:'care'}}}/></App>)
+  expect(screen.getByText('家庭照护假')).toBeVisible()
+  expect(screen.queryByText('care')).not.toBeInTheDocument()
+  view.rerender(<App><ApprovalContent item={{...request, form:{}}}/></App>)
+  expect(screen.queryByText('家庭照护假')).not.toBeInTheDocument()
+})
