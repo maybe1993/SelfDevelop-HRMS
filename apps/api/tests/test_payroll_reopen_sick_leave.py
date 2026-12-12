@@ -209,6 +209,9 @@ async def test_second_reopen_does_not_forget_zero_sick_pay(sick_reopen_case, mis
     pytest.param(('carry', 'carry'), '92496.00', '-11.25', id='carry-both'),
     pytest.param(('included', 'included'), '92482.25', '-25.00', id='include-both'),
     pytest.param(('included', 'carry'), '92481.00', '-26.25', id='include-supplement'),
+    pytest.param(('carry', 'included'), '92497.25', '-10.00', id='include-reversal'),
+    pytest.param(('carry',), '92497.25', '-11.25', id='single-supplement-carried'),
+    pytest.param(('included',), '92482.25', '-26.25', id='single-supplement-included'),
 ])
 async def test_corrected_sick_leave_combines_with_original_adjustment_choices(
     sick_reopen_case, decisions, final_net, net_change,
@@ -241,14 +244,17 @@ async def test_corrected_sick_leave_combines_with_original_adjustment_choices(
     assert set(identity['permissions']) == set(grants)
     try:
         supplement = await adjust(specialist, original.id, 'supplement', '15.00', '合成原工资补发十五元')
-        reversal = await adjust(specialist, original.id, 'reversal', '-1.25', '合成原工资扣回一元二角五分',
-                                supplement['id'])
-        additions = [supplement, reversal]
+        additions = [supplement]
+        original_final = Decimal('92508.50')
+        if len(decisions) == 2:
+            additions.append(await adjust(specialist, original.id, 'reversal', '-1.25', '合成原工资扣回一元二角五分',
+                                          supplement['id']))
+            original_final = Decimal('92507.25')
         original_view = ok(await specialist.get(original_url))
         assert original_view['sick_leave'] == case.original_statement['sick_leave']
         assert Decimal(original_view['tax']) == original.tax == Decimal('6921.50')
         assert Decimal(original_view['net_pay']) == original.net_pay == Decimal('92493.50')
-        assert Decimal(original_view['final_net_pay']) == Decimal('92507.25')
+        assert Decimal(original_view['final_net_pay']) == original_final
 
         revision = await case.register_reopen('reopen-sick-and-adjustments')
         url = case.trial_url(revision['id'])
@@ -288,7 +294,7 @@ async def test_corrected_sick_leave_combines_with_original_adjustment_choices(
         saved = await save(case, url, body)
         checked = saved['adjustment_review']
         assert checked['complete'] is True and [row['decision'] for row in checked['rows']] == list(decisions)
-        assert Decimal(checked['original_final_net']) == Decimal('92507.25')
+        assert Decimal(checked['original_final_net']) == original_final
         assert Decimal(checked['proposed_final_net']) == expected_final
         assert Decimal(saved['proposed']['gross_pay']) == Decimal('100002.50')
         assert Decimal(saved['proposed']['net_pay']) == expected_base_net
