@@ -16,8 +16,8 @@ from typing import Optional
 from decimal import Decimal
 
 from sqlalchemy import (
-    Boolean, CheckConstraint, Date, DateTime, JSON, ForeignKey, Index, Integer, Numeric, String, Text,
-    UniqueConstraint,
+    Boolean, CheckConstraint, Date, DateTime, JSON, ForeignKey, ForeignKeyConstraint, Index, Integer,
+    Numeric, String, Text, UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -152,11 +152,14 @@ class PayrollMonthStart(Base):
 
 
 class PayrollDetail(Base, TimestampMixin):
-    """工资单主表（每人每月一行）。"""
+    """每个批次每名员工按版本保存工资明细。"""
 
     __tablename__ = "payroll_detail"
     __table_args__ = (
-        UniqueConstraint("task_id", "employee_id", name="uq_payroll_detail_task_emp"),
+        UniqueConstraint("task_id", "employee_id", "revision_no", name="uq_payroll_detail_task_emp_revision"),
+        UniqueConstraint("task_id", "employee_id", "id", name="uq_payroll_detail_task_emp_identity"),
+        CheckConstraint("revision_no >= 1 AND (revision_no = 1 OR "
+                        "(original_detail_id IS NOT NULL AND original_detail_id <> id))", name="valid_revision"),
         Index("ix_payroll_detail_period", "period"),
     )
 
@@ -168,6 +171,7 @@ class PayrollDetail(Base, TimestampMixin):
         ForeignKey("employee.id", ondelete="RESTRICT"), nullable=False
     )
     period: Mapped[str] = mapped_column(String(7), nullable=False)
+    revision_no: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1")
 
     gross_pay: Mapped[MONEY] = mapped_column(MONEY, nullable=False, default=Decimal("0"))
     si_employee: Mapped[MONEY] = mapped_column(MONEY, nullable=False, default=Decimal("0"))
@@ -196,6 +200,23 @@ class PayrollDetail(Base, TimestampMixin):
         ForeignKey("payroll_detail.id", ondelete="SET NULL"), nullable=True
     )
     locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class PayrollCurrentDetail(Base):
+    """同一工资批次中每名员工正在采用的明细。"""
+
+    __tablename__ = "payroll_current_detail"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ("task_id", "employee_id", "detail_id"),
+            ("payroll_detail.task_id", "payroll_detail.employee_id", "payroll_detail.id"),
+            name="fk_payroll_current_detail_owner", ondelete="CASCADE",
+        ),
+    )
+
+    task_id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(primary_key=True)
+    detail_id: Mapped[int]
 
 
 class PayrollDetailItem(Base, TimestampMixin):

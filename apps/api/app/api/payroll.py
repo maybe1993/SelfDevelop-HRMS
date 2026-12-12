@@ -46,6 +46,7 @@ from app.models.attendance import DailyAttendance, WorkCalendar
 from app.models.hr import SalaryProfile
 from app.models.payroll import (
     PayrollAdjustment,
+    PayrollCurrentDetail,
     PayrollDetail,
     PayrollDetailItem,
     PayrollTask,
@@ -61,6 +62,7 @@ from app.services.payroll_contribution_basis import (
     payroll_amounts, review_message as contribution_review,
     review_messages as contribution_messages, snapshot as contribution_snapshot,
 )
+from app.services.payroll_current_detail import current_payroll_detail
 from app.services.payroll_day_count import resolve_day_count
 from app.services.payroll_insurance import PayrollBasisError
 from app.services.payroll_inputs import (
@@ -1178,7 +1180,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
             raise NotFound(error_message)
 
         stmt_detail = pg_insert(PayrollDetail).values(
-            task_id=task.id, employee_id=emp.id, period=payload.period,
+            task_id=task.id, employee_id=emp.id, period=payload.period, revision_no=1,
             insurance_basis=contribution_snapshot(payload.period, contribution),
             attendance_period_basis=window.basis, salary_rate_basis=rate_basis, attendance_snapshot=attendance_snapshots[emp.id], tax_snapshot=tax_snapshot,
             absence_payroll_basis=absence_basis,
@@ -1190,7 +1192,8 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
             tax=summary.tax, net_pay=summary.net_pay, status="draft",
         )
         stmt_detail = stmt_detail.on_conflict_do_update(
-            constraint="uq_payroll_detail_task_emp",
+            constraint="uq_payroll_detail_task_emp_revision",
+            where=and_(PayrollDetail.status == "draft", current_payroll_detail()),
             set_={
                 "insurance_basis": stmt_detail.excluded.insurance_basis,
                 "attendance_period_basis": stmt_detail.excluded.attendance_period_basis,
@@ -1210,29 +1213,17 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
                 "net_pay": stmt_detail.excluded.net_pay,
             },
         )
-        await db.execute(stmt_detail)
+        detail_id = await db.scalar(stmt_detail.returning(PayrollDetail.id))
+        if detail_id is None:
+            from app.api.auth import ApiError
+            raise ApiError("PAYROLL_DRAFT_CHANGED", "当前工资明细已变化，请重新打开批次核对。", 409)
 
         # 明细项（可解释性载体）：每个薪资项的金额与所用公式都要落库。
         # 先删后插保证幂等——重复试算不会堆积重复明细。
-        # 关联方式：payroll_detail 的唯一键是 (task_id, employee_id)。
-        await db.execute(
-            delete(PayrollDetailItem).where(
-                PayrollDetailItem.detail_id == PayrollDetail.id,
-                PayrollDetail.task_id == task.id,
-                PayrollDetail.employee_id == emp.id,
-            )
-        )
-        detail_row = (
-            await db.execute(
-                select(PayrollDetail.id).where(
-                    PayrollDetail.task_id == task.id,
-                    PayrollDetail.employee_id == emp.id,
-                )
-            )
-        ).scalar_one()
+        await db.execute(delete(PayrollDetailItem).where(PayrollDetailItem.detail_id == detail_id))
         for it in summary.items:
             db.add(PayrollDetailItem(
-                detail_id=detail_row,
+                detail_id=detail_id,
                 item_code=it.code, item_name=it.name,
                 amount=it.amount, item_type=it.item_type,
                 formula_used=it.formula, rule_version=task.rule_version,
@@ -1315,7 +1306,7 @@ async def lock_task(
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
     await lock_payroll_key(db, task.idempotency_key)
-    ids = list((await db.execute(select(PayrollDetail.employee_id).where(PayrollDetail.task_id==task.id))).scalars())
+    ids = list(await db.scalars(select(PayrollCurrentDetail.employee_id).where(PayrollCurrentDetail.task_id == task.id)))
     await lock_employees(db, ids,no_key=True)
     from app.core.login_access import current_login
     if principal.session_version is not None:
@@ -1333,7 +1324,7 @@ async def lock_task(
 
     count = (
         await db.execute(
-            select(func.count(PayrollDetail.id)).where(PayrollDetail.task_id == task.id)
+            select(func.count(PayrollCurrentDetail.detail_id)).where(PayrollCurrentDetail.task_id == task.id)
         )
     ).scalar_one()
 
@@ -1343,7 +1334,7 @@ async def lock_task(
         raise NotFound(e.message)
 
     details = (
-        await db.execute(select(PayrollDetail).where(PayrollDetail.task_id == task.id))
+        await db.execute(select(PayrollDetail).where(PayrollDetail.task_id == task.id, current_payroll_detail()))
     ).scalars().all()
 
     scheme = await db.get(SalaryScheme, task.scheme_id, populate_existing=True)
@@ -1755,7 +1746,7 @@ async def list_tasks(
         visible_details = visible_details & ~split_payroll_predicate()
         grouped = (select(PayrollDetail.task_id.label("task_id"), func.count(PayrollDetail.id).label("employee_count"),
                           func.sum(PayrollDetail.net_pay).label("net"), func.sum(PayrollDetail.tax).label("tax"))
-                   .where(visible_details)
+                   .where(current_payroll_detail(), visible_details)
                    .group_by(PayrollDetail.task_id).subquery())
         stmt = stmt.join(grouped, grouped.c.task_id == PayrollTask.id)
         summary_rows = (await db.execute(select(grouped))).all()
@@ -1766,15 +1757,22 @@ async def list_tasks(
 
     listed_ids = [t.id for t in rows]
     partial = set()
-    if listed_ids and not access.unrestricted:
+    if listed_ids and access.unrestricted:
+        active_totals = await db.execute(select(
+            PayrollDetail.task_id, func.count(PayrollDetail.id).label("employee_count"),
+            func.sum(PayrollDetail.net_pay).label("net"), func.sum(PayrollDetail.tax).label("tax"),
+        ).where(PayrollDetail.task_id.in_(listed_ids), current_payroll_detail())
+          .group_by(PayrollDetail.task_id).having(func.max(PayrollDetail.revision_no) > 1))
+        summaries = {row.task_id: row for row in active_totals}
+    elif listed_ids:
         partial = set(await db.scalars(select(PayrollDetail.task_id).distinct().where(
-            PayrollDetail.task_id.in_(listed_ids), ~visible_details)))
+            PayrollDetail.task_id.in_(listed_ids), current_payroll_detail(), ~visible_details)))
     freshness = {}
     for task in rows:
         if task.status != TASK_CALCULATED:
             continue
         task_details = (await db.execute(select(PayrollDetail).where(
-            PayrollDetail.task_id == task.id, visible_details))).scalars().all()
+            PayrollDetail.task_id == task.id, current_payroll_detail(), visible_details))).scalars().all()
         message = await _draft_refresh_message(db, task, task_details)
         if message:
             freshness[task.id] = message
@@ -1882,12 +1880,15 @@ async def issue_task_payslips(
 
     details = (
         await db.execute(
-            select(PayrollDetail).where(PayrollDetail.task_id == task_id)
+            select(PayrollDetail).where(PayrollDetail.task_id == task_id, current_payroll_detail())
             .order_by(PayrollDetail.id).with_for_update(key_share=True)
         )
     ).scalars().all()
     if not details:
         raise NotFound("该任务没有任何工资单")
+    if any(detail.revision_no > 1 for detail in details):
+        from app.api.auth import ApiError
+        raise ApiError("PAYROLL_REVISED_TASK_ISSUE_REVIEW", "这批工资已有修订，请按员工和工资版本核对后逐份发放。", 409)
 
     employee_ids = [detail.employee_id for detail in details]
     issued = 0
@@ -2088,17 +2089,19 @@ async def acknowledge_payslip(
 async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:int=Query(1,ge=1),page_size:int=Query(50,ge=1,le=200)):
     if not principal.has_permission('payroll:read'):raise Forbidden('payroll:read')
     access=await employee_access(db,principal);task=await _accessible_task(db,principal,access,task_id)
-    total=await db.scalar(select(func.count(PayrollDetail.id)).where(PayrollDetail.task_id==task_id))
+    current = select(PayrollCurrentDetail.detail_id).where(PayrollCurrentDetail.task_id == task_id)
+    total, newest = (await db.execute(select(
+        func.count(PayrollCurrentDetail.detail_id), func.max(PayrollCurrentDetail.detail_id),
+    ).where(PayrollCurrentDetail.task_id == task_id))).one()
     issued = select(PayslipIssue.id).where(PayslipIssue.detail_id == PayrollDetail.id).exists()
     rows=(await db.execute(select(PayrollDetail,Employee,issued).join(Employee,Employee.id==PayrollDetail.employee_id)
-        .where(PayrollDetail.task_id==task_id).order_by(PayrollDetail.id).offset((page-1)*page_size).limit(page_size))).all()
+        .where(PayrollDetail.id.in_(current)).order_by(PayrollDetail.id).offset((page-1)*page_size).limit(page_size))).all()
     ids=[d.id for d,_,_ in rows]
     item_rows=list((await db.scalars(select(PayrollDetailItem).where(PayrollDetailItem.detail_id.in_(ids)).order_by(PayrollDetailItem.id))).all())
     adjustment_rows=list((await db.scalars(select(PayrollAdjustment).where(PayrollAdjustment.detail_id.in_(ids)))).all())
     count,last= (await db.execute(select(func.count(PayrollAdjustment.id),func.max(PayrollAdjustment.id)).where(
-        PayrollAdjustment.detail_id.in_(select(PayrollDetail.id).where(PayrollDetail.task_id==task_id))))).one()
-    issued_count = await db.scalar(select(func.count(PayslipIssue.id)).join(PayrollDetail,
-        PayrollDetail.id == PayslipIssue.detail_id).where(PayrollDetail.task_id == task_id))
+        PayrollAdjustment.detail_id.in_(current)))).one()
+    issued_count = await db.scalar(select(func.count(PayslipIssue.id)).where(PayslipIssue.detail_id.in_(current)))
     from app.services.annual_payment_ledger import signed
     from app.models.sick_leave_payroll_review import SickLeavePayrollReview as Review
     from app.services.sick_leave_payroll_flow import detail_view as sick_leave_detail_view
@@ -2107,8 +2110,7 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
     review_token = None
     if visible_amount and task.status == TASK_CALCULATED:
         review_token = tuple((await db.execute(select(func.count(Review.id), func.max(Review.id))
-                             .join(PayrollDetail, Review.detail_id == PayrollDetail.id)
-                             .where(PayrollDetail.task_id == task_id))).one())
+                             .where(Review.detail_id.in_(current)))).one())
         review_ids = [d.id for d, _, _ in rows if d.status == 'draft' and d.sick_leave_pay_basis is not None]
         if review_ids:
             latest = select(Review).where(Review.detail_id.in_(review_ids)).distinct(Review.detail_id) \
@@ -2124,11 +2126,11 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
     if task.status == TASK_CALCULATED:
         # 同一次分页查看使用整份任务的提示，翻页期间发生参保变更也会要求刷新。
         details = (await db.execute(select(PayrollDetail.employee_id, PayrollDetail.si_employee,
-            PayrollDetail.hf_employee, PayrollDetail.insurance_basis).where(PayrollDetail.task_id == task_id))).all()
+            PayrollDetail.hf_employee, PayrollDetail.insurance_basis).where(PayrollDetail.id.in_(current)))).all()
         _, end = period_bounds(task.period)
         messages = await contribution_messages(db, task, details, end)
     token=signed(dict(task=task.id,status=task.status,updated_at=str(task.updated_at),rule_snapshot=task.rule_snapshot,
-        total_net=str(task.total_net),total_tax=str(task.total_tax),count=total,adjustments=[count,last],
+        total_net=str(task.total_net),total_tax=str(task.total_tax),count=total,newest_detail=newest,adjustments=[count,last],
         insurance_reviews=messages, issued_count=issued_count, sick_leave_reviews=review_token))
     values=[]
     for detail,employee,payslip_issued in rows:
@@ -2150,8 +2152,8 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
 async def _trial_detail_ids(db, task):
     if task is None:
         return {}
-    rows = await db.execute(select(PayrollDetail.employee_id, PayrollDetail.id)
-                            .where(PayrollDetail.task_id == task.id))
+    rows = await db.execute(select(PayrollCurrentDetail.employee_id, PayrollCurrentDetail.detail_id)
+                            .where(PayrollCurrentDetail.task_id == task.id))
     return dict(rows.all())
 
 
@@ -2160,11 +2162,12 @@ async def _accessible_task(db, principal, access, task_id):
     message = "算薪任务不存在或无权处理"
     if task is None:
         raise NotFound(message)
-    ids = (await db.execute(select(PayrollDetail.employee_id).where(PayrollDetail.task_id == task_id))).scalars().all()
+    ids = (await db.scalars(select(PayrollCurrentDetail.employee_id)
+                           .where(PayrollCurrentDetail.task_id == task_id))).all()
     if not ids and not access.unrestricted and (principal.employee_id is None or task.created_by != principal.employee_id):
         raise NotFound(message)
     await access.require_ids(db, ids, message)
     if not access.unrestricted and await db.scalar(select(PayrollDetail.id).where(
-            PayrollDetail.task_id == task.id, split_payroll_predicate()).limit(1)) is not None:
+            PayrollDetail.task_id == task.id, current_payroll_detail(), split_payroll_predicate()).limit(1)) is not None:
         raise NotFound(message)
     return task

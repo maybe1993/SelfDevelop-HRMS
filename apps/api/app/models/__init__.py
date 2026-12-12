@@ -21,6 +21,7 @@ from app.models.attendance import (  # noqa: F401
 )
 from app.models.payroll import (  # noqa: F401
     PayrollAdjustment,
+    PayrollCurrentDetail,
     PayrollDetail,
     PayrollDetailItem,
     PayrollMonthStart,

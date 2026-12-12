@@ -70,7 +70,10 @@ async def register_payroll_reopen_revision(
     )
     existing = await db.scalar(request_match)
     if existing:
-        if existing.original_detail_id == target.detail_id and existing.reason == reason:
+        original = await db.get(PayrollDetail, existing.original_detail_id)
+        if original is not None and (original.task_id, original.employee_id, existing.reason) == (
+            task_id, employee_id, reason,
+        ):
             return existing
         raise ApiError('PAYROLL_REOPEN_REQUEST_CONFLICT', REQUEST_CONFLICT, 409)
     if not target.eligible:
@@ -78,10 +81,9 @@ async def register_payroll_reopen_revision(
             raise ApiError('PAYROLL_REOPEN_NEXT_MONTH_STARTED', '该员工下月工资已经试算，本期不能重开。', 409)
         raise ApiError('PAYROLL_REOPEN_PERIOD_NEEDS_REVIEW', '原工资月份需要核对，本次未登记重开。', 409)
 
-    # 0108 的原明细均为第 1 版。后续开放替代明细时再从链头接续。
     stmt = insert(PayrollReopenRevision).values(
         original_detail_id=target.detail_id,
-        revision_no=2,
+        revision_no=target.revision_no + 1,
         actor_user_id=principal.user_id,
         actor_login=principal.username,
         request_key=request_key,
