@@ -24,6 +24,7 @@ it('员工查看摘要并填写异议，发送当前版本和原因', async () =
   })
   render(<App><MyAttendancePeriodReviews /></App>)
   expect(await screen.findByText('420 分钟')).toBeVisible()
+  expect(screen.getByText('原统计迟到／早退')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: '提出异议' }))
   const dialog = within(await screen.findByRole('dialog'))
   expect(dialog.getByRole('button', { name: '提交异议' })).toBeDisabled()
@@ -63,4 +64,14 @@ it('负责本部门的考勤管理员能查看到期名单并保存逐人决定'
   await waitFor(() => expect(decide).toHaveBeenCalledWith(5, {
     revision_id: 11, response_id: null, action: 'keep', reason: '待核对原资料',
   }))
+})
+
+it('周期确认分开看实际分钟和超宽限天数，未记录的时长不当成零', async () => {
+  const summary = { ...published.summary, late_minutes: 3, early_leave_minutes: 4,
+    punctuality: { actual_late_minutes: 8, late_days: 1, early_leave_days: 0 } }
+  vi.spyOn(periodReviewApi, 'mine').mockResolvedValue({ items: [{ ...published, summary }], total: 1 })
+  render(<App><MyAttendancePeriodReviews /></App>)
+  expect(await screen.findByText('已记录的实际迟到 8 分钟，早退 无记录')).toBeVisible()
+  expect(screen.getByText(/迟到异常 1 天，早退异常 0 天/)).toBeVisible()
+  expect(screen.queryByText('3／4 分钟')).not.toBeInTheDocument()
 })

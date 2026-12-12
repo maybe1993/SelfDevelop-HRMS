@@ -1,6 +1,14 @@
 import { api } from './client'
 
+export type PeriodPunctuality = {
+  actual_late_minutes?: number
+  actual_early_leave_minutes?: number
+  late_days: number
+  early_leave_days: number
+}
+
 export type PeriodReviewSummary = {
+  punctuality?: PeriodPunctuality
   scheduled_minutes: number
   actual_minutes: number
   leave_minutes: number

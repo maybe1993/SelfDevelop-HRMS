@@ -11,6 +11,7 @@ from app.models.attendance import DailyAttendance
 from app.models.payroll import PayrollDetail, PayrollTask
 from app.services.attendance_freshness import snapshot
 from app.services.attendance_locks import employee_periods
+from app.services.attendance_punctuality import display_punctuality, period_punctuality
 from app.services.employee_access import employee_access
 from app.services.employment_cutoffs import filter_work_rows
 from app.services.exempt_attendance_result import display
@@ -58,8 +59,10 @@ async def _review(db, employee, month):
     except (ValueError, PayrollBasisError) as exc:
         return {**result, 'status':'review', 'message':str(exc)}
     days = []
+    measured = []
     for row in rows:
         value = display(row)
+        measured.append(display_punctuality(row, value))
         day = str(row.work_date)
         handling = ('closing' if row.closing_result is not None else 'public' if row.public_result is not None
                     else 'exempt' if row.exempt_result is not None else 'daily')
@@ -69,6 +72,7 @@ async def _review(db, employee, month):
             confirmed_absent_minutes=row.closing_result['absent_minutes'] if handling=='closing' else 0))
     result.update(status='ready', message=None, days=days, totals=dict(
         days_with_record=totals.days_with_record, scheduled_days=totals.scheduled_days,
+        punctuality=period_punctuality(measured),
         standard_minutes=totals.standard_minutes, actual_minutes=totals.actual_minutes,
         leave_minutes=totals.leave_minutes, payable_overtime_minutes=totals.total_ot_minutes,
         late_minutes=totals.late_minutes, early_leave_minutes=totals.early_leave_minutes,

@@ -63,3 +63,12 @@ def measured_totals(days):
         if minutes_recorded:
             totals[field] = sum(minutes_recorded)
     return totals
+
+
+def period_punctuality(days):
+    """只合计有实际记录的时长，异常天数按每天适用的宽限判断。"""
+    return dict(
+        **measured_totals(days),
+        late_days=sum(d['late_abnormal'] for d in days),
+        early_leave_days=sum(d['early_leave_abnormal'] for d in days),
+    )
