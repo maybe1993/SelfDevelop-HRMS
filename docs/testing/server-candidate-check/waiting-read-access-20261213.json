@@ -1,0 +1,2951 @@
+{
+  "scope": "服务器分版专项，演示资料。未合并计数，未作整套验收。",
+  "runs": [
+    {
+      "job": "read-wait-8dd3adcd-api-r1",
+      "revision": "8dd3adcd8f251d2fc4af9d9fc86c736053f3e827",
+      "source_manifest_sha256": "737756ee458ccb8dec9ce86e370909082f2fd78abdebf4fc0bd6ea10ed67326d",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "dbeee8a0f9b83b2c92f2e3a9b640e05277c356661ca9b4a4c44e60151727a178",
+      "audit_sha256": "fd046de693285ad6a13bcba80237d3813ea2459985a4e4c10fbb928ec15782eb",
+      "status": "NEEDS-FIX",
+      "passed": [
+        4
+      ],
+      "failures": [
+        "FAILED tests/test_attendance_waiting_read_access.py::test_waiting_report_rechecks_access_before_returning[daily-permission]",
+        "FAILED tests/test_attendance_waiting_read_access.py::test_waiting_report_rechecks_access_before_returning[daily-scope]",
+        "FAILED tests/test_attendance_waiting_read_access.py::test_waiting_report_rechecks_access_before_returning[monthly-permission]",
+        "FAILED tests/test_attendance_waiting_read_access.py::test_waiting_report_rechecks_access_before_returning[monthly-scope]",
+        "FAILED tests/test_attendance_waiting_read_access.py::test_waiting_report_rechecks_access_before_returning[leave-permission]",
+        "FAILED tests/test_attendance_waiting_read_access.py::test_waiting_report_rechecks_access_before_returning[leave-scope]",
+        "FAILED tests/test_attendance_waiting_read_access.py::test_waiting_report_rechecks_access_before_returning[compensatory-permission]",
+        "FAILED tests/test_attendance_waiting_read_access.py::test_waiting_report_rechecks_access_before_returning[compensatory-scope]"
+      ]
+    },
+    {
+      "job": "wage-read-wait-b6029e58-api-r1",
+      "revision": "b6029e585df9b20b614c66f756b0da14d70d93ca",
+      "source_manifest_sha256": "aa233a9f6669957894ff1822861dc53a58015b2e2ba10923b730e8a0ba935762",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "e8c6637d26c0d7907446576d34c41c8a0942059dc174eaeb91aea24cf69bc1d4",
+      "audit_sha256": "121b98f1f9a3ef59e33c308347a070321ee80fda560cf2878ba3003b819d6c5c",
+      "status": "NEEDS-FIX",
+      "passed": [
+        1
+      ],
+      "failures": [
+        "FAILED tests/test_financial_read_real_role_matrix.py::test_locked_wage_read_rechecks_login_after_wait[display]",
+        "FAILED tests/test_financial_read_real_role_matrix.py::test_locked_wage_read_rechecks_login_after_wait[permission]",
+        "FAILED tests/test_financial_read_real_role_matrix.py::test_locked_wage_read_rechecks_login_after_wait[logout]"
+      ]
+    },
+    {
+      "job": "final-read-auth-897b9a5b-api-r1",
+      "revision": "897b9a5b8dae59a407103e8ad98cc2a0c02eee52",
+      "source_manifest_sha256": "17b833b151a263a02ab7471b106502d60e7868a4e34133e40d2dc1a1fe7e0d30",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "0c7dd52106fafb81c32f24a0189194892506e448e352dab58b4eea8c7dfb7216",
+      "audit_sha256": "7935772264cf156a34828996df43d7f6f0f6648223c8e94089d4d941f854dba1",
+      "report_sha256": "52121749620223263ba21e60bd6edfdb7e6c0df4ca053c081911421a9a3f363a",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:56a51391087e9357b002e21cd68ead7e2bda72aa23be530466f7ccd92a4a608f",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        16,
+        16
+      ],
+      "files": [
+        "test_attendance_waiting_read_access.py",
+        "test_financial_read_real_role_matrix.py::test_locked_wage_read_rechecks_login_after_wait"
+      ],
+      "empty_database_upgrade_0117_to_0118_and_back_then_head": true,
+      "source_files": 1263,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "session-switch-0b4d4bde-api-r1",
+      "revision": "0b4d4bdef6b8871ea9b8a3f71acc4c36cba86b35",
+      "source_manifest_sha256": "af6744b624ef7455127d5305f44dd0dc5502661c2b3aed000d2b835bb2b9e134",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "201fe8a3ab4af5d5d3d3d7c628edc1a722c9a8dc11dd2520435fe4f830f5ffd4",
+      "audit_sha256": "c9fea10086b5efe8b1be0438993d0f6ab9fb899186af3f48d40cc2f6e256cfcb",
+      "report_sha256": "93356cbec7d1edc179d69bc40d02d766789ebbe5a491387b00186a320fff814a",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:b61e4b8d471fc117938964c3d335b13ab7e98248e3daabb924bbbd3f40e86025",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        58,
+        58
+      ],
+      "files": [
+        "test_attendance_waiting_read_access.py",
+        "test_financial_read_real_role_matrix.py",
+        "test_login_user_waiting_logout.py",
+        "test_salary_actor_department_waiting_access.py",
+        "test_attendance_core_read_roles.py::test_legacy_compensatory_record_follows_leave_permissions",
+        "test_day_assignment.py::test_leave_plan_tracks_next_month_inputs_and_blocks_stale_consumers",
+        "test_day_assignment.py::test_independent_normal_day_ownership_without_overtime_versions",
+        "test_attendance_monthly_leave_permissions.py",
+        "test_public_attendance_execution.py::test_public_hours_overlapping_approved_leave_return_totals_only",
+        "test_public_attendance_execution.py::test_public_and_enabled_exemption_merge_without_changing_leave",
+        "test_attendance_closing_execution.py::test_confirmed_public_or_leave_hour_is_not_counted_again_as_absence",
+        "test_daily_timezone_leave_http.py::test_real_approved_leave_crosses_clock_change_and_preserves_sources",
+        "test_trip_execution.py::test_continuous_trip_merge_leave_and_old_fields_self_read",
+        "test_outing_execution.py::test_fixed_version_daily_basis_keeps_old_fields_and_self_only",
+        "test_attendance_core_read_roles.py::test_daily_leave_detail_requires_distinct_permission_and_current_employee_scope",
+        "test_sick_leave_payroll_flow.py::test_approved_half_day_only_adds_or_deducts_reviewed_difference_and_locks_once"
+      ],
+      "empty_database_upgrade_0117_to_0118_and_back_then_head": true,
+      "source_files": 1265,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "session-switch-0b4d4bde-web-r1",
+      "revision": "0b4d4bdef6b8871ea9b8a3f71acc4c36cba86b35",
+      "source_manifest_sha256": "af6744b624ef7455127d5305f44dd0dc5502661c2b3aed000d2b835bb2b9e134",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "33c1eff9a5be123e47365af3dd579c3c5a827367dae4ab2f44dbfe06d3c2a5db",
+      "audit_sha256": "d717d4e2ed0028e71fc134be4ba6f67bea7381ffc38fe840cd2eef546661380a",
+      "status": "NEEDS-FIX",
+      "failures": [
+        " FAIL  src/test/attendance-leave-session.test.tsx > 月报已打开调休转入时'切换账号'，旧调休和假别清除",
+        " FAIL  src/test/attendance-leave-session.test.tsx > 月报已打开调休转入时'收回请假查看权限'，旧调休和假别清除"
+      ],
+      "files_passed": 10,
+      "tests_passed": 104
+    },
+    {
+      "job": "report-dialog-4cd95dee-api-r1",
+      "revision": "4cd95deeecbe27fc909c21a8ef5315a178d3a6b2",
+      "source_manifest_sha256": "186b69c96c6c50e71f09d9436094bde38bfe696abcad52ceade636d5caf59a36",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "6a0656aeaa1fa006a0c3e4d2f77bfbdb3238ebec678f4aded1e65755062d2cad",
+      "audit_sha256": "6194a71985a86cba917a16965223d19b127209c59a7493410364c58ca9322020",
+      "report_sha256": "923e846d0dc0c8f2687d6c84eed1d73cae5efaf65c57df11f305fca457a5f9b3",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:c91970e25898696e6591ccda56175c79774b4974be5e31ad62def257204f08f1",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        31,
+        31
+      ],
+      "files": [
+        "test_attendance_waiting_read_access.py",
+        "test_financial_read_real_role_matrix.py::test_locked_wage_read_rechecks_login_after_wait",
+        "test_login_user_waiting_logout.py",
+        "test_salary_actor_department_waiting_access.py",
+        "test_attendance_monthly_leave_permissions.py",
+        "test_attendance_core_read_roles.py::test_legacy_compensatory_record_follows_leave_permissions",
+        "test_attendance_core_read_roles.py::test_daily_leave_detail_requires_distinct_permission_and_current_employee_scope",
+        "test_sick_leave_payroll_flow.py::test_approved_half_day_only_adds_or_deducts_reviewed_difference_and_locks_once"
+      ],
+      "empty_database_upgrade_0117_to_0118_and_back_then_head": true,
+      "source_files": 1265,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "report-dialog-4cd95dee-web-r1",
+      "revision": "4cd95deeecbe27fc909c21a8ef5315a178d3a6b2",
+      "source_manifest_sha256": "186b69c96c6c50e71f09d9436094bde38bfe696abcad52ceade636d5caf59a36",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "f4481e7a8918e973d9e6621083a58929da67e5b5235e50ce4382a38d39eb1549",
+      "audit_sha256": "5036d0462a986c330f28cc069c7475f25f56fe4f139030ed4085efa2f1fd06bc",
+      "status": "NEEDS-FIX",
+      "failures": [
+        " FAIL  src/test/attendance-leave-session.test.tsx > 月报已打开调休转入时'切换账号'，旧调休和假别清除",
+        " FAIL  src/test/attendance-leave-session.test.tsx > 月报已打开调休转入时'收回请假查看权限'，旧调休和假别清除"
+      ],
+      "files_passed": 9,
+      "tests_passed": 70
+    },
+    {
+      "job": "report-dialog-6115c318-api-r1",
+      "revision": "6115c3180c21cf2ce39471a33c5071a3de553618",
+      "source_manifest_sha256": "d2cf04d935342013805763d7092820b5ef2115401adc06bc2c6897e42381980e",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "3a7a501be87ea3996e8bd262c245822be850b8f52878432aeea02cdbfb613eca",
+      "audit_sha256": "86bbe030d8c63ead9fa3a0b95a69cc28de985c4793d1de3b1d54c2f51c354997",
+      "report_sha256": "1984fca888eb22f96019bebcee0d48cac6b834b759c5e7d83e6cd60b364ca216",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:6d74e0e66edb337135a21d6fad84d601f580a66f57c8d7615d16bb21764ee544",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        31,
+        31
+      ],
+      "files": [
+        "test_attendance_waiting_read_access.py",
+        "test_financial_read_real_role_matrix.py::test_locked_wage_read_rechecks_login_after_wait",
+        "test_login_user_waiting_logout.py",
+        "test_salary_actor_department_waiting_access.py",
+        "test_attendance_monthly_leave_permissions.py",
+        "test_attendance_core_read_roles.py::test_legacy_compensatory_record_follows_leave_permissions",
+        "test_attendance_core_read_roles.py::test_daily_leave_detail_requires_distinct_permission_and_current_employee_scope",
+        "test_sick_leave_payroll_flow.py::test_approved_half_day_only_adds_or_deducts_reviewed_difference_and_locks_once"
+      ],
+      "empty_database_upgrade_0117_to_0118_and_back_then_head": true,
+      "source_files": 1265,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "report-dialog-6115c318-web-r1",
+      "revision": "6115c3180c21cf2ce39471a33c5071a3de553618",
+      "source_manifest_sha256": "d2cf04d935342013805763d7092820b5ef2115401adc06bc2c6897e42381980e",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "0bc43f6954d2ee1f004bb2ff3af6fa8f56ab8927c6127b239a675fd4e7828208",
+      "audit_sha256": "a66377b183244286abd974e6f0fd6521c9db0b17e5af5475c44a018f80031c18",
+      "report_sha256": "38ac56f6d273e48d27523c49b9631f79e93c792edf3a486aea67297fb003c006",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/attendance-records-pagination.test.tsx": 36,
+        "src/test/attendance-leave-session.test.tsx": 8,
+        "src/test/payroll-documents-transport.test.ts": 4,
+        "src/test/attendance-monthly-leave-permission.test.tsx": 3,
+        "src/test/session-change.test.ts": 7,
+        "src/test/attendance-access-current-user.test.tsx": 8,
+        "src/test/comp-credit-expiration-report.test.tsx": 1,
+        "src/test/login-security.test.tsx": 3,
+        "src/test/login-page.test.tsx": 1,
+        "src/test/login-error-message.test.ts": 1
+      },
+      "total_tests": 72,
+      "builder_image": "sha256:695f5ffe20373a4ba927beafac6f5ae400a0ec5e724013b2b7ab8e4773febc37",
+      "runtime_image": "sha256:943aa4c752721deb94f80f9e39f9ce8c7774105d1ee9592f35ec3a821c8cfa52",
+      "source_files": 1265,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    }
+  ],
+  "targets": {
+    "api": [
+      "test_attendance_waiting_read_access.py",
+      "test_financial_read_real_role_matrix.py::test_locked_wage_read_rechecks_login_after_wait",
+      "test_login_user_waiting_logout.py",
+      "test_salary_actor_department_waiting_access.py",
+      "test_attendance_monthly_leave_permissions.py",
+      "test_attendance_core_read_roles.py::test_legacy_compensatory_record_follows_leave_permissions",
+      "test_attendance_core_read_roles.py::test_daily_leave_detail_requires_distinct_permission_and_current_employee_scope",
+      "test_sick_leave_payroll_flow.py::test_approved_half_day_only_adds_or_deducts_reviewed_difference_and_locks_once"
+    ],
+    "web": [
+      "src/test/attendance-leave-session.test.tsx",
+      "src/test/session-change.test.ts",
+      "src/test/comp-credit-expiration-report.test.tsx",
+      "src/test/payroll-documents-transport.test.ts",
+      "src/test/attendance-monthly-leave-permission.test.tsx",
+      "src/test/login-security.test.tsx",
+      "src/test/login-error-message.test.ts",
+      "src/test/attendance-access-current-user.test.tsx",
+      "src/test/login-page.test.tsx",
+      "src/test/attendance-records-pagination.test.tsx"
+    ]
+  },
+  "routeGuard": {
+    "revision": "6115c3180c21cf2ce39471a33c5071a3de553618",
+    "manifest": "d2cf04d935342013805763d7092820b5ef2115401adc06bc2c6897e42381980e",
+    "image": "sha256:6d74e0e66edb337135a21d6fad84d601f580a66f57c8d7615d16bb21764ee544",
+    "scope": "只统计程序登记的业务操作和共同的权限检查，未向入口发请求，不能据此判断每种角色都通过。",
+    "total": 455,
+    "methods": {
+      "POST": 193,
+      "GET": 213,
+      "PATCH": 6,
+      "PUT": 31,
+      "DELETE": 12
+    },
+    "protected_reads_by_group": {
+      "departments": 1,
+      "employees": 2,
+      "staff-options": 1,
+      "attendance": 77,
+      "hr": 23,
+      "my": 31,
+      "payroll": 41,
+      "insurance": 4,
+      "training": 12,
+      "performance": 2,
+      "rbac": 8,
+      "flow": 8,
+      "leave-proofs": 1
+    },
+    "reads_with_second_login_check": 211,
+    "outside_principal_dependency": [
+      "GET /api/v1/auth/me",
+      "GET /api/v1/auth/password-policy",
+      "POST /api/v1/auth/change-password",
+      "POST /api/v1/auth/login",
+      "POST /api/v1/auth/logout",
+      "POST /api/v1/external/v1/attendance/import/punches"
+    ],
+    "ordered_route_list_sha256": "9d192e98085b732fee0be116857707094f9bac75a6837a35e45e639f7adf03dd"
+  },
+  "roleSummary": {
+    "job": "report-dialog-6115c318-api-r1",
+    "revision": "6115c3180c21cf2ce39471a33c5071a3de553618",
+    "source_manifest_sha256": "d2cf04d935342013805763d7092820b5ef2115401adc06bc2c6897e42381980e",
+    "scripts": {
+      "verify-role-results.py": "875a681180cd1308b01acea667ca519b37494f93d632f90c2734b8698cf87c0a",
+      "read-role-results.py": "b9f9e373d193d7aaa04eff283ae49115eae001e118949596be3f999d4c717fdc",
+      "compare-role-results.py": "1ae47cde43edec8b7ac13c56ddb87286b1c815b7fe433fdc5fa1a870f9966a31"
+    },
+    "targeted_summary": {
+      "total": 455,
+      "accepted": 10,
+      "forbidden": 3,
+      "both": 3,
+      "accepted_only": 7,
+      "forbidden_only": 0,
+      "missing_success": 445,
+      "missing_forbidden": 452,
+      "unobserved": 429,
+      "differing": 0
+    },
+    "tests_each_mode": [
+      31,
+      31
+    ],
+    "simulated_full_format_only": true,
+    "rejected": {
+      "api-audit.json": "整套后台报告指纹与终态记录不符",
+      "api-tests.json": "整套后台报告指纹与终态记录不符",
+      "api-full.log": "整套原日志指纹与终态记录不符",
+      "one_mode": "原日志缺少两种设置，或设置顺序不符",
+      "duplicate": "production 有重复的操作记录",
+      "failed": "development 缺少唯一的通过终态，或通过数量与原报告不同",
+      "no_roles": "development 缺少角色汇总，或操作数量与原记录不符",
+      "running": "整套检查未正常通过并完成清理"
+    }
+  },
+  "upgrade": {
+    "migration-0116-0118-verification": {
+      "status": "PASS",
+      "databases": {
+        "restorecheck": {
+          "schemes_with_preserved_default": 1,
+          "hours_column_and_guard_checked": true,
+          "source_schema": "0115_preserve_tax_history",
+          "intermediate_schema": "0116_declaration_exports",
+          "target_schema": "0118_scheme_daily_hours",
+          "original_business_tables_unchanged": 180,
+          "original_business_rows_unchanged": 697,
+          "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+          "declaration_rows_at_0116": 0,
+          "declaration_rows_at_0117": 0,
+          "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+          "original_annual_plan_rows": 0,
+          "original_annual_plan_prior_reviews_non_null": 0,
+          "payroll_tax_generations_preserved": 0
+        },
+        "restorecheck_history": {
+          "schemes_with_preserved_default": 1,
+          "hours_column_and_guard_checked": true,
+          "source_schema": "0115_preserve_tax_history",
+          "intermediate_schema": "0116_declaration_exports",
+          "target_schema": "0118_scheme_daily_hours",
+          "original_business_tables_unchanged": 180,
+          "original_business_rows_unchanged": 709,
+          "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+          "declaration_rows_at_0116": 0,
+          "declaration_rows_at_0117": 0,
+          "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+          "original_annual_plan_rows": 1,
+          "original_annual_plan_prior_reviews_non_null": 0,
+          "payroll_tax_generations_preserved": 2
+        }
+      }
+    },
+    "cleanup": {
+      "status": "PASS",
+      "temporary_resources_cleaned": true,
+      "temporary_secret_files_removed": true,
+      "formal_state_unchanged": true,
+      "only_rehearsal_labelled_resources_removed": true
+    },
+    "terminal": {
+      "status": "PASS",
+      "failure_type": null,
+      "migration_verified": true,
+      "expected_final_schema": "0118_scheme_daily_hours",
+      "retained_source_backup": true,
+      "source_backup_verification_sha256": "43626003e90acae099910d1331ae1e6589ffd835e62a0ed8a2c780f31b789020",
+      "migration_runner_sha256": "cf82186d31a0ded4c8c1fc40bf846e8f376a5547d0a9310848754a531d71b618",
+      "no_formal_release": true,
+      "migration_only": true
+    },
+    "synthetic-annual-plan-0117-verification": {
+      "committed_synthetic_plans": 1,
+      "non_signature_marker_confirmed": true,
+      "synthetic_actor_disabled_and_has_no_roles": true,
+      "existing_annual_plan_rows": 0,
+      "annual_plan_rows_before_0116": 1,
+      "existing_rows_and_sequences_unchanged": true,
+      "base_database_rows_unchanged": true,
+      "status": "PASS",
+      "target_schema": "0118_scheme_daily_hours",
+      "synthetic_plan_old_columns_preserved": true,
+      "synthetic_plan_prior_reviews_sql_null": true,
+      "existing_plans_and_payroll_rows_preserved": true
+    },
+    "job": "isolated-0091-to-0118-6115c318-r2",
+    "runner_exit": 0,
+    "revision": "6115c3180c21cf2ce39471a33c5071a3de553618",
+    "source_manifest_sha256": "d2cf04d935342013805763d7092820b5ef2115401adc06bc2c6897e42381980e",
+    "reports": {
+      "bank-key-verification.json": "d1fd102f4b006ab1a1c5053f80b6444e11ae8d93baf76699a1dbfe802b87ea4b",
+      "candidate-readback.json": "a12df28196a88f894da7385f10915b50102cdaa8ef3c964f8126e204fcc8c5ba",
+      "cleanup.json": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+      "migration-0116-0118-verification.json": "878647298c25e58876ab3cd95a1f10f4b92607b7843da650cc2882e49c7c30dc",
+      "migration-head-0115.json": "8e2308360315bc892f341f22384f4c5962e8fd33fe19cc53d2a36e02997f85a7",
+      "migration-head.json": "290b4d954ed19eacfd6297e0cd7b961566baf96b02d79942ddc3d5ca391ae064",
+      "migration-verification-0115.json": "3e96fd5975fc090c1d0beacc452fe2728ae66e370d941eba066627d4cf82803e",
+      "migration-verification.json": "4295d3608f034ffe0bf86ec90806a264d372d42edfab17f47a169f4eed0609fe",
+      "payroll-detail-baseline-counts.json": "37df5d8886b2dbf6b8c12a30a79771020667dc78d798911c0075a186bfd74f07",
+      "payroll-relock-isolated-probe.json": "d629afd6019505e476332b33ef3b2c3a2abbf0c3b5804c52ab341274bbe7a123",
+      "payroll-revision-isolated-probe.json": "2a0ccafc912afeca5ad946581c13670f54aaca5d73819f031286c95e48e29c22",
+      "phase.json": "691db83adc042e2bfcc999a45122fb0aaab63ad31c7c3a5fc855c17ce414498b",
+      "populated-tax-history-0114-baseline.json": "ae7db20a1c8f4a1a112a9d9dc5ab437293beead69aaca63063107ff40c458c4a",
+      "populated-tax-history-0115-migration.json": "0beab4c3d1bf0f93fb6ce7209feeee6af4189c42cf941ae498d46aabdd8182b4",
+      "populated-tax-history-0115-verification.json": "05958a40048cad4d49888276bf13c30fa22e77e54f63b095ea450113884e82ac",
+      "synthetic-annual-plan-0115-baseline.json": "78ef6e52cb28fe14a3e1bcebb2b75a42d23291409d1cef52517791019cd673cb",
+      "synthetic-annual-plan-0117-verification.json": "1f5261deed277d9ffee48ed5af8e832dc10c7b5a93d5aeff4540904533a22e27",
+      "terminal.json": "b617306e86e81c4c743bbde62d3961bd95c321a81ddaa701d3a3c6b03b3f4fb1"
+    }
+  },
+  "priorUpgrades": [
+    {
+      "migration-0116-0118-verification": {
+        "status": "PASS",
+        "databases": {
+          "restorecheck": {
+            "schemes_with_preserved_default": 1,
+            "hours_column_and_guard_checked": true,
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0118_scheme_daily_hours",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 697,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 0,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 0
+          },
+          "restorecheck_history": {
+            "schemes_with_preserved_default": 1,
+            "hours_column_and_guard_checked": true,
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0118_scheme_daily_hours",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 709,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 1,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 2
+          }
+        }
+      },
+      "cleanup": {
+        "status": "PASS",
+        "temporary_resources_cleaned": true,
+        "temporary_secret_files_removed": true,
+        "formal_state_unchanged": true,
+        "only_rehearsal_labelled_resources_removed": true
+      },
+      "terminal": {
+        "status": "PASS",
+        "failure_type": null,
+        "migration_verified": true,
+        "expected_final_schema": "0118_scheme_daily_hours",
+        "retained_source_backup": true,
+        "source_backup_verification_sha256": "43626003e90acae099910d1331ae1e6589ffd835e62a0ed8a2c780f31b789020",
+        "migration_runner_sha256": "376cddb4213fcebccaacc929766ed4fd220af5c7105fd6a56459c176369ade46",
+        "no_formal_release": true,
+        "migration_only": true
+      },
+      "synthetic-annual-plan-0117-verification": {
+        "committed_synthetic_plans": 1,
+        "non_signature_marker_confirmed": true,
+        "synthetic_actor_disabled_and_has_no_roles": true,
+        "existing_annual_plan_rows": 0,
+        "annual_plan_rows_before_0116": 1,
+        "existing_rows_and_sequences_unchanged": true,
+        "base_database_rows_unchanged": true,
+        "status": "PASS",
+        "target_schema": "0118_scheme_daily_hours",
+        "synthetic_plan_old_columns_preserved": true,
+        "synthetic_plan_prior_reviews_sql_null": true,
+        "existing_plans_and_payroll_rows_preserved": true
+      },
+      "job": "isolated-0091-to-0118-0b4d4bde-r2",
+      "runner_exit": 0,
+      "revision": "0b4d4bdef6b8871ea9b8a3f71acc4c36cba86b35",
+      "source_manifest_sha256": "af6744b624ef7455127d5305f44dd0dc5502661c2b3aed000d2b835bb2b9e134",
+      "reports": {
+        "bank-key-verification.json": "d1fd102f4b006ab1a1c5053f80b6444e11ae8d93baf76699a1dbfe802b87ea4b",
+        "candidate-readback.json": "1455cb2093bcdc47d0169dbabaab943ea5fe1a4a6d2a64ba81af85498eb352d3",
+        "cleanup.json": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+        "migration-0116-0118-verification.json": "878647298c25e58876ab3cd95a1f10f4b92607b7843da650cc2882e49c7c30dc",
+        "migration-head-0115.json": "8e2308360315bc892f341f22384f4c5962e8fd33fe19cc53d2a36e02997f85a7",
+        "migration-head.json": "290b4d954ed19eacfd6297e0cd7b961566baf96b02d79942ddc3d5ca391ae064",
+        "migration-verification-0115.json": "a78ee8c37e05b6a29e81a77588ea7f567f61c645bbc51dfdcea75f6b405fa4e3",
+        "migration-verification.json": "aa774b4c1aef060eeb46fd1322b1a4adc84261cfe2bdcc2dcf3bd296befbaf6a",
+        "payroll-detail-baseline-counts.json": "37df5d8886b2dbf6b8c12a30a79771020667dc78d798911c0075a186bfd74f07",
+        "payroll-relock-isolated-probe.json": "d629afd6019505e476332b33ef3b2c3a2abbf0c3b5804c52ab341274bbe7a123",
+        "payroll-revision-isolated-probe.json": "2a0ccafc912afeca5ad946581c13670f54aaca5d73819f031286c95e48e29c22",
+        "phase.json": "35098618a4c9cc350d15b0b892d30c8d738a39bfc260638d0baf244626c3942f",
+        "populated-tax-history-0114-baseline.json": "ae7db20a1c8f4a1a112a9d9dc5ab437293beead69aaca63063107ff40c458c4a",
+        "populated-tax-history-0115-migration.json": "0beab4c3d1bf0f93fb6ce7209feeee6af4189c42cf941ae498d46aabdd8182b4",
+        "populated-tax-history-0115-verification.json": "05958a40048cad4d49888276bf13c30fa22e77e54f63b095ea450113884e82ac",
+        "synthetic-annual-plan-0115-baseline.json": "78ef6e52cb28fe14a3e1bcebb2b75a42d23291409d1cef52517791019cd673cb",
+        "synthetic-annual-plan-0117-verification.json": "1f5261deed277d9ffee48ed5af8e832dc10c7b5a93d5aeff4540904533a22e27",
+        "terminal.json": "906ca0e388aa78706eec42ababed6785919a3f84f64960882ecdd15582388c28"
+      }
+    },
+    {
+      "migration-0116-0118-verification": {
+        "status": "PASS",
+        "databases": {
+          "restorecheck": {
+            "schemes_with_preserved_default": 1,
+            "hours_column_and_guard_checked": true,
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0118_scheme_daily_hours",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 697,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 0,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 0
+          },
+          "restorecheck_history": {
+            "schemes_with_preserved_default": 1,
+            "hours_column_and_guard_checked": true,
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0118_scheme_daily_hours",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 709,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 1,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 2
+          }
+        }
+      },
+      "cleanup": {
+        "status": "PASS",
+        "temporary_resources_cleaned": true,
+        "temporary_secret_files_removed": true,
+        "formal_state_unchanged": true,
+        "only_rehearsal_labelled_resources_removed": true
+      },
+      "terminal": {
+        "status": "PASS",
+        "failure_type": null,
+        "migration_verified": true,
+        "expected_final_schema": "0118_scheme_daily_hours",
+        "retained_source_backup": true,
+        "source_backup_verification_sha256": "43626003e90acae099910d1331ae1e6589ffd835e62a0ed8a2c780f31b789020",
+        "migration_runner_sha256": "1a90ef9fb7fdba0d155d1095b8bc0cb7dd38f8abc920ca72a7a8d83fc8092e0c",
+        "no_formal_release": true,
+        "migration_only": true
+      },
+      "synthetic-annual-plan-0117-verification": {
+        "committed_synthetic_plans": 1,
+        "non_signature_marker_confirmed": true,
+        "synthetic_actor_disabled_and_has_no_roles": true,
+        "existing_annual_plan_rows": 0,
+        "annual_plan_rows_before_0116": 1,
+        "existing_rows_and_sequences_unchanged": true,
+        "base_database_rows_unchanged": true,
+        "status": "PASS",
+        "target_schema": "0118_scheme_daily_hours",
+        "synthetic_plan_old_columns_preserved": true,
+        "synthetic_plan_prior_reviews_sql_null": true,
+        "existing_plans_and_payroll_rows_preserved": true
+      },
+      "job": "isolated-0091-to-0118-4cd95dee-r2",
+      "runner_exit": 0,
+      "revision": "4cd95deeecbe27fc909c21a8ef5315a178d3a6b2",
+      "source_manifest_sha256": "186b69c96c6c50e71f09d9436094bde38bfe696abcad52ceade636d5caf59a36",
+      "reports": {
+        "bank-key-verification.json": "d1fd102f4b006ab1a1c5053f80b6444e11ae8d93baf76699a1dbfe802b87ea4b",
+        "candidate-readback.json": "4a4e413b9374beeac850407a93f09cf985c867b138dbecbbd343b66e81619b4d",
+        "cleanup.json": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+        "migration-0116-0118-verification.json": "878647298c25e58876ab3cd95a1f10f4b92607b7843da650cc2882e49c7c30dc",
+        "migration-head-0115.json": "8e2308360315bc892f341f22384f4c5962e8fd33fe19cc53d2a36e02997f85a7",
+        "migration-head.json": "290b4d954ed19eacfd6297e0cd7b961566baf96b02d79942ddc3d5ca391ae064",
+        "migration-verification-0115.json": "aed7809cf8942a57744decb4e256b071524d671c5287399de3bf3b98a63d6340",
+        "migration-verification.json": "22b14a304afd952d12ec46b321ee0906aa41abb24613f5ce5b72eddec9d19adf",
+        "payroll-detail-baseline-counts.json": "37df5d8886b2dbf6b8c12a30a79771020667dc78d798911c0075a186bfd74f07",
+        "payroll-relock-isolated-probe.json": "d629afd6019505e476332b33ef3b2c3a2abbf0c3b5804c52ab341274bbe7a123",
+        "payroll-revision-isolated-probe.json": "2a0ccafc912afeca5ad946581c13670f54aaca5d73819f031286c95e48e29c22",
+        "phase.json": "0ef29b9b918ddf407991f53252c55f9ac0217f1b8c53d2067a51b4108bf4b0f6",
+        "populated-tax-history-0114-baseline.json": "ae7db20a1c8f4a1a112a9d9dc5ab437293beead69aaca63063107ff40c458c4a",
+        "populated-tax-history-0115-migration.json": "0beab4c3d1bf0f93fb6ce7209feeee6af4189c42cf941ae498d46aabdd8182b4",
+        "populated-tax-history-0115-verification.json": "05958a40048cad4d49888276bf13c30fa22e77e54f63b095ea450113884e82ac",
+        "synthetic-annual-plan-0115-baseline.json": "78ef6e52cb28fe14a3e1bcebb2b75a42d23291409d1cef52517791019cd673cb",
+        "synthetic-annual-plan-0117-verification.json": "1f5261deed277d9ffee48ed5af8e832dc10c7b5a93d5aeff4540904533a22e27",
+        "terminal.json": "7d0ec02163ac1d7d6884debaa120c0fbaff20aec243b3f4f3c03f0e19f13afab"
+      }
+    }
+  ],
+  "traces": {
+    "read-wait-8dd3adcd-api-r1": {
+      "development": {
+        "daily-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "daily-permission": {
+          "before": 200,
+          "during": 200,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "FAILED"
+        },
+        "daily-scope": {
+          "before": 200,
+          "during": 200,
+          "later": [
+            401
+          ],
+          "new_role": [
+            404
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "FAILED"
+        },
+        "monthly-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200,
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "monthly-permission": {
+          "before": 200,
+          "during": 200,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "FAILED"
+        },
+        "monthly-scope": {
+          "before": 200,
+          "during": 200,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "FAILED"
+        },
+        "leave-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "leave-permission": {
+          "before": 200,
+          "during": 200,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "FAILED"
+        },
+        "leave-scope": {
+          "before": 200,
+          "during": 200,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "FAILED"
+        },
+        "compensatory-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "compensatory-permission": {
+          "before": 200,
+          "during": 200,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "FAILED"
+        },
+        "compensatory-scope": {
+          "before": 200,
+          "during": 200,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "FAILED"
+        }
+      }
+    },
+    "wage-read-wait-b6029e58-api-r1": {
+      "development": {
+        "salary-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "salary-display": {
+          "before": 200,
+          "during": 200,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "FAILED"
+        },
+        "salary-permission": {
+          "before": 200,
+          "during": 200,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "FAILED"
+        },
+        "salary-logout": {
+          "before": 200,
+          "during": 200,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "FAILED"
+        }
+      }
+    },
+    "final-read-auth-897b9a5b-api-r1": {
+      "development": {
+        "daily-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "daily-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "daily-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            404
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200,
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "monthly-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "leave-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "compensatory-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "salary-display": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-logout": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        }
+      },
+      "production": {
+        "daily-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "daily-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "daily-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            404
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200,
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "monthly-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "leave-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "compensatory-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "salary-display": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-logout": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        }
+      }
+    },
+    "session-switch-0b4d4bde-api-r1": {
+      "development": {
+        "daily-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "daily-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "daily-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            404
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200,
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "monthly-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "leave-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "compensatory-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "salary-display": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-logout": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        }
+      },
+      "production": {
+        "daily-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "daily-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "daily-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            404
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200,
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "monthly-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "leave-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "compensatory-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "salary-display": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-logout": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        }
+      }
+    },
+    "report-dialog-4cd95dee-api-r1": {
+      "development": {
+        "daily-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "daily-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "daily-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            404
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200,
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "monthly-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "leave-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "compensatory-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "salary-display": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-logout": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        }
+      },
+      "production": {
+        "daily-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "daily-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "daily-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            404
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200,
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "monthly-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "leave-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "compensatory-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "salary-display": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-logout": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        }
+      }
+    },
+    "report-dialog-6115c318-api-r1": {
+      "development": {
+        "daily-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "daily-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "daily-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            404
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200,
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "monthly-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "leave-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "compensatory-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "salary-display": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-logout": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        }
+      },
+      "production": {
+        "daily-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "daily-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "daily-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            404
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200,
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "monthly-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "monthly-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200,
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "leave-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "leave-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "compensatory-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "compensatory-scope": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-none": {
+          "before": 200,
+          "during": 200,
+          "later": [],
+          "new_role": [],
+          "administrator": [
+            200
+          ],
+          "outcome": "PASSED"
+        },
+        "salary-display": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-permission": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            403
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        },
+        "salary-logout": {
+          "before": 200,
+          "during": 401,
+          "later": [
+            401
+          ],
+          "new_role": [
+            200
+          ],
+          "administrator": [
+            200
+          ],
+          "changed": 200,
+          "outcome": "PASSED"
+        }
+      }
+    }
+  },
+  "queue": {
+    "when_utc": "2026-12-12T19:41:02.254979+00:00",
+    "older": {
+      "job": "combined-f831c88a-r1",
+      "status": "FAIL",
+      "rc": 1,
+      "cleaned": true,
+      "stage": "api-full",
+      "revision": "f831c88acbd98cef4db2858622d80933f8644857",
+      "manifest": "edeb21e010f68901b299662bba524590059b510b00825c45cb320f59ed4f8c16",
+      "finished_at": "2026-12-12T19:31:37.156175+00:00",
+      "report_sha256": "5bbc9b7c5c99fd60ce77a553b77e12599d8cfde65d9d58785bca9bf3d8f92964",
+      "log_sha256": "ea3f2f1d995ad82db99b1d596f146d7b50b777613da087693d7186247013e3a7",
+      "first_mode_passed": 4934,
+      "first_mode_failed": 2,
+      "failed_cases": [
+        "tests/test_login_user_waiting_logout.py::test_salary_login_rechecks_logout_after_actor_user_wait[annual-plan-none]",
+        "tests/test_salary_actor_department_waiting_access.py::test_salary_writes_use_current_actor_department_after_target_wait[none-annual_plan]"
+      ],
+      "difference": "prior_reviews=None"
+    },
+    "intermediate": {
+      "job": "combined-4cd95dee-r1",
+      "started": false,
+      "stop": "SPECIALTY_INCOMPLETE"
+    },
+    "current": {
+      "job": "combined-6115c318-r1",
+      "pid": 2172416,
+      "active": true,
+      "started": true,
+      "stopped": false,
+      "exit": false,
+      "manifest": "d2cf04d935342013805763d7092820b5ef2115401adc06bc2c6897e42381980e",
+      "queue_sha256": "e30fa95c8628f701e5c8200fac89b30914176c1abdf80ba3d03224644034f199",
+      "package_sha256": "35db2fea11e1ed3c6bf8ddb3ce28b5c6d942d665bad964448b31bb3c9a920b02"
+    }
+  },
+  "previousQueue": [
+    {
+      "older_running": {
+        "job": "combined-f831c88a-r1",
+        "runner_pid": 686802,
+        "manifest": "edeb21e010f68901b299662bba524590059b510b00825c45cb320f59ed4f8c16",
+        "exit": false,
+        "started": true,
+        "percent": 93,
+        "failedMarkers": 2,
+        "errorMarkers": 0
+      },
+      "removed_before_start": {
+        "status": "REMOVED_BEFORE_FULL_START",
+        "replacement": "combined-0b4d4bde-r1",
+        "retained": true,
+        "utc": "2026-12-12T19:18:03Z"
+      },
+      "removed": "combined-eda3f04e-r1",
+      "waiting": {
+        "job": "combined-0b4d4bde-r1",
+        "runner_pid": 2035589,
+        "manifest": "af6744b624ef7455127d5305f44dd0dc5502661c2b3aed000d2b835bb2b9e134",
+        "exit": false,
+        "started": false
+      },
+      "queue_sha256": "688c7730f1540ae61b3621518e9d5ebc46c6f45979d07224eca044e61c51af0c",
+      "package_sha256": "f42d6de9fc8bb3acbb002caf1bc0494a5afeff200a7793240cbdae968289987a"
+    },
+    {
+      "older_running": {
+        "job": "combined-f831c88a-r1",
+        "runner_pid": 686802,
+        "manifest": "edeb21e010f68901b299662bba524590059b510b00825c45cb320f59ed4f8c16",
+        "exit": false,
+        "started": true,
+        "percent": 96,
+        "failedMarkers": 2,
+        "errorMarkers": 0
+      },
+      "removed_before_start": {
+        "status": "REMOVED_BEFORE_FULL_START",
+        "replacement": "combined-4cd95dee-r1",
+        "retained": true,
+        "utc": "2026-12-12T19:24:10Z"
+      },
+      "removed": "combined-0b4d4bde-r1",
+      "waiting": {
+        "job": "combined-4cd95dee-r1",
+        "runner_pid": 2085045,
+        "manifest": "186b69c96c6c50e71f09d9436094bde38bfe696abcad52ceade636d5caf59a36",
+        "exit": false,
+        "started": false
+      },
+      "queue_sha256": "0d5f34bfd36e4b48c92598c99e44a0443e1dca643afc7e7cd213d058c293c960",
+      "package_sha256": "1354bddca5d294ba68a4c2f840d7cfc3f3923771e51ecc7a0dd1f391eeec2833"
+    }
+  ],
+  "capacity": {
+    "status": "STAGED_NOT_RUN",
+    "candidate": "combined-6115c318-r1",
+    "expected_manifest": "d2cf04d935342013805763d7092820b5ef2115401adc06bc2c6897e42381980e",
+    "package_sha256": "5107acf64ac74b2c1db720108de1501606aec67dfb4aca021105536879ad7e44",
+    "preparation": "uat02-6115c318-prep-r1",
+    "verification": [
+      "hrms-portal-6115c318-prep-r1.tar.gz: OK",
+      "README.md: OK",
+      "drive.py: OK",
+      "fixture.py: OK",
+      "freeze-target.py: OK",
+      "run-baseline.py: OK",
+      "source-manifest.json: OK",
+      "source-review.json: OK",
+      "summarize.py: OK",
+      "target_config.py: OK",
+      "source-manifest.json: OK",
+      "0d3f71a9248592dee8251cc0ebd19dee29f30a810a9ff5bdabc87618514a68b1  SHA256SUMS",
+      "2026-12-12T19:34:40Z"
+    ]
+  },
+  "fixtures": [
+    {
+      "status": "PASS",
+      "scope": "SAFARI_SEED_SERVER_REHEARSAL",
+      "api_image": "sha256:6d74e0e66edb337135a21d6fad84d601f580a66f57c8d7615d16bb21764ee544",
+      "source_revision": "6115c3180c21cf2ce39471a33c5071a3de553618",
+      "manifest": "d2cf04d935342013805763d7092820b5ef2115401adc06bc2c6897e42381980e",
+      "web_or_safari_started": false,
+      "business_inputs_synthetic": true,
+      "case_stages": {
+        "payroll": {
+          "status": "PASS",
+          "script_sha256": "fa974825990a57a5fc9fb880fe73205bed068c32b05709edbdc28b61a024621f"
+        }
+      },
+      "temporary_resources_cleaned": true,
+      "job": "safari-payroll-review-6115c318-r1",
+      "runner_exit": 0,
+      "reports": {
+        "seed-rehearsal.json": "d2347ef3c18fc0e4673bb8f4b67de9db8cdb0a9d19cf4cb595b2a96c8b9c845f",
+        "scripts.tgz": "dc7388923a3955ce9f5651fc4d871b3649d25d6e72f38a303d3d7feebb4c7f00",
+        "seed.py": "fa974825990a57a5fc9fb880fe73205bed068c32b05709edbdc28b61a024621f",
+        "run.py": "904c543a4165e83b60bd82bff99be800dccb962944142042135a8643ad15e52d"
+      },
+      "synthetic": {
+        "status": "READY_FIXTURES",
+        "batch": "safari-6115c318-0118-r1",
+        "period": "2026-11",
+        "target_original": {
+          "detail_id": 1,
+          "gross": "100000.0000",
+          "tax": "6920.0000",
+          "net": "92480.0000"
+        },
+        "control_original": {
+          "detail_id": 2,
+          "gross": "80000.0000",
+          "tax": "4920.0000",
+          "net": "74480.0000"
+        },
+        "original_payslip_verified": true,
+        "scoped_payroll_verified": true,
+        "salary_independent_readback": true,
+        "employee_admin_details_rejected": true,
+        "read_only_reopen_rejected": true,
+        "reopen_revisions": 0
+      }
+    },
+    {
+      "status": "PASS",
+      "scope": "SAFARI_SEED_SERVER_REHEARSAL",
+      "api_image": "sha256:6d74e0e66edb337135a21d6fad84d601f580a66f57c8d7615d16bb21764ee544",
+      "source_revision": "6115c3180c21cf2ce39471a33c5071a3de553618",
+      "manifest": "d2cf04d935342013805763d7092820b5ef2115401adc06bc2c6897e42381980e",
+      "web_or_safari_started": false,
+      "business_inputs_synthetic": true,
+      "case_stages": {
+        "attendance": {
+          "status": "PASS",
+          "script_sha256": "904a355c042731ff8bbc7915587d066bc6a37643f1f59a86b01b95c7c2a3deff"
+        }
+      },
+      "temporary_resources_cleaned": true,
+      "job": "safari-attendance-review-6115c318-r1",
+      "runner_exit": 0,
+      "reports": {
+        "seed-rehearsal.json": "b342b493182052c1dac786b3837f44372ee388438d5c8d47301c2f6cade7cb7e",
+        "scripts.tgz": "e297904b039c7cdb1ecb358a42145aa5ac93259eb2f03b87f471f5e4a15cebd0",
+        "seed.py": "904a355c042731ff8bbc7915587d066bc6a37643f1f59a86b01b95c7c2a3deff",
+        "run.py": "ec56f078e8f3d5777bce6fb7fae8c5c35733d1bb2c42a41d018621dc338c0d5f"
+      },
+      "synthetic": {
+        "status": "READY_FIXTURES",
+        "batch": "safari-6115c318-0118-r1",
+        "period": "2026-09",
+        "locked_day": "2026-09-28",
+        "detail_day": "2026-09-30",
+        "credited_minutes": 120,
+        "daily_totals": {
+          "actual_minutes": 480,
+          "leave_minutes": 60,
+          "is_missing_punch": false,
+          "is_absent": false
+        },
+        "month_totals": {
+          "should_come_days": 3,
+          "actual_days": 3,
+          "absent_days": 0,
+          "missing_punch_days": 0
+        }
+      }
+    },
+    {
+      "status": "PASS",
+      "scope": "SAFARI_SEED_SERVER_REHEARSAL",
+      "api_image": "sha256:6d74e0e66edb337135a21d6fad84d601f580a66f57c8d7615d16bb21764ee544",
+      "source_revision": "6115c3180c21cf2ce39471a33c5071a3de553618",
+      "manifest": "d2cf04d935342013805763d7092820b5ef2115401adc06bc2c6897e42381980e",
+      "web_or_safari_started": false,
+      "business_inputs_synthetic": true,
+      "case_stages": {
+        "attendance": {
+          "status": "PASS",
+          "script_sha256": "06ffc541d61a19e21c9344c79ff5e66fac00007c2c395d97740b78ec61f27b6e"
+        }
+      },
+      "temporary_resources_cleaned": true,
+      "job": "safari-attendance-review-6115c318-r2",
+      "runner_exit": 0,
+      "reports": {
+        "seed-rehearsal.json": "f67f91bf0cd9315836f1bc8e48d4c8cfae06cd63e6e6883496741ca8f2afa649",
+        "scripts.tgz": "df73c6f4053180d00416dfae7d0add115a550e68f7378aa6a87c107bdf12335f",
+        "seed.py": "06ffc541d61a19e21c9344c79ff5e66fac00007c2c395d97740b78ec61f27b6e",
+        "run.py": "2cad14ba6416bbb0e66b96f3b32834a4169b000e74a2d93191e486a956d88d31"
+      },
+      "synthetic": {
+        "status": "READY_FIXTURES",
+        "batch": "safari-6115c318-0118-r2",
+        "period": "2026-09",
+        "locked_day": "2026-09-28",
+        "detail_day": "2026-09-30",
+        "credited_minutes": 120,
+        "daily_totals": {
+          "actual_minutes": 480,
+          "leave_minutes": 60,
+          "is_missing_punch": false,
+          "is_absent": false
+        },
+        "month_totals": {
+          "should_come_days": 3,
+          "actual_days": 3,
+          "absent_days": 0,
+          "missing_punch_days": 0
+        },
+        "revoke_then_restore": true,
+        "independent_admin_readback": true
+      }
+    }
+  ],
+  "method": "同一账号先读原件，再等待查询。考勤有四类查询，各含保留权限、收回查看权限及缩小范围。已锁工资核对保留权限、隐藏金额、收回功能权限和退出。管理员独立登录后读回。各版单独计数。权限入口数只表示登记数量。网页检查用测试环境，不包含本机 Safari。两份演示环境分开建立，未接入日常站。",
+  "supplement": {
+    "status": "PASS",
+    "job": "annual-group-final-6115c318-r1",
+    "revision": "6115c3180c21cf2ce39471a33c5071a3de553618",
+    "source_manifest_sha256": "d2cf04d935342013805763d7092820b5ef2115401adc06bc2c6897e42381980e",
+    "api_image": "sha256:6d74e0e66edb337135a21d6fad84d601f580a66f57c8d7615d16bb21764ee544",
+    "test_sha256": "262bcb6e2662e1b98bbc1bcd80391c4100e4798e90de29593f70a1b5ec7fd29a",
+    "log_sha256": "a4678bce765de72d89217cb98f1bba8f01aecddb188ba8b65f53283a1a07ad57",
+    "supplemental": true,
+    "files_preserved": true,
+    "script_sha256": "b1339d3d3d787df440ef4fe5afb85147553b3c0a3181d6dc4ddca13b10cbee25",
+    "report_sha256": "9e79919a749f56dc39aa15dd4eff4e8a6b4949653ae0b4da92111686367dfa6c",
+    "tests_each_mode": [
+      2,
+      2
+    ],
+    "temporary_resources_cleaned": true
+  },
+  "independent_review": {
+    "status": "NEEDS-FIX",
+    "notes": "已独立核对 6115c318 工资、锁定、人员范围、换号、原表补验与升级演练。原任期确认内容非空时的迁移未覆盖。发现调动时仍可能返回旧明细，另行复现。",
+    "reviewed_evidence_sha256": "2b347266c7e7b83f0ddde2008220fe3a7547bc6638b3ada7f7cb4f09d3e21235",
+    "annual_summary_sha256": "7772688a9e0a45a55ec074e222e8af3725dc2439045ae19e215df898951a191a"
+  },
+  "department_check": {
+    "job": "transfer-read-6115c318-r1",
+    "test_sha256": "ae0c60a284b1b4bc1ab1830a886ea8faff58e46cda1ad62d593d01f9ad4e557b",
+    "log_sha256": "28fde0a9232247b5dde125388214aacf1cc4a5d7efa45d01c7ee8e215ea3ee40",
+    "runner_exit": 1,
+    "status": "NEEDS-FIX",
+    "development": {
+      "order": [
+        "before",
+        "during",
+        "later",
+        "administrator"
+      ],
+      "none": [
+        200,
+        200,
+        200,
+        200
+      ],
+      "actor": [
+        200,
+        200,
+        404,
+        200
+      ],
+      "target": [
+        200,
+        200,
+        404,
+        200
+      ]
+    }
+  }
+}
