@@ -549,3 +549,51 @@ async def test_rehire_previous_recovery_stays_outside_salary(recoverable, action
     finally:
         async with s.factory.begin() as db:
             await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
+
+
+@pytest.mark.asyncio
+async def test_reopen_after_same_month_rehire_settles_both_terms_once(annual_api):
+    """先锁离职工资，再在同一月返聘。原记录仍能查，重算只补两版差额。"""
+    from datetime import date
+    from app.models.hr import LifecycleEvent
+    from app.models.payroll import PayslipIssue, TaxLedger
+    from tests.rbac_client import patch_user
+    from tests.test_annual_payroll_api import record_yearly_pay_departure, start_new_quarterly_term
+
+    s = annual_api
+    async with clean_reopen(s):
+        try:
+            await record_yearly_pay_departure(s, date(2026, 11, 1))
+            old = await initial_lock(s)
+            assert old.gross_pay == D('6666.67') and old.si_employee + old.hf_employee == 600
+            before = await detail_view(s.b, old.id)
+            await start_new_quarterly_term(s)
+            current, reader = await reopen(s, old)
+            assert current.gross_pay == D('36666.67')
+            assert current.si_employee + current.hf_employee == 600
+            assert await detail_view(reader, old.id) == before
+            new_view = await detail_view(reader, current.id)
+            terms = [
+                dict(start='2026-11-01', end='2026-11-20', amount='6666.67'),
+                dict(start='2026-11-16', end='2026-11-30', amount='30000.00'),
+            ]
+            assert new_view['annual_explanation']['employment_terms'] == terms
+            issue = await reader.post(f'/api/v1/payroll/tasks/{old.task_id}/issue-payslips', json={})
+            assert issue.status_code == 200, issue.text
+            assert (await patch_user(s.a, s.uid, dict(employee_id=s.eid))).status_code == 200
+            worker = await role_login(s, ['portal:access'], {})
+            mine = await worker.get(f'/api/v1/payroll/my/payslips/{current.id}')
+            assert mine.status_code == 200, mine.text
+            assert mine.json()['annual_explanation']['employment_terms'] == terms
+            assert D(mine.json()['gross_pay']) == D('36666.67')
+            assert (await worker.get(f'/api/v1/payroll/my/payslips/{old.id}')).status_code in (403, 404)
+            async with s.factory() as db:
+                issues = await db.scalars(select(PayslipIssue.detail_id).where(PayslipIssue.employee_id == s.eid))
+                assert issues.all() == [current.id]
+                ledger = (await db.execute(select(TaxLedger).where(TaxLedger.employee_id == s.eid))).scalar_one()
+                assert ledger.version == 2 and ledger.months_paid == 1
+                assert ledger.cumulative_income == current.gross_pay
+                assert ledger.cumulative_special_deduction == 600
+        finally:
+            async with s.factory.begin() as db:
+                await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
