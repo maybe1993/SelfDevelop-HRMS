@@ -897,5 +897,77 @@
       "病假采用已批准的演示记录，另验申请至审批",
       "读回和核定权限分开核对，分角色待办另验"
     ]
+  },
+  "annual_reopen_initial": {
+    "job": "verified-history-f47d3d11-api-r1",
+    "revision": "f47d3d11",
+    "source_files": 1226,
+    "source_manifest_sha256": "a3ff19c82b43fc79987f91771107d6cf37e203b002e57827cf0742fe90f72878",
+    "runner_exit": 1,
+    "api_targeted_exit": 1,
+    "log_sha256": "956cc462e654544b0fb686a8cca9390e3fda585dd215d580b6ace47bdce176a7",
+    "modes": [
+      {
+        "passed": 3,
+        "failed": 1
+      },
+      null
+    ],
+    "failure": "11 月待扣款实际为 700 元，测试要求显示 700.00。按金额核对后继续检查下一月采用。"
+  },
+  "adjustment_readback_initial": {
+    "job": "verified-history-2ef04f26-web-r1",
+    "revision": "2ef04f26",
+    "source_manifest_sha256": "a8f5486070da850dec1f4d1977c0cce5b004dddc5b6f9a1afd362f3c6a2270e1",
+    "runner_exit": 1,
+    "log_sha256": "4e918d3f3526491df8ffb3ecafa6b95977a952694de158d455227dc17fe3d928",
+    "passed": 93,
+    "failed": 3,
+    "files": 9,
+    "failure": "未能按窗口名称区分工资明细和个人调整窗口，改按员工、工号、月份对应的窗口标题核对。"
+  },
+  "annual_reopen": {
+    "revision": "757f63879f9fb12c597e69b0d84e563b7759ec87",
+    "job": "verified-history-757f6387-api-r1",
+    "source_manifest_sha256": "9ab018d0465eeb0015b65944f84556c7d8e13572424c0865b262aa00f291e3d7",
+    "audit_sha256": "3f8e26d09073a9869ca1d6a9329ee86771539b660add68c14c440ab852677002",
+    "report_sha256": "cda5d3aca09c5ea30cb0a4d4fd6abc147dec910d76126dd49cb6c1140c3d53c3",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      8,
+      8
+    ],
+    "files": [
+      "test_payroll_reopen_annual.py",
+      "test_annual_repeat_relock.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1227,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "30df2a9a79a679637962dba6bf9eba5a59ab94f1f3c3c517d38a5f4f0046b1a8",
+    "review_coverage": "PASS / LIMITED-SCOPE"
+  },
+  "native_adjustments_initial": {
+    "job": "verified-history-2ef04f26-api-r1",
+    "revision": "2ef04f26",
+    "source_manifest_sha256": "a8f5486070da850dec1f4d1977c0cce5b004dddc5b6f9a1afd362f3c6a2270e1",
+    "runner_exit": 1,
+    "api_targeted_exit": 1,
+    "log_sha256": "a40172ec8b496fdd5c3316bdfb9de4225036a35a2a7e4c0459ab35dec4fa1cd8",
+    "modes": [
+      {
+        "passed": 157,
+        "failed": 1
+      },
+      null
+    ],
+    "failure": "test_annual_opening_native_sources.py:105 连续登记第二笔原调整未带入上一笔编号，实际返回 409。后续用例带入第一笔实际保存的编号。"
   }
 }
