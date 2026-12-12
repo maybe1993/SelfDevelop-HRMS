@@ -99,10 +99,12 @@ async def test_adjustments_are_separate_original_records_and_do_not_reduce_gross
     await normal_lock(s)
     initial = await read(s)
     detail_id = initial['wages'][0]['detail_id']
+    previous = 0
     for kind, amount in [('supplement', '20'), ('reversal', '-5')]:
         response = await s.a.post(f'{ROOT}/details/{detail_id}/adjustments', json=dict(
-            adjust_type=kind, amount=amount, reason='隔离原调整单分别保留'))
+            adjust_type=kind, amount=amount, reason='隔离原调整单分别保留', expected_last_adjustment_id=previous))
         assert response.status_code == 201
+        previous = response.json()['id']
     before = await sources(s)
     value = (await read(s))['wages'][0]
     assert value['snapshot']['detail']['status'] == 'adjusted'
