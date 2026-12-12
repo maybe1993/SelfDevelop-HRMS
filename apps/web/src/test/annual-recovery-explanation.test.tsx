@@ -19,6 +19,10 @@ const splitData = () => ({ period: '2026-11', concentrated_amount: '36666.67', r
     { start: '2026-11-01', end: '2026-11-20', amount: '6666.67' },
     { start: '2026-11-16', end: '2026-11-30', amount: '30000.00' },
   ] }) satisfies AnnualExplanation
+const priorAdvances = [
+  { category: 'social_insurance', amount: '531.25' },
+  { category: 'housing_fund', amount: '175.50' },
+] satisfies AnnualExplanation['prior_advances']
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 it('工资说明区分原缴费待扣和年度多发款，按原月份说明实际扣回及余额', () => {
   render(page())
@@ -78,12 +82,59 @@ it('分段工资日期异常时提示核对，保留本期合计并隐藏不完�
   expect(screen.getByText('36666.67元')).toBeInTheDocument()
 })
 
+it('原任期公司垫付和新任期待扣分开列出，原垫付金额不当作本次扣回', () => {
+  render(page({ ...data(), employment_terms: splitData().employment_terms, prior_advances: priorAdvances }))
+  const section = within(screen.getByRole('region', { name: '原任期公司垫付' }))
+  expect(section.getByText('本次未再扣款。已归还款项的原记录保留，剩余款由薪资专员另行核对。')).toBeVisible()
+  expect(section.getByRole('columnheader', { name: '原垫付金额（元）' })).toBeVisible()
+  const [, social, housing] = section.getAllByRole('row')
+  expect(within(social).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['个人社保', '531.25'])
+  expect(within(housing).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['个人公积金', '175.50'])
+  expect(screen.getByText('新任期待扣款本期扣回')).toBeVisible()
+  expect(screen.getByText('新任期待扣款剩余金额')).toBeVisible()
+  expect(screen.getByText('400.00元')).toBeVisible()
+  expect(screen.getByText('600.00元')).toBeVisible()
+  expect(section.queryByText(/400\.00|600\.00/)).not.toBeInTheDocument()
+})
+
+it('角色或服务器隐藏金额时，不显示迟到响应中的原任期垫付资料', () => {
+  const value = { ...splitData(), prior_advances: priorAdvances }
+  const view = render(page(value))
+  expect(screen.getByText('531.25')).toBeVisible()
+  for (const hiddenPage of [page(value, false), page({ ...value, concentrated_amount: '***' })]) {
+    view.rerender(hiddenPage)
+    expect(screen.getByText('年度金额和扣回说明已隐藏。')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '原任期公司垫付' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/531\.25|175\.50|本次未再扣款/)).not.toBeInTheDocument()
+  }
+})
+
+it.each([{ name: '字段缺失', prior: undefined }, { name: '空数组', prior: [] }])('原任期垫付资料为$name时，保留已有工资说明', ({ prior }) => {
+  render(page({ ...splitData(), prior_advances: prior }))
+  expect(screen.getByText('原待扣款本期扣回')).toBeVisible()
+  expect(screen.getByText('36666.67元')).toBeVisible()
+  expect(screen.queryByRole('region', { name: '原任期公司垫付' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/原任期公司垫付资料需要/)).not.toBeInTheDocument()
+})
+
+it.each([
+  { category: 'housing_fund', amount: '-175.50' },
+  { category: 'invalid_category', amount: '175.50' },
+])('原垫付资料不能核对时提示薪资专员，保留其余工资说明 %j', invalid => {
+  const advances = [...priorAdvances, invalid] as AnnualExplanation['prior_advances']
+  render(page({ ...splitData(), prior_advances: advances }))
+  expect(screen.getByText('原任期公司垫付资料需要薪资专员核对。')).toBeVisible()
+  expect(screen.getByText('36666.67元')).toBeVisible()
+  expect(screen.queryByRole('region', { name: '原任期公司垫付' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/531\.25|175\.50|invalid_category/)).not.toBeInTheDocument()
+})
+
 it('员工本人打开已发工资条时，新增扣回公式显示中文且不会确认收到', async () => {
   const slip = { payslip_id: 31, detail_id: 21, period: '2026-12', status: 'locked', issued_at: '2026-12-01T00:00:00Z', acknowledged: false,
     gross_pay: '450.00', si_employee: '500.00', hf_employee: '100.00', tax: '0.00', net_pay: '0.00', final_net_pay: '0.00' }
   vi.spyOn(api, 'get').mockImplementation(async path => {
     if (path === '/v1/payroll/my/payslips') return [slip] as never
-    if (path === '/v1/payroll/my/payslips/21') return { ...slip, annual_explanation: data(), items: [
+    if (path === '/v1/payroll/my/payslips/21') return { ...slip, annual_explanation: { ...data(), prior_advances: priorAdvances }, items: [
       { code: 'RECOVERY', name: '年度多发款本期扣回', amount: '50.00', item_type: 'deduction', formula: 'annual_overpayment_repayment' },
     ], adjustments: [] } as never
     if (path.includes('/attendance/summary')) return { period: '2026-12', summary: { worked_days: 0, absent_days: 0, missing_punch_days: 0, late_minutes: 0, early_leave_minutes: 0, ot_hours: 0 }, days: [] } as never
@@ -94,6 +145,7 @@ it('员工本人打开已发工资条时，新增扣回公式显示中文且不�
   fireEvent.click(await screen.findByRole('tab', { name: '工资条' }))
   fireEvent.click(await screen.findByRole('button', { name: /明\s*细/ }))
   await screen.findByText('年度款剩余待收')
+  expect(within(screen.getByRole('region', { name: '原任期公司垫付' })).getByText('531.25')).toBeVisible()
   expect(screen.getAllByText('年度多发款本期扣回').length).toBeGreaterThanOrEqual(2)
   expect(screen.queryByText('annual_overpayment_repayment')).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()

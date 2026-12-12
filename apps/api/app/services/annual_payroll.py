@@ -205,16 +205,20 @@ async def context(db,employee,period,items,*,reopening=None):
             raise AnnualPaymentError('年度工资记录和当前明细不一致，请先核对最近一次年度发放。')
         anchor = owner['rows'][-1]
         if owner is not state:
-            from app.models.annual_payment import AnnualBalanceEvent
+            from app.services.payroll_reopen_annual import original_advances
             from app.models.annual_recovery import AnnualRecoveryRegistration
             # 不能把原任期尚未核清的债务或收款记录改挂到返聘后的工资。
-            if (anchor.carry_balance or Decimal(anchor.basis['prior_carry'])
-                    or await db.scalar(select(AnnualBalanceEvent.id).where(AnnualBalanceEvent.anchor_id == anchor.id))
+            if (Decimal(anchor.basis['prior_carry']) or anchor.basis['sources']['context'].get('prior_advances')
                     or await db.scalar(select(AnnualRecoveryRegistration.id).where(
                         AnnualRecoveryRegistration.employee_id == employee.id,
                         AnnualRecoveryRegistration.source_id == f'annual-record:{anchor.id}'))):
                 raise AnnualPaymentError('本月原工资涉及待扣款或年度收款，请薪资专员单独核对原任期款项，再办理工资调整。')
             reopen_refs['previous_term_event'] = owner['start_event']
+            advances = original_advances(anchor.basis)
+            if advances:
+                reopen_refs['prior_advances'] = advances
+        elif anchor.basis['sources']['context'].get('prior_advances'):
+            reopen_refs['prior_advances'] = anchor.basis['sources']['context']['prior_advances']
         reopen_refs.update(reopen_anchor=anchor.id, reopen_activity=signed(dict(
             recovery=recovery, review_events=owner['review_events'])))
         state = await history(db, employee.id, year, before_detail=reopening)
@@ -515,6 +519,9 @@ def explanation(detail):
         applied=allocation['applied'],outstanding=allocation['outstanding'],
         message='本期按年度计划计入集中款。个人缴费垫付款及考勤待扣款按来源扣回，未扣余额继续保留；已锁定工资保留当时的依据。')
 
+    if src['context'].get('prior_advances'):
+        result['prior_advances'] = [dict(category=a['category'], amount=a['amount'])
+                                    for a in src['context']['prior_advances']]
     if 'employment_terms' in src['context']:
         result.update(employment_terms=src['context']['employment_terms'],
                       concentrated_amount=src['context']['annual_payment_total'])

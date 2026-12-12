@@ -27,7 +27,34 @@ def retained(proof):
     return prior, recovery
 
 
-async def effective_rows(db, rows):
+def original_advances(proof):
+    """按原工资锁定时实际垫付额列示。后续收回或减免只影响原任期余额。"""
+    pending = proof['sources']['allocation']['outstanding']
+    if any(line['period'] != proof['period'] or line['category'] not in ('social_insurance', 'housing_fund')
+           for line in pending):
+        raise AnnualPaymentError('原工资还有其他待扣款，请薪资专员先核对原任期的扣款明细。')
+    return [{k: line[k] for k in ('source_id', 'category', 'amount')} for line in pending]
+
+
+def separate_advances(ctx, current, mapping):
+    """缴费基数和当月应缴全额保留。只有原来未垫付的部分参与本次工资扣款。"""
+    excluded = {}
+    for advance in ctx.get('prior_advances', []):
+        amount = Decimal(advance['amount'])
+        matching = [line for line in current if line['category'] == advance['category']]
+        if len(matching) != 1 or not 0 < amount <= Decimal(matching[0]['amount']):
+            raise AnnualPaymentError('本月个人缴费与原任期垫付款对不上，请薪资专员核对缴费明细。')
+        line = matching[0]
+        code = mapping[line['source_id']]
+        excluded[code] = excluded.get(code, Decimal(0)) + amount
+        line['amount'] = money_text(Decimal(line['amount']) - amount)
+        # 同月同一缴费项目再次出现差额时，原垫付的收款凭据只归原项目。
+        line['source_id'] += ':rehire'
+        mapping[line['source_id']] = code
+    return excluded
+
+
+async def effective_rows(db, rows, *, archives=None):
     """保留年度登记的原编号。只为本次读取生成有效版本，不修改旧工资和收退款凭据。"""
     if not rows:
         return rows
@@ -77,7 +104,22 @@ async def effective_rows(db, rows):
                             or context['reopen_anchor'] != row.id or not context['prior_annual_parts']
                             or context['prior_annual_parts'][-1]['next_entry_id'] != current_term):
                         raise ValueError
-                elif proof['previous'] != detail.annual_payroll_basis['previous']:
+                    advances = original_advances(detail.annual_payroll_basis)
+                    if context.get('prior_advances', []) != advances:
+                        raise ValueError
+                    if advances and archives is not None:
+                        if former in archives or before_context.get('prior_advances'):
+                            raise AnnualPaymentError('同月有多次返聘垫付，请薪资专员核对各段任职和原收款。')
+                        old = detail.annual_payroll_basis
+                        sealed = SimpleNamespace(id=row.id, employee_id=employee_id, period=row.period,
+                            detail_id=detail.id, digest=old['digest'], basis=old,
+                            concentrated_amount=Decimal(old['concentrated_amount']),
+                            incurred_deductions=Decimal(old['incurred_deductions']),
+                            applied_deductions=Decimal(old['settlement']['applied']),
+                            carry_balance=Decimal(old['settlement']['carry']))
+                        archives[former] = (sealed, detail, task)
+                elif (proof['previous'] != detail.annual_payroll_basis['previous']
+                      or context.get('prior_advances') != before_context.get('prior_advances')):
                     raise ValueError
                 if (revision.original_detail_id != detail.id or next_detail.original_detail_id != detail.id
                         or revision.revision_no != detail.revision_no + 1 or next_detail.revision_no != revision.revision_no
@@ -174,15 +216,16 @@ async def project_annual(db, original, items, fields, restored, attendance, norm
                                              'input_digest','policy_id','policy_digest')})
     absence = prepare(items, fields, restored, attendance, allow_deferral=True)
     raw, current, mapping = components(items, fields, normal, token, eid, period)
+    excluded = separate_advances(ctx, current, mapping)
     incurred = sum((Decimal(r['amount']) for r in current), Decimal(0))
-    fixed = raw.deduction - incurred
+    fixed = raw.deduction - incurred - sum(excluded.values(), Decimal(0))
     prior = ctx['state']['carry'] + ctx['opening_carry']
     insurance = await insurance_token(db, eid)
     reserve = Decimal(0)
     for _ in range(60):
         available = q2(raw.gross_pay - fixed - reserve + refund)
         allocation, collected = frozen_allocations(proof_before, available, ctx['outstanding'], current)
-        deferred = {}
+        deferred = dict(excluded)
         previous, pre_tax = Decimal(0), Decimal(0)
         for entry in allocation['applied']:
             source = entry['source']
@@ -233,7 +276,9 @@ async def project_annual(db, original, items, fields, restored, attendance, norm
     events = list((await db.scalars(select(AnnualBalanceEvent).where(
         AnnualBalanceEvent.employee_id == eid, AnnualBalanceEvent.anchor_id == ctx['reopen_anchor']
     ).order_by(AnnualBalanceEvent.version))).all())
-    replay(eid, anchor, events, previous=ctx['state']['balance_state'])
+    old_sources = {line['source_id'] for line in ctx.get('prior_advances', [])}
+    replay(eid, anchor, [e for e in events if e.event['source_id'] not in old_sources],
+           previous=ctx['state']['balance_state'])
     month = sealed._month(period)
     inputs, policy = await sealed._sealed_tax_settings(db, original, month)
     entry = next(e for e in projected.sealed_year_entries if e['effective_detail_id'] == original.id)

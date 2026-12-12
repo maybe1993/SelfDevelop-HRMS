@@ -42,7 +42,7 @@ class ReviewCreate(BaseModel):
 async def state_for(db,employee,prior_period=None):
     last_pay_day(employee)  # 日期不完整时沿原待核对提示返回，不继续采用余额。
     ledger=await history(db,employee.id,datetime.now(ZoneInfo('Asia/Shanghai')).year)
-    archives = {old['rows'][-1].period: old for old in ledger['prior_terms']}
+    archives = {old['rows'][-1].period: old for old in ledger.get('balance_archives', ledger['prior_terms'])}
     if prior_period is not None:
         if prior_period not in archives:
             raise AnnualPaymentError('找不到这段任职的工资，请重新选择原任期。')
@@ -52,7 +52,6 @@ async def state_for(db,employee,prior_period=None):
             LifecycleEvent.id > ledger['start_event'], LifecycleEvent.id < ledger['end_event']
         ).order_by(LifecycleEvent.id.desc()).limit(1))
         ledger['closed_before_rehire'] = bool(exit_row and exit_row.effective_date < ledger['next_hire']
-            and (exit_row.last_pay_date or exit_row.effective_date) < ledger['next_hire']
             and prior_period >= (exit_row.last_pay_date or exit_row.effective_date).strftime('%Y-%m'))
     ledger['prior_periods'] = sorted(archives, reverse=True)
     rows=ledger['rows'];anchor=rows[-1] if rows else None
@@ -87,8 +86,8 @@ async def read(employee_id:int,request:Request,db:DbSession,principal:CurrentPri
     except (AnnualPaymentError,ValueError,KeyError,TypeError):
         raise ApiError('ANNUAL_BALANCE_REVIEW_REQUIRED','原工资或核定记录无法完整核对，请联系HR检查',409) from None
     visible=field_mode(principal,'payroll:view_amount','payroll')=='visible'
-    included = {row.id for row in ledger['rows']}
-    events = [e for e in events if e.anchor_id in included]
+    included = {row['id'] for row in ledger['review_events']}
+    events = [e for e in events if e.id in included]
     return dict(employee_id=employee_id,configuration_token=token,amounts_hidden=not visible,
         original_period=anchor.period if anchor else None,
         prior_period=prior_period, prior_periods=ledger['prior_periods'] if visible else [],
@@ -115,7 +114,7 @@ async def create(employee_id:int,payload:ReviewCreate,request:Request,db:DbSessi
         existing=next((e for e in events if e.request_key==payload.request_key),None)
         if existing:
             if (existing.event!=event or existing.effective_period!=payload.effective_period
-                    or existing.anchor_id not in {row.id for row in ledger['rows']}):
+                    or existing.id not in {row['id'] for row in ledger['review_events']}):
                 raise AnnualPaymentError('这次处理编号已采用，不能改成其他内容')
             return dict(id=existing.id,idempotent=True,message='这次处理已保存，本次没有重复减少余额。')
         if not hmac.compare_digest(token,payload.expected_configuration_token):
