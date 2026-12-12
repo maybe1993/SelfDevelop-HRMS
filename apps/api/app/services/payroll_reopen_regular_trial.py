@@ -3,14 +3,14 @@ from copy import deepcopy
 from dataclasses import dataclass
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.payroll import PayrollDetail, PayrollTask
+from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask
 from app.services import payroll_reopen_tax as sealed
 from app.services.absence_payroll import apply_taxable, configuration, prepare
 from app.services.attendance_freshness import lock_employees
-from app.services.payroll_calc import PayrollRuleError, PayrollSummary, SalaryItem, run_payroll
+from app.services.payroll_calc import PayrollRuleError, PayrollSummary, SalaryItem, piecework_item, run_payroll
 from app.services.payroll_reopen_tax_projection import PayrollTaxProjection, project_payroll_reopen_tax
 from app.services.payroll_tax_settlement import BALANCES, money_text
 from app.services.sick_leave_pay import SickLeavePayConfigError
@@ -35,10 +35,31 @@ class RegularReopenTrial:
         return self.summary.net_pay - self.original_net_pay
 
 
+async def _keep_piecework(db, original, items, fields, restored, approved):
+    """只沿用原工资已核对的计件收入。补录和改价仍走工资调整。"""
+    item = piecework_item(items)
+    old_lines = (await db.scalars(select(PayrollDetailItem).where(
+        PayrollDetailItem.detail_id == original.id,
+        func.btrim(PayrollDetailItem.formula_used, ' \t\n\r') == 'piecework_pay',
+    ).execution_options(populate_existing=True))).all()
+    inputs = [fields] if restored is None else [fields, restored]
+    if item is None and not old_lines and original.piecework_payroll_basis is None and approved is None:
+        if all(Decimal(str(values.get('piecework_pay', 0))) == 0 for values in inputs):
+            return
+    elif (item is not None and isinstance(approved, dict) and approved == original.piecework_payroll_basis
+          and approved.get('employee_id') == original.employee_id and approved.get('period') == original.period
+          and len(old_lines) == 1 and old_lines[0].item_code == item.code and old_lines[0].item_type == 'income'):
+        amount = Decimal(approved['amount'])
+        if old_lines[0].amount == amount and all(Decimal(str(values['piecework_pay'])) == amount for values in inputs):
+            return
+    raise RegularTrialError('计件项目、金额或审核记录与原工资不一致。请核对原记录，补录或更正计件工资请办工资调整。')
+
+
 async def trial_regular_payroll_reopen(
     db: AsyncSession, *, original_detail_id: int, employee_id: int, period: str,
     items: list[SalaryItem], fields: dict, attendance_snapshot: dict,
     restored_fields: dict | None, annual_context: dict | None,
+    approved_piecework: dict | None = None,
 ) -> RegularReopenTrial:
     """调用方承担授权、来源锁及来源准备。本函数只返回未加入会话的修订结果。"""
     with db.no_autoflush:
@@ -60,14 +81,21 @@ async def trial_regular_payroll_reopen(
             raise RegularTrialError(str(exc)) from None
         special_fields = ('annual_payment', 'annual_prior_repayment', 'annual_overpayment_repayment',
                           'annual_recovery_refund', 'annual_monthly_basis', 'sick_leave_adjustment',
-                          'piecework_pay', 'comprehensive_overtime_minutes')
+                          'comprehensive_overtime_minutes')
         if (annual_context is not None or original.annual_payroll_basis is not None
-                or original.piecework_payroll_basis is not None
                 or original.comprehensive_hours_basis is not None
                 or any(Decimal(str(fields.get(key, 0))) != 0 for key in special_fields)):
-            raise RegularTrialError('本次工资需单独核对年度款、病假、计件或综合工时来源。')
+            raise RegularTrialError('本次工资需单独核对年度款、病假或综合工时来源。')
         try:
-            return await _calculate(db, original, items, fields, attendance_snapshot, restored_fields)
+            await _keep_piecework(db, original, items, fields, restored_fields, approved_piecework)
+            result = await _calculate(db, original, items, fields, attendance_snapshot, restored_fields)
+            if approved_piecework is not None:
+                # 试算、保存、锁定都核对同一份审核依据，包括金额为零的记录。
+                result.draft.piecework_payroll_basis = deepcopy(approved_piecework)
+                result.calculation_basis['piecework'] = deepcopy(approved_piecework)
+            return result
+        except RegularTrialError:
+            raise
         except (KeyError, TypeError, ValueError, ArithmeticError, PayrollRuleError) as exc:
             raise RegularTrialError('工资公式、考勤扣减或封存个税资料需要核对。') from exc
 

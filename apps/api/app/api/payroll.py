@@ -1028,6 +1028,9 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
         except PieceworkError as exc:
             await db.rollback()
             from app.api.auth import ApiError
+            if reopen_original is not None:
+                raise ApiError('PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW',
+                    '无法核对原工资的计件资料。请先核对审核记录，补录或更正计件工资请办工资调整。', 409) from None
             raise ApiError('PAYROLL_PIECEWORK_REVIEW_REQUIRED', str(exc), status=409) from None
 
     # 社保与公积金分别按工资所属月份办理，全员资料齐全后才保存试算。
@@ -1143,7 +1146,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
                     result = await trial_regular_payroll_reopen(db, original_detail_id=reopen_original.id,
                         employee_id=emp.id, period=payload.period, items=calc_items, fields=fields,
                         attendance_snapshot=attendance_snapshots[emp.id], restored_fields=restored_fields,
-                        annual_context=annual_ctx)
+                        annual_context=annual_ctx, approved_piecework=piecework_basis)
                 except RegularTrialError as exc:
                     from app.api.auth import ApiError
                     raise ApiError('PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW', str(exc), 409) from None
