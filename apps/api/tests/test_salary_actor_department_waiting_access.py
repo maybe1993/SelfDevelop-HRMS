@@ -136,7 +136,9 @@ def assert_normal_save(s, operation, payload, response, before, after, salary_va
     else:
         assert row == dict(id=key, employee_id=s.people[1], year=YEAR, version=2,
             month_ratios=[dict(month=6, ratio='0.4'), dict(month=12, ratio='0.6')],
-            salary_profiles=salary_values, opening_balance=None, reason=payload['reason'], created_by=s.uid,
+            # 这位员工没有原任期待核对的计划，本次也未提交原任期确认。
+            salary_profiles=salary_values, opening_balance=None, prior_reviews=None,
+            reason=payload['reason'], created_by=s.uid,
             digest=row['digest'], created_at=row['created_at'])
         assert len(row['digest']) == 64
     expected[table][key] = row
