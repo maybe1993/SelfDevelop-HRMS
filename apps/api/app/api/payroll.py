@@ -1169,6 +1169,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
                 except RegularTrialError as exc:
                     from app.api.auth import ApiError
                     raise ApiError('PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW', str(exc), 409) from None
+                result.calculation_basis['scheme_version'] = scheme.version
                 result.draft.insurance_basis = contribution_snapshot(payload.period, contribution)
                 result.draft.attendance_period_basis = window.basis
                 result.draft.salary_rate_basis = rate_basis

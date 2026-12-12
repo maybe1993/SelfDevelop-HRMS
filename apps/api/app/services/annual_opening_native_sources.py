@@ -3,17 +3,21 @@
 内部服务：调用方须先核对真实登录、工资读取/金额许可及员工范围。
 只返回从数据库实际读取的原件，客户端不能提交月份、状态或金额替代原件。
 """
+from collections import Counter
 from copy import deepcopy
 from decimal import Decimal
 import hashlib
+from hmac import compare_digest
 import json
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 from app.models.annual_payment import AnnualPayrollRecord
-from app.models.payroll import PayrollAdjustment, PayrollDetail, PayrollDetailItem, PayrollTask
+from app.models.payroll import PayrollAdjustment, PayrollCurrentDetail, PayrollDetail, PayrollDetailItem, PayrollTask
+from app.models.payroll_reopen import PayrollReopenRevision
+from app.models.payroll_reopen_trial import PayrollReopenTrial
 from app.models.system import Employee
-from app.services.annual_payment_ledger import check_basis, checked_period
+from app.services.annual_payment_ledger import check_basis, checked_period, signed
 from app.services.annual_payment_projection import AnnualPaymentError
 from app.services.expr import ExpressionError
 from app.services.payroll_calc import collect_references
@@ -50,12 +54,16 @@ def _issue(code, message):
     return {'code': code, 'message': message}
 
 
-def _formula_items(items, task_snapshot, rule_version):
+def _formula_items(items, task_snapshot, rule_version, relock=None):
     """只分析锁定时原公式；名称、现行方案或净额不能证明年度收入。"""
     issues = []
     try:
-        rule = json.loads(task_snapshot) if isinstance(task_snapshot, str) else None
-        definitions = rule['items']
+        if relock is None:
+            rule = json.loads(task_snapshot) if isinstance(task_snapshot, str) else None
+            definitions = rule['items']
+        else:
+            definitions = relock['calculation']['items']
+            rule_version = relock['calculation'].get('scheme_version', rule_version)
         if not isinstance(definitions, list) or len(definitions) != len(items):
             raise ValueError()
         by_code = {row['code']: row for row in definitions}
@@ -109,6 +117,61 @@ def _formula_items(items, task_snapshot, rule_version):
     return result, issues
 
 
+def _checked_relocks(groups, current_id, locks):
+    """核对同一批次的完整版本链。损坏时保留全部原件，暂停采用。"""
+    ordered = sorted(groups, key=lambda group: group['detail']['revision_no'])
+    first = ordered[0]['detail']
+    if (first['revision_no'] != 1 or first['original_detail_id'] is not None
+            or current_id != ordered[-1]['detail']['id'] or len(locks) != len(ordered) - 1):
+        return None
+    if not locks:
+        return {}
+
+    by_replacement = {revision.replacement_detail_id: (revision, trial) for revision, trial in locks.values()}
+    snapshots = {}
+    try:
+        for number, group in enumerate(ordered, 1):
+            detail, task = group['detail'], group['task']
+            if (not task or task['status'] != 'locked' or detail['status'] not in ('locked', 'adjusted')
+                    or detail['period'] != first['period'] or detail['period'] != task['period']
+                    or detail['revision_no'] != number):
+                return None
+            if detail['annual_payroll_basis'] is not None or group['adoptions']:
+                # 年度采用和收退的重开仍须分别核对，保留原采用并阻止再次归入期初。
+                return None
+            if number == 1:
+                continue
+            previous = ordered[number - 2]['detail']
+            revision, trial = by_replacement[detail['id']]
+            if (detail['original_detail_id'] != previous['id'] or revision.original_detail_id != previous['id']
+                    or revision.revision_no != number or str(revision.locked_at) != detail['locked_at']
+                    or trial is None or trial.revision_id != revision.id or trial.id != revision.saved_trial_id):
+                return None
+            snapshot = trial.snapshot
+            if (not compare_digest(signed(snapshot), trial.calculation_ref)
+                    or snapshot['policy'] != 'payroll-reopen-trial-v1' or snapshot['revision_id'] != revision.id
+                    or snapshot['task_id'] != task['id'] or snapshot['scheme_id'] != task['scheme_id']):
+                return None
+            summary = snapshot['summary']
+            if (summary['original_detail_id'] != previous['id'] or summary['employee_id'] != detail['employee_id']
+                    or summary['period'] != detail['period'] or snapshot['draft_tax_snapshot'] != detail['tax_snapshot']
+                    or snapshot['original_tax_snapshot'] != previous['tax_snapshot']):
+                return None
+            if any(Decimal(summary['proposed'][key]) != Decimal(detail[key])
+                   or Decimal(summary['original'][key]) != Decimal(previous[key])
+                   for key in ('gross_pay', 'tax', 'net_pay', 'si_employee', 'hf_employee')):
+                return None
+            proposed = Counter((row['name'], row['item_type'], Decimal(row['amount'])) for row in summary['items'])
+            stored = Counter((row['item_name'], row['item_type'], Decimal(row['amount']))
+                             for row in group['items'].values())
+            if proposed != stored:
+                return None
+            snapshots[detail['id']] = (snapshot, trial.calculation_ref)
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        return None
+    return snapshots
+
+
 def _adoption(row, detail, task):
     if row['employee_id'] != detail['employee_id']:
         return {'id': row['id'], 'detail_id': row['detail_id'], 'snapshot_matches': False,
@@ -149,24 +212,38 @@ async def read_native_opening_wages(db, employee_id, year, through_period):
     if await db.scalar(select(Employee.id).where(Employee.id == employee_id)) is None:
         raise NativeOpeningSourceError('员工不存在或无权访问')
     # 同一语句读取所有原关系，避免把调整前后的不同数据库时点拼成一份原件。
-    query = (select(PayrollDetail, PayrollTask, PayrollDetailItem, PayrollAdjustment, AnnualPayrollRecord)
+    query = (select(PayrollDetail, PayrollTask, PayrollDetailItem, PayrollAdjustment, AnnualPayrollRecord,
+                    PayrollCurrentDetail.detail_id, PayrollReopenRevision, PayrollReopenTrial)
         .select_from(PayrollDetail)
         .outerjoin(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
         .outerjoin(PayrollDetailItem, PayrollDetailItem.detail_id == PayrollDetail.id)
         .outerjoin(PayrollAdjustment, PayrollAdjustment.detail_id == PayrollDetail.id)
         .outerjoin(AnnualPayrollRecord, AnnualPayrollRecord.detail_id == PayrollDetail.id)
-        .where(PayrollDetail.employee_id == employee_id, PayrollDetail.period.startswith(f'{year}-'))
+        .outerjoin(PayrollCurrentDetail, and_(PayrollCurrentDetail.task_id == PayrollDetail.task_id,
+                                             PayrollCurrentDetail.employee_id == PayrollDetail.employee_id))
+        .outerjoin(PayrollReopenRevision, and_(PayrollReopenRevision.review_status == 'locked',
+            or_(PayrollReopenRevision.original_detail_id == PayrollDetail.id,
+                PayrollReopenRevision.replacement_detail_id == PayrollDetail.id)))
+        .outerjoin(PayrollReopenTrial, PayrollReopenTrial.id == PayrollReopenRevision.saved_trial_id)
+        .where(PayrollDetail.employee_id == employee_id,
+               or_(PayrollDetail.period.startswith(f'{year}-'), PayrollTask.period.startswith(f'{year}-')))
         .order_by(PayrollDetail.period, PayrollDetail.id, PayrollDetailItem.id, PayrollAdjustment.id)
         .execution_options(populate_existing=True))
-    grouped = {}
-    for detail, task, item, adjustment, record in (await db.execute(query)).all():
+    grouped, batches = {}, {}
+    for detail, task, item, adjustment, record, current_id, revision, trial in (await db.execute(query)).all():
+        batch = batches.setdefault(detail.task_id, dict(groups=[], current=current_id, locks={}))
         if detail.id not in grouped:
             grouped[detail.id] = dict(detail=_snapshot(detail), task=_task_snapshot(task),
                 items={}, adjustments={}, adoptions={})
+            batch['groups'].append(grouped[detail.id])
+        if revision is not None:
+            batch['locks'][revision.id] = (revision, trial)
         group = grouped[detail.id]
         for name, row in (('items', item), ('adjustments', adjustment), ('adoptions', record)):
             if row is not None and row.id not in group[name]:
                 group[name][row.id] = _snapshot(row)
+    relocks = {task_id: _checked_relocks(batch['groups'], batch['current'], batch['locks'])
+               for task_id, batch in batches.items()}
     wages, excluded = [], []
     for group in grouped.values():
         detail, task = group['detail'], group['task']
@@ -175,7 +252,7 @@ async def read_native_opening_wages(db, employee_id, year, through_period):
             checked_period(detail['period'])
         except AnnualPaymentError:
             issues.append(_issue('INVALID_ORIGINAL_PERIOD', '原工资月份无效，请补原月份依据'))
-        if not issues and detail['period'] > through_period:
+        if not issues and (not detail['period'].startswith(f'{year}-') or detail['period'] > through_period):
             continue
         if detail['status'] == 'draft' and task and task['status'] != 'locked':
             excluded.append(dict(detail_id=detail['id'], task_id=detail['task_id'], period=detail['period'],
@@ -185,10 +262,15 @@ async def read_native_opening_wages(db, employee_id, year, through_period):
             issues.append(_issue('LOCK_STATE_MISMATCH', '原工资任务或明细尚未锁定，不能作为已发来源'))
         if task and task['period'] != detail['period']:
             issues.append(_issue('TASK_PERIOD_MISMATCH', '原工资任务和明细月份不一致，请核对原记录'))
-        if detail['original_detail_id'] is not None:
-            issues.append(_issue('ORIGINAL_WAGE_LINK_REQUIRES_REVIEW', '这份工资另有关联原单，请先核对是否同一发放，避免重复'))
+        chain = relocks[detail['task_id']]
+        current_id = batches[detail['task_id']]['current']
+        replaced_by = current_id if chain and detail['id'] != current_id else None
+        relock, calculation_ref = chain.get(detail['id'], (None, None)) if chain else (None, None)
+        if chain is None:
+            issues.append(_issue('ORIGINAL_WAGE_LINK_REQUIRES_REVIEW', '当前工资与原明细或重新锁定记录无法完整对应，请先核对'))
         items, item_issues = _formula_items(list(group['items'].values()),
-            task['rule_snapshot'] if task else None, task['rule_version'] if task else None)
+            task['rule_snapshot'] if task else None, task['rule_version'] if task else None,
+            relock=relock)
         issues.extend(item_issues)
         if any(row['classification'] == 'original_detail_required' for row in items):
             issues.append(_issue('ORIGINAL_INCOME_DETAIL_REQUIRED', '部分原收入项目无法单独确认，请补齐原细项后核对整份工资'))
@@ -209,8 +291,10 @@ async def read_native_opening_wages(db, employee_id, year, through_period):
             for row in group['adoptions'].values()]
         raw = dict(task=task, detail=detail, items=list(group['items'].values()),
                    adjustments=list(group['adjustments'].values()), annual_adoptions=adoption_snapshots)
+        if calculation_ref is not None:
+            raw['relock_calculation_ref'] = calculation_ref
         candidates = [row for row in items if row['classification'] == 'annual_candidate']
-        blocked = bool(issues or adoptions)
+        blocked = bool(issues or adoptions or replaced_by is not None)
         wages.append(dict(detail_id=detail['id'], task_id=detail['task_id'], employee_id=employee_id,
             period=detail['period'], original_identity=dict(system='hrms-native',
                 employee_key=f'employee:{employee_id}', wage_key=f'payroll-detail:{detail["id"]}'),
@@ -224,7 +308,9 @@ async def read_native_opening_wages(db, employee_id, year, through_period):
             no_annual_income=None,
             can_confirm_no_annual_income=not blocked and not candidates and not any(
                 row['classification'] == 'original_detail_required' for row in items),
-            message='已有年度采用，不重复归入旧期初' if adoptions else '请核对每个收入项目；无年度款也须明确确认，读取不会按0采用'))
+            message='已有年度采用，不重复归入旧期初' if adoptions else '请逐项核对收入，确认有没有年度款。'))
+        if replaced_by is not None:
+            wages[-1].update(replaced_by=replaced_by, message=f'此版本作为历史原件保留，当前使用工资单 {replaced_by} 核对')
     value = dict(policy=POLICY, employee_id=employee_id, year=year, through_period=through_period,
         status='NEEDS_REVIEW' if any(row['issues'] for row in wages) else 'REVIEW_REQUIRED',
         wages=wages, excluded_wages=excluded, read_only=True, confirmation_saved=False)
