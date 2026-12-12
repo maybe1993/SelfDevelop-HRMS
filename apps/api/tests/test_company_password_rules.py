@@ -245,17 +245,31 @@ async def test_disabled_rule_keeps_existing_minima_and_manager_can_enable(compan
     assert changed.status_code == 200
 
 
-async def wait_for_advisory_requests(s, count):
+async def wait_for_advisory_requests(s, holder_pid, pending, *, advisory_waits):
+    # 第一条保存等待密码规则锁，第二条保存会先等前一条持有的角色管理锁。
+    # 从本用例的持锁连接追查，排除其他连接的等待，也无需读取事务内缓存的活动快照。
+    query = text('''
+        WITH RECURSIVE lock_chain(pid, locktype) AS (
+            SELECT CAST(:holder AS integer), CAST(NULL AS text)
+            UNION
+            SELECT waiter.pid, waiter.locktype
+            FROM pg_locks waiter
+            JOIN lock_chain blocker ON blocker.pid = ANY(pg_blocking_pids(waiter.pid))
+            WHERE NOT waiter.granted
+        )
+        SELECT count(DISTINCT pid) FILTER (WHERE pid <> :holder),
+               count(DISTINCT pid) FILTER (WHERE locktype = 'advisory')
+        FROM lock_chain
+    ''')
     async with s.factory() as observer:
         for _ in range(300):
-            waiting = await observer.scalar(text(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() "
-                "AND wait_event_type = 'Lock' AND wait_event = 'advisory'"
-            ))
-            if waiting >= count:
+            assert all(not request.done() for request in pending), '请求已结束，未能同时观察到等待'
+            waiting, advisory = (await observer.execute(query, {'holder': holder_pid})).one()
+            if (waiting, advisory) == (len(pending), advisory_waits):
+                assert all(not request.done() for request in pending)
                 return
             await asyncio.sleep(.05)
-    raise AssertionError('没有观察到真实事务锁等待')
+    raise AssertionError(f'未观察到指定事务的完整等待链，共 {waiting} 条，其中数据库咨询锁 {advisory} 条')
 
 
 @pytest.mark.asyncio
@@ -267,23 +281,26 @@ async def test_concurrent_setting_updates_reject_stale_version(company):
     attempts = [RULE, RULE | dict(min_length=16, min_types=3)]
     async with s.factory() as holder:
         await lock_policy(holder, writing=True)
+        holder_pid = await holder.scalar(text('SELECT pg_backend_pid()'))
         pending = [
             asyncio.create_task(client.put(ADMIN_RULE, json=draft))
             for client, draft in zip([s.admin, other], attempts)
         ]
         try:
-            await wait_for_advisory_requests(s, 2)
+            await wait_for_advisory_requests(s, holder_pid, pending, advisory_waits=2)
         finally:
             await holder.rollback()
             results = await asyncio.wait_for(asyncio.gather(*pending), 30)
     assert sorted(r.status_code for r in results) == [200, 409]
     loser = next(r for r in results if r.status_code == 409)
     assert loser.json()['code'] == 'PASSWORD_RULE_CHANGED'
-    winner = next(r for r in results if r.status_code == 200).json()
+    winner, draft = next((r.json(), draft) for r, draft in zip(results, attempts) if r.status_code == 200)
+    assert winner == dict(enabled=draft['enabled'], min_length=draft['min_length'],
+                          min_types=draft['min_types'], version=1)
     reader, response = await s.login(is_admin=True)
     assert response.status_code == 200
-    assert (await reader.get(ADMIN_RULE)).json() == winner
-    assert winner['version'] == 1
+    readback = await reader.get(ADMIN_RULE)
+    assert readback.status_code == 200 and readback.json() == winner
     print('PASSWORD_RULE_CONCURRENT two_waiting=true statuses=200,409 independent_readback=true version=1')
 
 
@@ -303,7 +320,7 @@ async def test_password_waiting_on_setting_uses_newly_committed_requirements(com
             changing = asyncio.create_task(staff.post(CHANGE, json={
                 'old_password': s.password, 'new_password': FEW_TYPES,
             }))
-            await wait_for_advisory_requests(s, 1)
+            await wait_for_advisory_requests(s, pid, [setting, changing], advisory_waits=1)
         finally:
             await holder.rollback()
             jobs = [setting] + ([changing] if changing else [])
