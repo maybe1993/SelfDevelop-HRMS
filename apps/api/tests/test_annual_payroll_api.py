@@ -6,12 +6,14 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete,select,text,update
 from app.models.annual_payment import AnnualPaymentPlan,AnnualPayrollRecord
+from app.models.annual_recovery import AnnualRecoveryEvent, AnnualRecoveryRegistration
 from app.models.attendance import ShiftSchedule,PunchRecord
 from app.models.attendance_lock import AttendanceLock, AttendanceLockEvent
 from app.models.hr import LifecycleEvent
 from app.models.payroll import PayrollDetail,PayrollTask,SalaryItem,PayslipIssue,TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput
 from app.models.system import Employee,User
+from app.services.annual_payment_ledger import history
 from tests.test_hs02_sessions import accounts
 from tests.test_payroll_transactions import payroll_transactions,read_state
 from tests.test_insurance_piecework_visibility import role_login
@@ -425,13 +427,179 @@ async def test_same_month_rehire_settles_original_annual_pay_on_one_payslip(
             assert next_detail.annual_payroll_basis['concentrated_amount'] == '0.00'
             next_lock = await lock(s, december_id)
             assert next_lock.status_code == 200, next_lock.text
-            from app.services.annual_payment_ledger import history
             async with s.factory() as db:
                 state = await history(db, s.eid, 2026)
                 assert state['paid'] == 30000
                 assert [row.period for row in state['rows']] == ['2026-11', '2026-12']
             unchanged = await s.b.get(detail_path)
             assert unchanged.status_code == 200 and unchanged.json() == statement
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
+
+
+async def save_quarterly_salary(s, effective_from, annual_salary):
+    path = f'/api/v1/hr/employees/{s.eid}/salary-profile'
+    before = await s.a.get(path + 's')
+    assert before.status_code == 200, before.text
+    saved = await s.a.put(path, json=dict(
+        expected_configuration_token=before.json()['configuration_token'], effective_from=effective_from,
+        annual_salary=annual_salary, monthly_salary=None, annual_payout_mode='quarterly', monthly_payout_ratio='1',
+    ))
+    assert saved.status_code == 200, saved.text
+
+
+async def record_yearly_pay_departure(s, original_hire):
+    async with s.factory.begin() as db:
+        db.add(LifecycleEvent(employee_id=s.eid, action='hire', status_after='active', effective_date=original_hire))
+    left = await s.a.post(f'/api/v1/hr/employees/{s.eid}/lifecycle', json=dict(
+        action='resign', effective_date='2026-11-15', last_pay_date='2026-11-20', reason='原任期结束',
+    ))
+    assert left.status_code == 200 and left.json()['status_after'] == 'left', left.text
+
+
+async def start_new_quarterly_term(s):
+    returned = await s.a.post(f'/api/v1/hr/employees/{s.eid}/lifecycle', json=dict(
+        action='rehire', effective_date='2026-11-16', reason='同月返聘',
+    ))
+    assert returned.status_code == 200 and returned.json()['status_after'] == 'probation', returned.text
+    await save_quarterly_salary(s, '2026-11-16', '240000')
+    return await plan(s, [dict(month=11, ratio='1')])
+
+
+@pytest.mark.asyncio
+async def test_prior_term_overpayment_and_open_receivable_stay_out_of_rehire_wages(annual_api):
+    s = annual_api
+    original_hire = date(2026, 10, 1)
+    recovery_path = f'/api/v1/payroll/annual-recoveries/{s.eid}?year=2026'
+    try:
+        async with s.factory.begin() as db:
+            employee = await db.get(Employee, s.eid)
+            employee.hire_date = datetime(2026, 10, 1, tzinfo=timezone.utc)
+        await plan(s, [dict(month=10, ratio='1')])
+        await prepare_31_day_month(s, '2026-10')
+        october_trial = await trial(s, period='2026-10')
+        assert october_trial.status_code == 200, october_trial.text
+        october_task = october_trial.json()['task_id']
+        october_lock = await lock(s, october_task)
+        assert october_lock.status_code == 200, october_lock.text
+        october_detail = await get_detail(s, october_task)
+        october_path = f'/api/v1/payroll/details/{october_detail.id}'
+        october_wage = await s.b.get(october_path)
+        assert october_wage.status_code == 200, october_wage.text
+        assert october_wage.json()['status'] == 'locked' and D(october_wage.json()['gross_pay']) == 30000
+        async with s.factory() as db:
+            october_record = await db.scalar(select(AnnualPayrollRecord).where(
+                AnnualPayrollRecord.detail_id == october_detail.id))
+            assert october_record.concentrated_amount == 30000
+
+        await record_yearly_pay_departure(s, original_hire)
+        available = await s.b.get(recovery_path)
+        assert available.status_code == 200, available.text
+        [overpayment] = available.json()['candidates']
+        assert overpayment['source_id'] == f'annual-record:{october_record.id}'
+        assert overpayment['annual_entitlement'] == '16666.67'
+        assert overpayment['annual_paid'] == '30000.00'
+        assert overpayment['source_overpayment'] == '13333.33'
+        registered = await s.a.post(recovery_path, json=dict(
+            expected_configuration_token=available.json()['configuration_token'],
+            request_key='prior-term-open-annual-receivable', source_id=overpayment['source_id'],
+            receivable_amount='1000', effective_period='2026-11', reason='原任期年度多发款核对',
+            verification_basis='分别核对原工资、个税和个人缴费后登记待收',
+        ))
+        assert registered.status_code == 201, registered.text
+        before_debt = await s.b.get(recovery_path)
+        assert before_debt.status_code == 200, before_debt.text
+        [original_book] = before_debt.json()['books']
+        assert original_book['record_id'] == registered.json()['id']
+        assert original_book['state']['balance']['remaining'] == '1000.00'
+
+        await start_new_quarterly_term(s)
+        async with s.factory.begin() as db:
+            db.add(SalaryItem(scheme_id=s.schemes[0], code='RECOVERY', name='年度多发款本期扣回',
+                              formula='annual_overpayment_repayment', item_type='deduction', calc_order=30))
+        calculated = await trial(s)
+        assert calculated.status_code == 200, calculated.text
+        task_id = calculated.json()['task_id']
+        draft = await get_detail(s, task_id)
+        assert draft.gross_pay == 30000
+        assert draft.net_pay + draft.tax + draft.si_employee + draft.hf_employee == 30000
+        saved = await lock(s, task_id)
+        assert saved.status_code == 200, saved.text
+        new_wage = await s.b.get(f'/api/v1/payroll/details/{draft.id}')
+        assert new_wage.status_code == 200, new_wage.text
+        statement = new_wage.json()
+        assert statement['status'] == 'locked' and D(statement['gross_pay']) == 30000
+        assert D(statement['si_employee']) + D(statement['hf_employee']) == 600
+        assert [D(line['amount']) for line in statement['items'] if line['code'] == 'RECOVERY'] == [D(0)]
+        explanation = statement['annual_explanation']
+        assert explanation['concentrated_amount'] == '30000.00'
+        assert '原任期年度款已发金额高于应发金额' in explanation['message']
+        assert '单独核对' in explanation['message']
+        assert explanation['employment_terms'] == [
+            dict(start='2026-11-01', end='2026-11-20', amount='0.00'),
+            dict(start='2026-11-16', end='2026-11-30', amount='30000.00'),
+        ]
+
+        readback = await s.b.get(october_path)
+        assert readback.status_code == 200 and readback.json() == october_wage.json()
+        old_wage = await get_detail(s, october_task)
+        assert old_wage.tax_snapshot == october_detail.tax_snapshot
+        assert old_wage.annual_payroll_basis == october_detail.annual_payroll_basis
+        async with s.factory() as db:
+            reloaded_record = await db.get(AnnualPayrollRecord, october_record.id)
+            assert reloaded_record.digest == october_record.digest and reloaded_record.basis == october_record.basis
+            ledger = await history(db, s.eid, 2026)
+            [prior_term] = ledger['prior_terms']
+            assert [row.period for row in prior_term['rows']] == ['2026-10'] and prior_term['paid'] == 30000
+            assert [row.period for row in ledger['rows']] == ['2026-11'] and ledger['paid'] == 30000
+        after_debt = await s.b.get(recovery_path)
+        assert after_debt.status_code == 200, after_debt.text
+        [retained_book] = after_debt.json()['books']
+        assert retained_book['prior_period'] == '2026-10'
+        assert retained_book['record_id'] == original_book['record_id']
+        assert retained_book['state'] == original_book['state']
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(AnnualRecoveryEvent).where(AnnualRecoveryEvent.employee_id == s.eid))
+            await db.execute(delete(AnnualRecoveryRegistration).where(AnnualRecoveryRegistration.employee_id == s.eid))
+            await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
+
+
+@pytest.mark.asyncio
+async def test_rehire_uses_confirmed_original_annual_plan_after_salary_change(annual_api):
+    s = annual_api
+    employee_path = f'/api/v1/hr/employees/{s.eid}'
+    plan_path = employee_path + '/annual-payment-plans?year=2026'
+    detail = await get_detail(s, s.tids[0])
+    detail_path = f'/api/v1/payroll/details/{detail.id}'
+    try:
+        # 原任期 11/8 调薪，返聘后只确认了新任期的年度发放计划。
+        await save_quarterly_salary(s, '2026-11-08', '180000')
+        await record_yearly_pay_departure(s, date(2026, 11, 1))
+        latest = await start_new_quarterly_term(s)
+        before_plans = await s.b.get(plan_path)
+        assert before_plans.status_code == 200, before_plans.text
+        new_plan, prior_plan = before_plans.json()['items']
+        assert new_plan['id'] == latest['id']
+        assert not new_plan['salary_source_changed'] and prior_plan['salary_source_changed']
+        before_wage = await s.b.get(detail_path)
+        assert before_wage.status_code == 200, before_wage.text
+        state = await read_state(s)
+
+        rejected = await trial(s)
+        assert rejected.status_code == 409, rejected.text
+        assert rejected.json()['code'] == 'PAYROLL_ANNUAL_REVIEW_REQUIRED'
+        assert '原任期' in rejected.text and '年度发放计划' in rejected.text
+
+        after_plans = await s.b.get(plan_path)
+        after_wage = await s.b.get(detail_path)
+        assert after_plans.status_code == 200 and after_plans.json() == before_plans.json()
+        assert after_wage.status_code == 200 and after_wage.json() == before_wage.json()
+        assert await read_state(s) == state and state['ledger'] is None
+        async with s.factory() as db:
+            assert await db.scalar(select(AnnualPayrollRecord.id).where(
+                AnnualPayrollRecord.employee_id == s.eid)) is None
     finally:
         async with s.factory.begin() as db:
             await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
