@@ -36,6 +36,22 @@ export interface PayrollReopenTarget {
   status: 'eligible' | 'next_month_started' | 'period_needs_review'
   can_register: boolean
   revisions: PayrollReopenRevision[]
+  previous_locks?: PayrollReopenLock[]
+}
+
+export interface PayrollReopenLock {
+  status: 'locked'
+  revision_id: number
+  original_detail_id: number
+  replacement_detail_id: number
+  employee_id: number
+  period: string
+  saved_trial_id: number
+  calculation_ref: string
+  net_difference: string
+  payment_status: 'unconfirmed'
+  locked_by: string
+  locked_at: string
 }
 
 export interface PayrollReopenAmounts {
@@ -115,6 +131,45 @@ function amountUnits(value: string): bigint {
   return value.startsWith('-') ? -units : units
 }
 
+function isRecordId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
+
+function validCalculationRef(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
+}
+
+function validLock(row: PayrollReopenLock | null | undefined, employeeId: number, period: string): row is PayrollReopenLock {
+  return !!row && row.status === 'locked' && row.employee_id === employeeId && row.period === period
+    && isRecordId(row.revision_id) && isRecordId(row.saved_trial_id) && isRecordId(row.original_detail_id)
+    && isRecordId(row.replacement_detail_id) && row.original_detail_id !== row.replacement_detail_id
+    && validCalculationRef(row.calculation_ref) && validAmount(row.net_difference)
+    && row.payment_status === 'unconfirmed' && hasText(row.locked_by) && hasDate(row.locked_at)
+}
+
+function validLockHistory(target: PayrollReopenTarget, selectedDetailId: number, period: string) {
+  const history = target.previous_locks === undefined ? [] : target.previous_locks
+  if (!Array.isArray(history)) return false
+  const detailIds = new Set<number>()
+  const revisionIds = new Set<number>()
+  let expectedDetailId = history[0]?.original_detail_id ?? target.detail_id
+  for (const lock of history) {
+    if (!validLock(lock, target.employee_id, period) || lock.original_detail_id !== expectedDetailId
+      || detailIds.has(lock.original_detail_id) || revisionIds.has(lock.revision_id)) return false
+    detailIds.add(lock.original_detail_id)
+    revisionIds.add(lock.revision_id)
+    expectedDetailId = lock.replacement_detail_id
+  }
+  return expectedDetailId === target.detail_id && !detailIds.has(target.detail_id)
+    && (selectedDetailId === target.detail_id || detailIds.has(selectedDetailId))
+    && target.revisions.every(revision => !revisionIds.has(revision.id))
+}
+
+export function isLockForTrial(lock: PayrollReopenLock, trial: SavedPayrollReopenTrial) {
+  return lock.saved_trial_id === trial.saved_trial.id && lock.calculation_ref === trial.calculation_ref
+    && amountUnits(lock.net_difference) === amountUnits(trial.net_difference)
+}
+
 function validAmounts(value: PayrollReopenAmounts | undefined): value is PayrollReopenAmounts {
   return !!value && validAmount(value.gross_pay) && validAmount(value.tax) && validAmount(value.net_pay)
     && validAmount(value.si_employee) && validAmount(value.hf_employee)
@@ -145,8 +200,7 @@ function validTrial(result: PayrollReopenTrial | null | undefined, key: PayrollR
     || !validAmounts(result.proposed) || !validAmount(result.net_difference)
     || amountUnits(result.proposed.net_pay) - amountUnits(result.original.net_pay) !== amountUnits(result.net_difference)
     || typeof result.later_tax_review_required !== 'boolean'
-    || typeof result.calculation_ref !== 'string' || result.calculation_ref.length !== 64
-    || !/^[0-9a-f]{64}$/.test(result.calculation_ref) || !Array.isArray(result.items) || !result.items.length
+    || !validCalculationRef(result.calculation_ref) || !Array.isArray(result.items) || !result.items.length
     || result.items.some(item => !item || !hasText(item.name) || !validAmount(item.amount)
       || !trialItemKinds.includes(item.item_type))) return false
   const saved = result.saved_trial
@@ -173,18 +227,19 @@ export const payrollReopenApi = {
       })),
     }
   },
-  async preview(taskId: number, employeeId: number, detailId: number): Promise<PayrollReopenTarget | null> {
+  async preview(taskId: number, employeeId: number, detailId: number, period: string): Promise<PayrollReopenTarget | null> {
     const result = await api.post<{ items: PayrollReopenTarget[] }>(`${reopenPath(taskId)}/preview`, {
       employee_ids: [employeeId],
     })
     if (!Array.isArray(result?.items)) throw incompleteResponse()
     if (result.items.length === 0) return null
     const [target] = result.items
-    if (result.items.length !== 1 || !target || target.employee_id !== employeeId || target.detail_id !== detailId
+    if (result.items.length !== 1 || !target || target.employee_id !== employeeId || !isRecordId(target.detail_id)
       || !['eligible', 'next_month_started', 'period_needs_review'].includes(target.status)
       || typeof target.can_register !== 'boolean' || !Array.isArray(target.revisions)
-      || target.revisions.some(row => !validRevision(row, detailId))
-      || new Set(target.revisions.map(row => row.id)).size !== target.revisions.length) throw incompleteResponse()
+      || target.revisions.some(row => !validRevision(row, target.detail_id))
+      || new Set(target.revisions.map(row => row.id)).size !== target.revisions.length
+      || !validLockHistory(target, detailId, period)) throw incompleteResponse()
     const pendingCount = target.revisions.filter(row => row.status === 'pending_review').length
     if (pendingCount > 1 || target.can_register !== (target.status === 'eligible' && pendingCount === 0)) {
       throw incompleteResponse()
@@ -217,6 +272,23 @@ export const payrollReopenApi = {
     })
     if (!validTrial(result, key) || !result.saved_trial || result.calculation_ref !== calculationRef) throw incompleteResponse()
     return { ...result, saved_trial: result.saved_trial }
+  },
+  async readLock(key: PayrollReopenTrialKey): Promise<PayrollReopenLock | null> {
+    const query = new URLSearchParams({ employee_id: String(key.employeeId) })
+    const result = await api.get<PayrollReopenLock | null>(`${trialPath(key)}/lock?${query}`)
+    if (result === null) return null
+    if (!validLock(result, key.employeeId, key.period) || result.revision_id !== key.revisionId
+      || result.original_detail_id !== key.detailId) throw incompleteResponse()
+    return result
+  },
+  async lockTrial(key: PayrollReopenTrialKey, draft: SavedPayrollReopenTrial, requestKey: string) {
+    const result = await api.post<PayrollReopenLock>(`${trialPath(key)}/lock`, {
+      employee_id: key.employeeId, saved_trial_id: draft.saved_trial.id,
+      calculation_ref: draft.calculation_ref, request_key: requestKey,
+    })
+    if (!validLock(result, key.employeeId, key.period) || result.revision_id !== key.revisionId
+      || result.original_detail_id !== key.detailId || !isLockForTrial(result, draft)) throw incompleteResponse()
+    return result
   },
   async cancel(taskId: number, employeeId: number, detailId: number, revisionId: number, reason: string) {
     const row = await api.post<PayrollReopenRevision>(`${reopenPath(taskId)}/revisions/${revisionId}/cancel`, {
