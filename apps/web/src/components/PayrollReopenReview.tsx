@@ -42,10 +42,12 @@ const paymentReminder = '原工资条保留。薪资专员须另行核对原付�
 const sickLeaveNeedsReview = '请先核对本次病假，再试算新版工资。'
 const sickLeaveNeedsAssessor = '本次工资需要由有病假核定权限的薪资专员核对后再试算。'
 const blockedText: Record<Exclude<PayrollReopenTarget['status'], 'eligible'>, string> = {
+  annual_used_later: '后续月份已采用这笔年度工资，请先核对后续发放和余额。',
   next_month_started: '该员工下月工资已经试算，本期不能重开。',
   period_needs_review: '原工资月份需要核对，本期暂不能重开。',
 }
 const rejectionText: Record<string, string> = {
+  PAYROLL_REOPEN_ANNUAL_USED_LATER: blockedText.annual_used_later,
   PAYROLL_REOPEN_NEXT_MONTH_STARTED: blockedText.next_month_started,
   PAYROLL_REOPEN_PERIOD_NEEDS_REVIEW: blockedText.period_needs_review,
   PAYROLL_REOPEN_ALREADY_REGISTERED: '原工资已有待核对的重开记录，请重新读取办理进度。',

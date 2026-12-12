@@ -92,7 +92,7 @@ async def preview_for(db, employee, year, *, include_zero=False):
         policy='annual-recovery-source-year-v2',
         profiles=[_salary_profile_values(p) for p in profiles if p.id in {r['profile_id'] for r in projection['sources']}],
         projection=projection, opening=opening,
-        original=[dict(id=r.id, period=r.period, digest=r.digest) for r in source_rows])))
+        original=[dict(id=r.id, period=r.period, digest=getattr(r, 'recovery_digest', r.digest)) for r in source_rows])))
     sources = [dict(source_id=f'annual-record:{r.id}', period=r.period, amount=format(r.concentrated_amount,'.2f')) for r in source_rows]
     choices = candidates(employee.id, year, format(projection['concentrated_total'],'.2f'),
         format(ledger['paid'],'.2f'), token, sources,include_zero=include_zero)
@@ -103,7 +103,7 @@ async def preview_for(db, employee, year, *, include_zero=False):
             profiles=[_salary_profile_values(p) for p in profiles if p.id in {r['profile_id'] for r in projection['sources']}],
             projection=projection,opening=opening,source_id=choice['source_id'],
             source_overpayment=choice['source_overpayment'],
-            original=[dict(id=r.id,period=r.period,digest=r.digest) for r in source_rows if r.period<=choice['original_period']])))
+            original=[dict(id=r.id,period=r.period,digest=getattr(r, 'recovery_digest', r.digest)) for r in source_rows if r.period<=choice['original_period']])))
     return choices, token, ledger
 
 

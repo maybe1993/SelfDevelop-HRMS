@@ -131,10 +131,12 @@ async def detail_status(db, detail, start, end, window, *, scheme=None, calendar
     return await rate_status(db, detail, window.start, window.end, scheme=scheme, calendar_cache=calendar_cache)
 
 
-async def attendance_detail_status(db, detail, start, end):
+async def attendance_detail_status(db, detail, start, end, *, require_no_absence=False):
     from app.services.attendance_freshness import detail_status as original_status, status, AttendanceInputError
     employee = await db.get(Employee, detail.employee_id)
-    if not explicit_pay_end(employee) and not (detail.attendance_snapshot or {}).get('payroll_employment'):
+    has_explicit_pay_end = explicit_pay_end(employee)
+    if (not require_no_absence and not has_explicit_pay_end
+            and not (detail.attendance_snapshot or {}).get('payroll_employment')):
         return await original_status(db, detail, start, end)
     try:
         current = await snapshot(db, detail.employee_id, start, end)
@@ -143,14 +145,24 @@ async def attendance_detail_status(db, detail, start, end):
         return str(exc)
     if current != detail.attendance_snapshot:
         return '最后工作日期、最后计薪日期或考勤已变化，请重新试算工资后再锁定'
-    if context['pay_work_calendar_days']:
+    if require_no_absence and not has_explicit_pay_end:
+        source_start, source_end = start, end
+    elif context['pay_work_calendar_days']:
         from datetime import date
+        source_start = date.fromisoformat(context['work_start'])
         source_end = min(date.fromisoformat(context['work_end']), last_pay_day(employee))
-        rows, _ = await status(db, [detail.employee_id], date.fromisoformat(context['work_start']), source_end)
-        from app.services.exempt_attendance_result import display
-        unresolved = [r for r in rows if display(r)['is_missing_punch'] and getattr(r,'closing_result',None) is None]
-        if unresolved:
-            return f'{min(r.work_date for r in unresolved)}仍缺卡，请先补卡或在考勤锁定中核对，再重新试算工资'
+    else:
+        return None
+    rows, _ = await status(db, [detail.employee_id], source_start, source_end)
+    from app.services.exempt_attendance_result import display
+    unresolved = [r for r in rows if display(r)['is_missing_punch'] and getattr(r,'closing_result',None) is None]
+    if unresolved:
+        return f'{min(r.work_date for r in unresolved)}仍缺卡，请先补卡或在考勤锁定中核对，再重新试算工资'
+    if require_no_absence and (
+        (current.get('closing_attendance') or {}).get('absent_minutes', 0)
+        or any(display(row)['is_absent'] for row in rows)
+    ):
+        return '本次考勤仍有旷工，请核对旷工工资依据后重新试算'
     return None
 
 

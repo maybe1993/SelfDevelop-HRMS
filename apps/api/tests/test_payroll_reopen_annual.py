@@ -208,7 +208,7 @@ async def test_reopen_unpaid_annual_month_changes_carry_and_december_adopts_effe
         assert (current.gross_pay, current.tax, current.net_pay) == (0, 0, 0)
         assert current.annual_payroll_basis['concentrated_amount'] == '0.00'
         assert D(annual_deductions(current)['carry_total']) == 700
-        assert (await detail_view(reader, current.id))['annual_explanation']['carry_total'] == '700.00'
+        assert D((await detail_view(reader, current.id))['annual_explanation']['carry_total']) == D('700.00')
         originals, adopted, annual = await read_annual(sample)
         assert annual['paid'] == 0 and annual['carry'] == 700
         assert originals[AnnualPayrollRecord][0].carry_balance == 600
@@ -328,3 +328,49 @@ async def test_reopen_annual_recovery_month_reuses_the_existing_wage_event(recov
         assert len(events) == 1 and events[0]['reference'] == f'payroll-detail:{original.id}'
         assert list(adopted) == ['2026-11', '2026-12']
         assert (annual['paid'], annual['carry']) == (200, carry)
+
+
+from tests.test_annual_balances_api import balances, body, social_balance
+from tests.test_annual_payroll_api import get_detail
+
+
+@pytest.mark.asyncio
+async def test_reopen_keeps_manual_balance_receipt_and_refuses_older_draft(balances):
+    s = balances
+    async with clean_reopen(s):
+        original = await get_detail(s, s.tids[0])
+        async def set_active(active):
+            async with s.factory.begin() as db:
+                person = await db.get(Employee, s.eid)
+                person.status = 'active' if active else 'left'
+                person.leave_date = None if active else datetime.fromisoformat('2026-11-30T00:00:00+00:00')
+
+        for args in [(), ('receipt', '100', 'receipt1', '首次归还记录')]:
+            assert (await s.a.post(s.balance_path, json=await body(s, *args))).status_code == 201
+        await set_active(True)
+        await pension_rate(s, '.02')
+        writer = await role_login(s, [*TRIAL_GRANTS, 'payroll:lock'], VISIBLE)
+        base = f'/api/v1/payroll/tasks/{original.task_id}/reopen'
+        entry = await register(writer, base, s.eid, 'annual-manual-reopen')
+        url = f'{base}/revisions/{entry["id"]}/trial'
+        stale = await save_trial(writer, url, s.eid, 'annual-manual-save')
+        await set_active(False)
+        more = await body(s, 'receipt', '50', 'receipt2', '第二次归还记录')
+        assert (await s.a.post(s.balance_path, json=more)).status_code == 201
+        await set_active(True)
+        before = await protected_rows(s)
+        old = await read_annual(s)
+        assert old[2]['carry'] == 450
+        denied = await writer.post(url + '/lock', json=lock_request(stale, 'manual-stale'))
+        assert denied.status_code == 409, denied.text
+        reader = await fresh_admin(s, writer)
+        assert await read_receipt(reader, url + '/lock', s.eid) is None
+        assert await protected_rows(s) == before and await read_annual(s) == old
+        current = await save_trial(writer, url, s.eid, 'annual-manual-save2')
+        locked = await writer.post(url + '/lock', json=lock_request(current, 'manual-current'))
+        assert locked.status_code == 200, locked.text
+        assert await read_receipt(reader, url + '/lock', s.eid) == locked.json()
+        records, _, state = await read_annual(s)
+        assert records == old[0] and state['carry'] == 550
+        balance = await social_balance(s)
+        assert D(balance['received']) == 150 and D(balance['remaining']) == 450

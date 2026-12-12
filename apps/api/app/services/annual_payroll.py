@@ -85,9 +85,13 @@ async def context(db,employee,period,items,*,reopening=None):
     state=await history(db,employee.id,year)
     from app.services.annual_recovery_payroll import context_for as recovery_context
     recovery=await recovery_context(db,employee,period)
+    reopen_refs = {}
     if reopening is not None and reopening.annual_payroll_basis is not None:
         if not state['rows'] or state['rows'][-1].detail_id != reopening.id:
             raise AnnualPaymentError('年度工资记录和当前明细不一致，请先核对最近一次年度发放。')
+        anchor = state['rows'][-1]
+        reopen_refs = dict(reopen_anchor=anchor.id, reopen_activity=signed(dict(
+            recovery=recovery, review_events=state['review_events'])))
         state = await history(db, employee.id, year, before_detail=reopening)
         # 核对当时已发生的收付项目。不能把后续收退款再计入本次工资。
         from app.services.payroll_reopen_annual import retained
@@ -157,6 +161,12 @@ async def context(db,employee,period,items,*,reopening=None):
     else:
         due=scheduled_amount(projection['concentrated_total'],[(r['month'],Decimal(r['ratio'])) for r in plan.month_ratios],start.month,paid,
             leaving_month=leave.month if leave and leave.year==year else None) if plan else Decimal(0)
+    if reopen_refs and due != anchor.concentrated_amount:
+        live = await recovery_context(db, employee, period)
+        if live and any(b['state']['status'] != 'cancelled'
+                        and b['state']['registration']['source_id'] == f'annual-record:{anchor.id}'
+                        for b in live['books']):
+            raise AnnualPaymentError('本月年度款已登记收回，金额有变化，请先核对原收款记录再重算。')
     active=sorted((p for p in profiles if p.status=='active'),key=lambda p:(p.effective_from,p.id))
     day=max(start,employment_day(employee.hire_date));last=min(end,leave) if leave else end
     regular,reference,count=Decimal(0),Decimal(0),0
@@ -184,7 +194,7 @@ async def context(db,employee,period,items,*,reopening=None):
     return dict(employee_id=employee.id,period=period,year=year,plan=_values(plan)|{'id':plan.id} if plan else None,
         configuration_token=token,employment=dict(hire=str(employee.hire_date),leave=str(employee.leave_date), **({'last_pay_date':str(employee.last_pay_date)} if explicit_pay_end(employee) else {})),
         projection=canonical(projection),opening=opening,opening_carry=opening_carry,state=state,
-        outstanding=outstanding,review_events=state['review_events'],recovery=recovery,concentrated_amount=due,regular_base=regular,daily_base=reference)
+        outstanding=outstanding,review_events=state['review_events'],recovery=recovery,concentrated_amount=due,regular_base=regular,daily_base=reference,**reopen_refs)
 
 
 def fields_for(fields,ctx):

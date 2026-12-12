@@ -65,7 +65,12 @@ async function openDetails() {
 async function openAdjustment(table: ReturnType<typeof within>, employee = employeeA) {
   const row = table.getByRole('row', { name: new RegExp(employee.employee_name) })
   fireEvent.click(within(row).getByRole('button', { name: '办理工资调整' }))
-  return within(await screen.findByRole('dialog', { name: `${employee.employee_name}（${employee.employee_no}） · ${period} 工资调整` }))
+  const title = `${employee.employee_name}（${employee.employee_no}） · ${period} 工资调整`
+  const header = await screen.findByText(title, { selector: '.ant-modal-title' })
+  const current = header.closest<HTMLElement>('[role="dialog"]')
+  if (!current) throw new Error('缺少对应员工的工资调整窗口。')
+  expect(current).toBeVisible()
+  return within(current)
 }
 
 async function submitAdjustment(table: ReturnType<typeof within>) {

@@ -44,6 +44,7 @@ async def effective_rows(db, rows):
     output = []
     for row, first, task in rows:
         detail = first
+        recovery_digest = row.digest
         chain = [(r, t, d) for r, t, d in versions if d.task_id == first.task_id]
         if not chain:
             if current.get(first.task_id) != first.id:
@@ -54,6 +55,7 @@ async def effective_rows(db, rows):
             original = row.basis
             check_basis(original)
             if (first.annual_payroll_basis != original or original['digest'] != row.digest
+                    or Decimal(original['sources']['result']['net_pay']) != first.net_pay
                     or first.employee_id != employee_id or first.period != row.period
                     or first.status not in ('locked', 'adjusted') or first.revision_no != 1
                     or Decimal(original['concentrated_amount']) != row.concentrated_amount
@@ -81,11 +83,14 @@ async def effective_rows(db, rows):
                         or any(Decimal(proof['sources']['result'][k]) != getattr(next_detail, k)
                                for k in ('gross_pay', 'net_pay', 'tax', 'taxable_income', 'si_employee', 'hf_employee'))):
                     raise ValueError
+                # 只有集中发放金额变化才更换年度多发款的来源。个税或当期缴费变化不重记原收付。
+                if Decimal(proof['concentrated_amount']) != Decimal(detail.annual_payroll_basis['concentrated_amount']):
+                    recovery_digest = proof['digest']
                 detail = next_detail
             if detail.id != current.get(first.task_id):
                 raise ValueError
             effective = SimpleNamespace(id=row.id, employee_id=row.employee_id, period=row.period,
-                detail_id=detail.id, digest=proof['digest'], basis=proof, created_by=row.created_by,
+                detail_id=detail.id, digest=proof['digest'], recovery_digest=recovery_digest, basis=proof, created_by=row.created_by,
                 concentrated_amount=Decimal(proof['concentrated_amount']),
                 incurred_deductions=Decimal(proof['incurred_deductions']),
                 applied_deductions=Decimal(proof['settlement']['applied']),
@@ -149,6 +154,8 @@ async def project_annual(db, original, items, fields, restored, attendance, norm
     proof_before = original.annual_payroll_basis
     if not proof_before or not normal or ctx['employee_id'] != eid or ctx['period'] != period:
         raise AnnualPaymentError(ERROR)
+    if Decimal(proof_before['sources']['result']['net_pay']) != original.net_pay:
+        raise AnnualPaymentError(ERROR)
     _, recovery = retained(proof_before)
     refund = Decimal((recovery or {}).get('annual_refund_total', '0'))
     snapshot = deepcopy(original.tax_snapshot)
@@ -207,6 +214,15 @@ async def project_annual(db, original, items, fields, restored, attendance, norm
         reserve = projected.months[0].projected_tax
     else:
         raise AnnualPaymentError('新版工资的个税和扣款暂时无法核对，请先检查工资方案。')
+    # 原月之后单独核定、减免或归还的款项按原顺序接续，金额不足以承接时拒绝重锁。
+    from app.models.annual_payment import AnnualBalanceEvent
+    from app.services.annual_balance_store import replay
+    anchor = SimpleNamespace(period=period, basis=proof, applied_deductions=Decimal(proof['settlement']['applied']),
+                             carry_balance=Decimal(proof['settlement']['carry']))
+    events = list((await db.scalars(select(AnnualBalanceEvent).where(
+        AnnualBalanceEvent.employee_id == eid, AnnualBalanceEvent.anchor_id == ctx['reopen_anchor']
+    ).order_by(AnnualBalanceEvent.version))).all())
+    replay(eid, anchor, events, previous=ctx['state']['balance_state'])
     month = sealed._month(period)
     inputs, policy = await sealed._sealed_tax_settings(db, original, month)
     entry = next(e for e in projected.sealed_year_entries if e['effective_detail_id'] == original.id)
