@@ -24,7 +24,7 @@ it('刷新工资资料后仍显示所选月份，与试算按钮保持一致', a
   expect(month).not.toBeNull()
   fireEvent.click(month!)
   await waitFor(() => expect(screen.getByPlaceholderText('请选择月份')).toHaveValue(next.format('YYYY-MM')))
-  fireEvent.click(screen.getByRole('button', { name: 'reload' }))
+  fireEvent.click(screen.getByRole('button', { name: '刷新算薪记录' }))
   await waitFor(() => expect(screen.queryByTestId('loading-skeleton')).not.toBeInTheDocument())
   expect(screen.getByRole('button', { name: `试算 ${next.format('YYYY-MM')}` })).toBeInTheDocument()
   expect(screen.getByPlaceholderText('请选择月份')).toHaveValue(next.format('YYYY-MM'))
