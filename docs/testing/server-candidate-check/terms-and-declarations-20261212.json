@@ -1,0 +1,403 @@
+{
+  "scope": "服务器分版专项，演示资料。未合并计数，未作整套验收。",
+  "runs": [
+    {
+      "job": "terms-month-3fa353fd-api-r1",
+      "revision": "3fa353fd28b8c6299f641134940dba120926551c",
+      "source_manifest_sha256": "a5cadd7cd10dbd3e96aee939bc7068e41a2c5445ab21018d1d1903440b9f21f0",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "3c6b37550ea91867395cf5a668b3d60c596e4a380913b0bf90059bd0555aa777",
+      "audit_sha256": "55dd820c4f321afc2512ca7977b52364f4ed1983111fca9c7640adf8fb569701",
+      "report_sha256": "674d5135dab7f79741f33deb8cd4f24529df4c5aa153d073b30013fa232805d0",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:407b811172c8829b4d79b98f277d6dd393364670608552ed5c36f003c42790c9",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        69,
+        69
+      ],
+      "files": [
+        "test_monthly_salary_rate_segments_flow.py",
+        "test_annual_recovery_payroll.py",
+        "test_salary_proration_on_date.py",
+        "test_payroll_reopen_annual.py"
+      ],
+      "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+      "source_files": 1241,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "terms-month-3fa353fd-web-r1",
+      "revision": "3fa353fd28b8c6299f641134940dba120926551c",
+      "source_manifest_sha256": "a5cadd7cd10dbd3e96aee939bc7068e41a2c5445ab21018d1d1903440b9f21f0",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "151fe3a045ad4e22654c28fc342a822bf19fe7fbcf96fbcb426aa88be399d1f2",
+      "audit_sha256": "cc8820d28bdc2c1baa1b63b360b3e21f09efb4a7eeb6542488b48037092cecd4",
+      "report_sha256": "833be7fc0594b27a22b1c8a38565aa65eb7aada921d1f443dda73ec56c56b35e",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/annual-salary-review.test.tsx": 16,
+        "src/test/my-piecework.test.tsx": 6,
+        "src/test/salary-rate-explanation.test.tsx": 15
+      },
+      "total_tests": 37,
+      "builder_image": "sha256:b61719bad6fde3507d1417748127004017138044d5011b924a8f70f09ce83ec0",
+      "runtime_image": "sha256:e49b3378fe2d8d41d366b40cb5a0ca3836dcd4e882f7d0f476729461f7c0f466",
+      "source_files": 1241,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "terms-piece-677ac7dc-api-r1",
+      "revision": "677ac7dc366b1edf5039a87ca42c77bfce6f2531",
+      "source_manifest_sha256": "f4718864f46ee01aa75cdfa8621ed8675aa85d7027ab7c9549a74c41fe06a051",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "916313e40635dcf00a234549062d69e531cf0dcba523ffdcbf7a1e23e1426696",
+      "audit_sha256": "0181733c983487286afcfdc30bdd1fda12c7f3e51646e2cba51214a038c7face",
+      "report_sha256": "5fd06c4de52b9f819fd665e9a00832ff659046879060aaa02ed6888200a61949",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:bbae4c3fd9004c318e571fbb5131bb995fcbfba32620f8bbe21c85fe4e3cf6c2",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        44,
+        44
+      ],
+      "files": [
+        "test_piecework_prices.py",
+        "test_piecework.py",
+        "test_piecework_race.py"
+      ],
+      "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+      "source_files": 1241,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "rehire-pay-efbb8bd9-api-r1",
+      "revision": "efbb8bd96d629327b41c7816984e688d7e14a800",
+      "source_manifest_sha256": "de402901f8e7997e12b4ab4e524d04539d116f0aa84a4f4ab10e8d2a8fe1b9bc",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "7b7fce69e53154760480c20b18a7f478055ffc71047d377625b753f0be919704",
+      "audit_sha256": "5d8c019a27b210a554110ae515f03c8631290d7665e6107c1ecd0d0bdb7888e5",
+      "report_sha256": "36f3276fddb1767dba6814d7ca2dabd7dda913a9c5d4936ae8145ebe508b28a3",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:a98541d6e68da0cb4e6fb956c1b6610aac02705e0179b21f3f48ed15508dbc37",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        103,
+        103
+      ],
+      "files": [
+        "test_payroll_reopen_annual.py",
+        "test_annual_balances_api.py",
+        "test_annual_recoveries_api.py",
+        "test_annual_recovery_recheck.py",
+        "test_annual_payment_plans.py"
+      ],
+      "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+      "source_files": 1240,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "rehire-pay-efbb8bd9-web-r1",
+      "revision": "efbb8bd96d629327b41c7816984e688d7e14a800",
+      "source_manifest_sha256": "de402901f8e7997e12b4ab4e524d04539d116f0aa84a4f4ab10e8d2a8fe1b9bc",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "cc95c50f08f52c9074d5026f927d55f25f0dad79ff48113d29ed0fb13f3a0dc4",
+      "audit_sha256": "413c231f529afa0ac030df3ab4503fd6eb05b45420b9c6a1f7c7e209e11028b7",
+      "status": "NEEDS-FIX",
+      "failures": [
+        " FAIL  src/test/annual-balance-review.test.tsx > 服务器拒绝读取员工后清除已显示的原任期月份、金额和凭据"
+      ],
+      "files_passed": 6,
+      "tests_passed": 100
+    },
+    {
+      "job": "terms-price-57062100-api-r1",
+      "revision": "57062100ac13e4781c468993e5ed36a826d73297",
+      "source_manifest_sha256": "2d4bf1b92a81d71036d30718a2e4aeaddf7795ab8e0dbc5987fbc8e982c74e48",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "d067dd82fc696ad6e0c0e759fb7654cbb442e7f5cb3f8a1e70f53959cd50018e",
+      "audit_sha256": "a6db8e6db1587715ad86ae7a744300a511b815cd7f10340a026e46c72b20dd7c",
+      "report_sha256": "8efa00b1b8cc3ec7e7207f51dadaaa333a0bc78b1dafd810a69e9b1a47d6af25",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:6bf8154d80c2a185c677bd5a9516ba5debd3f62b666df076cafda751417457c0",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        65,
+        65
+      ],
+      "files": [
+        "test_piecework_prices.py",
+        "test_piecework.py",
+        "test_piecework_race.py",
+        "test_piecework_tax_waiting_access.py",
+        "test_payroll_reopen_piecework.py"
+      ],
+      "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+      "source_files": 1241,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "roles-depth-29ba99be-api-r1",
+      "revision": "29ba99be0cab91bea08b4d56824ed13688e0e200",
+      "source_manifest_sha256": "e9a7ce20c0998b704a992e3032b1432c74d5e4023e3eb9a399c74b1e1ee9a5ec",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "f151b62e5b22acec5b047226d65bbd5989c44b3fed1ca3c1d1bc0f72f2a1fb0e",
+      "audit_sha256": "fd63da9bc61a9aec1dd418ed4c3e8085bb07fcd27de55162d0d5ce7c69d38bc6",
+      "report_sha256": "0bd1ce049964bef7aff7d13a76c18acbc86d5d30e85bf51b9e7d572ff21fab2e",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:fe4a9b2a0d7e6a1eeae08a245d7e6c9c1a445d8c38f910e1d28b6ab227a52098",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        302,
+        302
+      ],
+      "files": [
+        "test_nonpayroll_summary_access.py",
+        "test_performance_period_scores.py",
+        "test_attendance_punch_tolerance.py",
+        "test_department_leader_assignment.py",
+        "test_legacy_payroll_document_links_api.py",
+        "test_employee_attendance_calendar.py",
+        "test_employee_insurance_self_read.py",
+        "test_employee_reminders.py",
+        "test_missing_punch_reminders.py",
+        "test_personal_comp_catalog_balance.py",
+        "test_personal_leave_type_catalog.py",
+        "test_makeup_completion.py",
+        "test_leave_employee_eligibility.py",
+        "test_comp_credit_flow.py",
+        "test_group_timezone_history.py",
+        "test_punch_source_time.py",
+        "test_punch_time_import.py",
+        "test_punch_reconciliation.py",
+        "test_schedule_group_defaults.py",
+        "test_comprehensive_hours_preview.py",
+        "test_attendance_period_review.py",
+        "test_schedule_change_approval.py",
+        "test_payroll_month_attendance_review.py",
+        "test_insurance_monthly_admin.py",
+        "test_supplemental_coverage.py",
+        "test_personnel_approval_effects.py",
+        "test_salary_contract_basis.py",
+        "test_roster_export.py",
+        "test_payroll_period_assignment.py",
+        "test_payroll_day_count_methods.py",
+        "test_payroll_source_documents_api.py",
+        "test_payroll_reopen_relock.py",
+        "test_sick_leave_pay_management.py",
+        "test_piecework_prices.py",
+        "test_training_write_access.py",
+        "test_hs03_external.py",
+        "test_hs02_sessions.py"
+      ],
+      "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+      "source_files": 1240,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "annual-terms-8b1f05cb-api-r1",
+      "revision": "8b1f05cb8a5b3dcedc567128820720b49a52e9bf",
+      "source_manifest_sha256": "8452131a984a58477ccc8bdced2e9bbea51d71dcfb64ab251b8729da900abaeb",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "ee526bd4e38d72b1f01a54fbd5241f957ab71e5f9b892253a87cd7b4fc09a834",
+      "audit_sha256": "45681f2bd8875b421c3a514095b7ad4ef2437fa3d0a8330219739353be61fb67",
+      "report_sha256": "6156500033b231b873aa4145f024bfad1cc71f99ba4550b82549a1ff44149ff9",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:2160277f97f315e1924a3f28c9cc6620a75bbab965a9e5b2f35824f31c6522fb",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        45,
+        45
+      ],
+      "files": [
+        "test_annual_payroll_api.py",
+        "test_monthly_salary_rate_segments_flow.py",
+        "test_payroll_reopen_annual.py",
+        "test_annual_payment_plans.py"
+      ],
+      "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+      "source_files": 1241,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "terms-slip-cc29e2a2-web-r1",
+      "revision": "cc29e2a2aada592329e415b5b12fa06fec7f9d2f",
+      "source_manifest_sha256": "5c9fe487b01e21b2b0a89030e7edb21435fdafb9e41966316f8ab1c37877d0f0",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "acbf4ec011f3ef5c845435a4823b73b66a4638978979c0a1b6bdea7ff41decf7",
+      "audit_sha256": "2d42b8a5b9f0ea01551ee6a753ea1e5cf50d58adf4a09f72779e03c2b9d46986",
+      "status": "NEEDS-FIX",
+      "failures": [
+        " FAIL  src/test/piecework-page.test.tsx > 同月两段任职分别选工作日期和部门，保留原版本并提交两段供审核",
+        " FAIL  src/test/piecework-page.test.tsx > 历史计件的分段开始日可回看并带入更正表单"
+      ],
+      "files_passed": 6,
+      "tests_passed": 100
+    },
+    {
+      "job": "declarations-411c8109-api-r1",
+      "revision": "411c81094e40f8a56086f6d8e02cb2efe2df30a6",
+      "source_manifest_sha256": "bbf9ecd0d40c0a64a739910da708a3e03e00dc790a535221469cd271ed30559d",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "994eb6a9915df94b9e0369db3cb567b48549468a5ee8b0ba346afbcb1c1bab49",
+      "audit_sha256": "d114140b03d8ce4552bb38c7f1a55e77ba768bfc5e9eed9d8fe03ff8585cf8e3",
+      "status": "NEEDS-FIX",
+      "passed": [
+        59
+      ],
+      "failures": [
+        "ERROR tests/test_declaration_exports.py::test_declaration_export_uses_locked_current_wages_and_keeps_history_private[tax]",
+        "ERROR tests/test_declaration_exports.py::test_declaration_export_uses_locked_current_wages_and_keeps_history_private[insurance]"
+      ]
+    },
+    {
+      "job": "declaration-recheck-fd86e5de-api-r1",
+      "revision": "fd86e5defc1404f1e919835f464212e289d489ce",
+      "source_manifest_sha256": "edbe5db7e8a9e25d1d312bd430dba032439dd9dfc64786e3a2b7c394d726a6f1",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "3396562f2286377b9ea6c74c74e7cdc01134d6ede48d745c39a99ccbd63a43f8",
+      "audit_sha256": "79154d736d03f96fc746c2fb4e118545a5b027b167495998c4346f9fb34a965e",
+      "report_sha256": "e1026b9e25ee2d74b9ad2ed951032ab58bd29c788ba0d94e3182e30656baf67c",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:83b3dbb4a52842ed0efda6f35704fbcbcf919c08a7dac6ccf8a1a8b62ab63e0d",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        2,
+        2
+      ],
+      "files": [
+        "test_declaration_exports.py"
+      ],
+      "empty_database_upgrade_0115_to_0116_and_back_then_head": true,
+      "source_files": 1247,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "terms-price-57062100-web-r1",
+      "source_manifest_sha256": "2d4bf1b92a81d71036d30718a2e4aeaddf7795ab8e0dbc5987fbc8e982c74e48",
+      "build_log_sha256": "cf7b69872a299f31adadc082fbc1b9005767d1bc2511134356915b72312b0c00",
+      "status": "BUILD_FAILED",
+      "build_exit": 1,
+      "runner_exit": 1,
+      "reason": "src/test/piecework-page.test.tsx(152,10): TS2448 TS2454",
+      "tests_started": false
+    },
+    {
+      "job": "annual-terms-8b1f05cb-web-r1",
+      "source_manifest_sha256": "8452131a984a58477ccc8bdced2e9bbea51d71dcfb64ab251b8729da900abaeb",
+      "build_log_sha256": "f357e214fceccd27c892946e05d36e58b126442ed4b9e3a131d832a92d4e58b2",
+      "status": "BUILD_FAILED",
+      "build_exit": 1,
+      "runner_exit": 1,
+      "reason": "src/test/piecework-page.test.tsx(152,10): TS2448 TS2454",
+      "tests_started": false
+    },
+    {
+      "job": "terms-slip-cc29e2a2-api-r1",
+      "revision": "cc29e2a2aada592329e415b5b12fa06fec7f9d2f",
+      "source_manifest_sha256": "5c9fe487b01e21b2b0a89030e7edb21435fdafb9e41966316f8ab1c37877d0f0",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "4700847869f1cf429e085d4a98d6028a7d89b54df9698c995d830778a74d559a",
+      "audit_sha256": "9f7d6af6bddbdd07d282a48c6c59101b3fd3f8e3258059dad6796bf550eb48e3",
+      "report_sha256": "7704aa1638cefa3523d958a70aa25b5cf40e86da4e26390ef33093ae3447688f",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:5e45ec03d5a1daa3f49240b3a75a93c780d01c38c990469ba3b13089f481eda9",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        44,
+        44
+      ],
+      "files": [
+        "test_monthly_salary_rate_segments_flow.py",
+        "test_piecework_prices.py",
+        "test_annual_payroll_api.py"
+      ],
+      "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+      "source_files": 1241,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "declarations-411c8109-web-r1",
+      "revision": "411c81094e40f8a56086f6d8e02cb2efe2df30a6",
+      "source_manifest_sha256": "bbf9ecd0d40c0a64a739910da708a3e03e00dc790a535221469cd271ed30559d",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "2cb00313e33c29d67b588f634f991af4b3578d468b92851b71d4ab5ef9905498",
+      "audit_sha256": "f55bb2a2fefb95a8a9069311f5172b14c1e1a1f8ab932225cb87d23445429367",
+      "report_sha256": "f20f1d8935b944d6c2b0b6e1b84846eef808edd375a80791b0f77e8f86e3dbb2",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/declaration-export.test.tsx": 6,
+        "src/test/insurance-display.test.tsx": 4,
+        "src/test/payroll-bank-export.test.tsx": 3
+      },
+      "total_tests": 13,
+      "builder_image": "sha256:d652588337c46c4c20db398d42100612a83e749b226f6b3c39828e8c08e97bf2",
+      "runtime_image": "sha256:59b494748ee4705f5d77569a7c5597762f723e3624c2bae1c5a31dda06d64da0",
+      "source_files": 1247,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    }
+  ]
+}
