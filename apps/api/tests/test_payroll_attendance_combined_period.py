@@ -201,10 +201,13 @@ async def test_same_employee_period_approvals_to_locked_pay_and_own_payslip(wage
     old_ids = [row.id for row in s.details]
     old_wages = await historical_payroll(s, old_ids)
 
-    shift_id = await s.db.scalar(select(ShiftSchedule.shift_id).where(
-        ShiftSchedule.employee_id == own_id, ShiftSchedule.work_date == PUBLIC_DAY,
-    ))
-    s.db.add(ShiftSchedule(employee_id=other_id, work_date=PUBLIC_DAY, shift_id=shift_id))
+    # 月报核对当月所有有排班的员工。对照员工也安排完整的工作班和休息班。
+    shifts = (await s.db.execute(select(ShiftSchedule.work_date, ShiftSchedule.shift_id).where(
+        ShiftSchedule.employee_id == own_id, ShiftSchedule.work_date.between(date(2026, 11, 1), date(2026, 11, 30)),
+    ))).all()
+    assert len(shifts) == 30
+    s.db.add_all([ShiftSchedule(employee_id=other_id, work_date=day, shift_id=shift_id)
+                  for day, shift_id in shifts])
     # 2 日只有下班卡，保留独立的公出及豁免贡献；3 日只由正式补卡流程生成两侧卡。
     s.db.add(PunchRecord(employee_id=own_id, work_date=PUBLIC_DAY, punch_type='punch_out', punch_minute=1080,
                           source_system='csv', external_id=s.prefix + '-pay03-out', content_hash='a' * 64))
@@ -262,9 +265,7 @@ async def test_same_employee_period_approvals_to_locked_pay_and_own_payslip(wage
     approved_business = await unchanged_business(s)
 
     await sign_in(s, manager)
-    # 对照员工只有 2 日排班，月工资只采用第一人的整月资料。
-    await calculate(s, [own_id], MONTH)
-    await calculate(s, [other_id], {'start_date': str(PUBLIC_DAY), 'end_date': str(PUBLIC_DAY)})
+    await calculate(s, [own_id, other_id], MONTH)
     public_day, makeup_day = await day_row(s, own_id, PUBLIC_DAY), await day_row(s, own_id, MAKEUP_DAY)
     coverage = public_day.public_basis['day']['coverage']
     assert {source['kind']: source['instance_id'] for source in public_day.public_basis['day']['public_sources']} == {
