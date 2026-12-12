@@ -37,15 +37,15 @@ async def test_paid_annual_rehire_monthly_keeps_advance_and_acknowledged_stateme
             assert old.si_employee == 500 and old.hf_employee == 100
             issued = await s.a.post(f'/api/v1/payroll/details/{old.id}/payslip')
             assert issued.status_code == 201, issued.text
+            returned = await s.a.post(employee_path + '/lifecycle', json=dict(
+                action='rehire', effective_date='2026-11-16', reason='同月按月薪返聘'))
+            assert returned.status_code == 200, returned.text
             assert (await patch_user(s.a, s.uid, dict(employee_id=s.eid))).status_code == 200
             worker = await role_login(s, ['portal:access'], {})
             path = f'/api/v1/payroll/my/payslips/{old.id}'
             assert (await worker.post(path + '/acknowledge')).status_code == 200
             original_slip = (await worker.get(path)).json()
             assert original_slip['acknowledged']
-            returned = await s.a.post(employee_path + '/lifecycle', json=dict(
-                action='rehire', effective_date='2026-11-16', reason='同月按月薪返聘'))
-            assert returned.status_code == 200, returned.text
             profiles = await s.a.get(employee_path + '/salary-profiles')
             saved = await s.a.put(employee_path + '/salary-profile', json=dict(
                 expected_configuration_token=profiles.json()['configuration_token'],
