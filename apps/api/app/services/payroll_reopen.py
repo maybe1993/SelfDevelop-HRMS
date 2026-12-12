@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.auth import ApiError
 from app.api.deps import Forbidden, NotFound, Unauthenticated, get_current_principal
 from app.core.login_access import current_login
-from app.models.payroll import PayrollTask
+from app.models.payroll import PayrollDetail, PayrollTask
 from app.models.payroll_reopen import PayrollReopenRevision
 from app.services.attendance_freshness import lock_employees, lock_payroll_key, lock_sources
 from app.services.payroll_reopen_eligibility import preview_payroll_reopen
@@ -115,3 +115,21 @@ async def cancel_payroll_reopen_revision(
     row.cancelled_by_login = principal.username
     await db.flush()
     return row
+
+
+async def locked_reopen_trial_target(db: AsyncSession, request: Request, principal: Principal, *,
+                                     task_id: int, employee_id: int, revision_id: int):
+    principal, target = await _locked_target(db, request, principal, task_id, employee_id)
+    if not principal.has_permission('payroll:calculate'):
+        raise Forbidden('payroll:calculate')
+    if not target.eligible:
+        raise ApiError('PAYROLL_REOPEN_TRIAL_CHANGED', '本期重开条件已变化，请重新读取办理进度。', 409)
+    row = await db.scalar(select(PayrollReopenRevision.id).where(
+        PayrollReopenRevision.id == revision_id,
+        PayrollReopenRevision.original_detail_id == target.detail_id,
+        PayrollReopenRevision.review_status == 'pending_review',
+        PayrollReopenRevision.replacement_detail_id.is_(None),
+    ))
+    if row is None:
+        raise NotFound('找不到可试算的工资重开记录。')
+    return principal, await db.get(PayrollTask, task_id), await db.get(PayrollDetail, target.detail_id)

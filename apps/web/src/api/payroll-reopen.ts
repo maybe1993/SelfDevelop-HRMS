@@ -38,6 +38,29 @@ export interface PayrollReopenTarget {
   revisions: PayrollReopenRevision[]
 }
 
+export interface PayrollReopenAmounts {
+  gross_pay: string
+  tax: string
+  net_pay: string
+  si_employee: string
+  hf_employee: string
+}
+
+const trialItemKinds = ['income', 'deduction', 'statistical', 'tax'] as const
+
+export interface PayrollReopenTrial {
+  revision_id: number
+  status: 'trial_review'
+  employee_id: number
+  period: string
+  original_detail_id: number
+  original: PayrollReopenAmounts
+  proposed: PayrollReopenAmounts
+  net_difference: string
+  later_tax_review_required: boolean
+  items: { name: string; amount: string; item_type: typeof trialItemKinds[number] }[]
+}
+
 function hasText(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
 }
@@ -57,6 +80,21 @@ function validRevision(row: PayrollReopenRevision | undefined, detailId: number)
 
 function incompleteResponse() {
   return new ApiError(200, { code: 'INCOMPLETE_RESPONSE', message: '未收到完整的工资重开记录，请重新读取办理进度。' })
+}
+
+function validAmount(value: unknown): value is string {
+  return typeof value === 'string' && value === value.trim() && /^-?\d{1,18}(?:\.\d{1,4})?$/.test(value)
+}
+
+function amountUnits(value: string): bigint {
+  const [whole, fraction = ''] = value.replace(/^-/, '').split('.')
+  const units = BigInt(whole) * 10000n + BigInt(fraction.padEnd(4, '0'))
+  return value.startsWith('-') ? -units : units
+}
+
+function validAmounts(value: PayrollReopenAmounts | undefined): value is PayrollReopenAmounts {
+  return !!value && validAmount(value.gross_pay) && validAmount(value.tax) && validAmount(value.net_pay)
+    && validAmount(value.si_employee) && validAmount(value.hf_employee)
 }
 
 function reopenPath(taskId: number) {
@@ -106,6 +144,19 @@ export const payrollReopenApi = {
     })
     if (!validRevision(row, detailId) || row.reason !== reason) throw incompleteResponse()
     return row
+  },
+  async trial(taskId: number, employeeId: number, detailId: number, revisionId: number, period: string) {
+    const result = await api.post<PayrollReopenTrial>(`${reopenPath(taskId)}/revisions/${revisionId}/trial`, {
+      employee_id: employeeId,
+    })
+    if (!result || result.status !== 'trial_review' || result.revision_id !== revisionId
+      || result.employee_id !== employeeId || result.original_detail_id !== detailId || result.period !== period
+      || !validAmounts(result.original) || !validAmounts(result.proposed) || !validAmount(result.net_difference)
+      || amountUnits(result.proposed.net_pay) - amountUnits(result.original.net_pay) !== amountUnits(result.net_difference)
+      || typeof result.later_tax_review_required !== 'boolean' || !Array.isArray(result.items) || !result.items.length
+      || result.items.some(item => !item || !hasText(item.name) || !validAmount(item.amount)
+        || !trialItemKinds.includes(item.item_type))) throw incompleteResponse()
+    return result
   },
   async cancel(taskId: number, employeeId: number, detailId: number, revisionId: number, reason: string) {
     const row = await api.post<PayrollReopenRevision>(`${reopenPath(taskId)}/revisions/${revisionId}/cancel`, {
