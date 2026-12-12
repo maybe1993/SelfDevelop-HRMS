@@ -90,7 +90,8 @@ it('公式中文名称读取失败后可查看和复制原公式，重试后恢�
 
     const showFormula = screen.getByRole('button', { name: '查看原公式' })
     fireEvent.click(showFormula)
-    expect(await screen.findByText(rawFormula, {}, uiWait)).toBeVisible()
+    // 弹层节点先挂载，动画结束后才可见。必须确认用户能看到原式再点复制。
+    await waitFor(() => expect(screen.getByText(rawFormula)).toBeVisible(), { timeout: 15000, interval: 120 })
     fireEvent.click(screen.getByRole('button', { name: '复制原公式' }))
     await waitFor(() => expect(copy).toHaveBeenCalledExactlyOnceWith('copy'), uiWait)
     expect(copy).toHaveReturnedWith(true)
