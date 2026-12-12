@@ -17,7 +17,7 @@ import { PAYROLL_REOPEN } from '../api/payroll-reopen'
  * - 锁定前说明个税、按人重开和调整单的处理方式
  * - 公式校验错误逐条列出"哪一项、什么问题"，而不是一个笼统红条
  */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import {
   Alert, App, Card, Checkbox, DatePicker, Descriptions, Form, Input, InputNumber,
@@ -150,35 +150,37 @@ function PayrollContent() {
     setCalendarReload((reload) => reload + 1)
   }
 
+  const selectedId = useRef<number | undefined>(undefined)
+  const latestLoad = useRef(0)
   const load = useCallback(async () => {
+    const ticket = ++latestLoad.current
     setLoading(true)
     setError(null)
+    setProblems(null)
     try {
       const list = await payrollApi.listSchemes()
+      if (ticket !== latestLoad.current) return
+      const cur = list.find((s) => s.id === selectedId.current) ?? list[0] ?? null
+      const [its, ts] = await Promise.all([
+        cur ? payrollApi.listItems(cur.id) : Promise.resolve([]),
+        payrollApi.listTasks(),
+      ])
+      if (ticket !== latestLoad.current) return
+      selectedId.current = cur?.id
       setSchemes(list)
-      const cur = list.find((s) => s.id === selected?.id) ?? list[0] ?? null
       setSelected(cur)
-      if (cur) {
-        const [its, ts] = await Promise.all([
-          payrollApi.listItems(cur.id),
-          payrollApi.listTasks(),
-        ])
-        setItems(its)
-        setTasks(ts)
-      } else {
-        setItems([])
-        setTasks(await payrollApi.listTasks())
-      }
+      setItems(its)
+      setTasks(ts)
     } catch (e) {
-      setError(e)
+      if (ticket === latestLoad.current) setError(e)
     } finally {
-      setLoading(false)
+      if (ticket === latestLoad.current) setLoading(false)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected?.id])
+  }, [])
 
   useEffect(() => {
     void load()
+    return () => { latestLoad.current += 1 }
   }, [load])
 
   // 只刷新工资汇总，保留已打开的明细，方便核对补发或扣回结果。
@@ -216,7 +218,7 @@ function PayrollContent() {
       const d = values.effective_from as unknown as {
         format: (f: string) => string
       }
-      await payrollApi.createScheme({
+      const created = await payrollApi.createScheme({
         code: String(values.code),
         name: String(values.name),
         effective_from: d
@@ -226,10 +228,10 @@ function PayrollContent() {
         day_count_mode: dayCountMode,
         ...(calendar ? { work_calendar_id: calendar.id } : {}),
       })
-      toast.success('方案已创建（草稿）。下一步：添加薪资项。')
+      toast.success('已保存为草稿，请继续添加薪资项。')
       setSchemeModal(false)
       schemeForm.resetFields()
-      setSelected(null) // 让 load 重新选中新方案
+      selectedId.current = created.id
       await load()
     } catch (e) {
       if (dayCountMode === 'workdays' && e instanceof ApiError && e.code === 'PAYROLL_WORK_CALENDAR_UNAVAILABLE') {
@@ -276,8 +278,7 @@ function PayrollContent() {
   }
 
   const submitItem = async (values: Record<string, unknown>) => {
-    if (!isCurrentPage()) return
-    if (!selected) return
+    if (!isCurrentPage() || !canCreateScheme || !selected || selected.status === 'published') return
     setBusy(true)
     try {
       if (editingItem) {
@@ -366,6 +367,7 @@ function PayrollContent() {
     setProblems(null)
     try {
       const res = await payrollApi.validate(selected.id)
+      if (!isCurrentPage() || selectedId.current !== selected.id) return
       if (res.valid) {
         toast.success(res.message)
       } else {
@@ -373,7 +375,7 @@ function PayrollContent() {
         toast.error(res.message)
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : '校验失败')
+      toast.error(e instanceof Error ? e.message : '公式暂时无法检查，请稍后再试。')
     } finally {
       setBusy(false)
     }
@@ -596,7 +598,7 @@ function PayrollContent() {
           current={step}
           items={[
             { title: '配置方案', description: '薪资项与公式' },
-            { title: '校验并发布', description: '发布前强制校验' },
+            { title: '检查并发布', description: '先检查工资公式' },
             { title: '按月试算', description: '可反复执行' },
             { title: '锁定', description: '金额定稿' },
           ]}
@@ -606,9 +608,11 @@ function PayrollContent() {
       <Space style={{ marginBottom: 16 }} wrap>
         <Select
           style={{ width: 280 }}
+          aria-label="选择薪资方案"
+          disabled={busy}
           placeholder="选择薪资方案"
           value={selected?.id}
-          onChange={(id) => setSelected(schemes.find((s) => s.id === id) ?? null)}
+          onChange={(id) => { selectedId.current = id; void load() }}
           options={schemes.map((s) => ({
             value: s.id,
             label: `${s.name}（${s.version}）`,
@@ -619,11 +623,13 @@ function PayrollContent() {
         </RoleButton>
         {selected && (
           <>
-            <RoleButton icon={<PlusOutlined />} onClick={() => setItemModal(true)}>
-              添加薪资项
-            </RoleButton>
+            {selected.status !== 'published' && (
+              <RoleButton icon={<PlusOutlined />} onClick={() => setItemModal(true)}>
+                添加薪资项
+              </RoleButton>
+            )}
             <RoleButton onClick={doValidate} loading={busy}>
-              校验公式
+              检查公式
             </RoleButton>
             {selected.status !== 'published' && (
               <RoleButton type="primary" onClick={doPublish} loading={busy}>
@@ -645,10 +651,10 @@ function PayrollContent() {
           type="error"
           showIcon
           style={{ marginBottom: 16 }}
-          message={`公式校验未通过（${problems.length} 处）`}
+          message={`请修改工资公式（${problems.length} 处）`}
           description={problems.map((p, i) => (
             <div key={i}>
-              <Text strong>{p.name}({p.code})</Text>：{p.message}
+              {p.code !== '-' && <Text strong>{p.name}（{p.code}） </Text>}{p.message}
             </div>
           ))}
           closable
@@ -714,7 +720,7 @@ function PayrollContent() {
                 type="info"
                 showIcon
                 message="方案尚未发布"
-                description="校验通过并发布后才能试算。"
+                description="请先检查公式并发布方案，再试算工资。"
               />
             ) : (
               <>
@@ -840,12 +846,13 @@ function PayrollContent() {
           </Space>
           <Form.Item
             name="formula"
-            label="公式（点击右侧变量直接写入）"
-            extra="可视化名称对应编码：考勤_工作日加班分钟 = workday_ot_minutes；也可引用其他薪资项编码"
+            label="工资公式"
+            rules={[{ required: true, whitespace: true, message: '请填写工资公式或固定金额。' }]}
+            extra="点击下方项目可填入编号。也可以填写固定金额，或用已有薪资项的编号计算。"
           >
             <Input.TextArea
               rows={2}
-              placeholder="如：base_salary * attendance_factor + total_ot_pay"
+              placeholder="例如 base_salary * attendance_factor"
             />
           </Form.Item>
           {/* W12 用户反馈①：变量目录内嵌编辑界面（左表右变量 + 搜索） */}
@@ -921,7 +928,7 @@ function VariablePanel({
     <div style={{ border: '1px solid #f0f0f0', borderRadius: 6, marginBottom: 16 }}>
       <div style={{ padding: '8px 12px 0' }}>
         <Input
-          placeholder="搜索变量名称或编码，如 加班 / workday_ot"
+          placeholder="按项目名称或编号搜索，例如“加班”"
           prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
           allowClear
           value={search}
@@ -955,7 +962,7 @@ function VariablePanel({
         <div style={{ flex: 1, overflowY: 'auto', padding: 6 }}>
           {shown.length === 0 && (
             <Text type="secondary" style={{ fontSize: 12, padding: 8 }}>
-              {search ? '没有匹配的变量' : '该来源暂无变量'}
+              {search ? '没有找到该项目' : '暂无可选项目，可手动填写公式'}
             </Text>
           )}
           {shown.map((v) => (
