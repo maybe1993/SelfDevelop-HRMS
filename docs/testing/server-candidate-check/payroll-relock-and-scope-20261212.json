@@ -1830,5 +1830,211 @@
       "test_training_learning.py"
     ],
     "status": "RUNNING"
+  },
+  "combined_formula": {
+    "job": "combined-100c91bf-r1",
+    "revision": "100c91bf723eb6259c230b3014a3907d7979263d",
+    "status": "QUEUED",
+    "runner_exit": null,
+    "source_manifest_sha256": "a20769df446107a40b9ad51fdde8184580de650f081e76d9195ba6fa3b162209",
+    "source_files": 1236,
+    "queue_sha256": "0f63b1e1997669f419249495cb8652ccddde4901f318ce05af38e0fd4b9b2b36",
+    "automatic_activation": false,
+    "observed_at_utc": "2026-12-12T11:15:05Z",
+    "requires": [
+      "combined-e7e53506-r1 EXIT",
+      "verified-history-22d19f1c-api-r1 PASS",
+      "verified-history-100c91bf-web-r1 PASS",
+      "golden-23642aa4-api-r1 PASS",
+      "gate-e7e53506-r1 PASS",
+      "roles-business-57c164ba-api-r1 PASS",
+      "roles-complement-22d19f1c-api-r1 PASS"
+    ],
+    "independent_review": "QUEUED。排队记录已核，尚无本版完整检查和切换结果。"
+  },
+  "formula_web_retry": {
+    "status": "PASS",
+    "job": "verified-history-100c91bf-web-r1",
+    "revision": "100c91bf723eb6259c230b3014a3907d7979263d",
+    "runner_exit": 0,
+    "web_build_exit": 0,
+    "web_specific_exit": 0,
+    "source_manifest_sha256": "a20769df446107a40b9ad51fdde8184580de650f081e76d9195ba6fa3b162209",
+    "web_audit_sha256": "9ad26004fcd45f0e9bfb0da3efd93237bcaf0f30e007b40fea3d986d56d4f89d",
+    "web_tests_sha256": "4c80cb1296a0eb734a8eeaf56202df9c2bd610d43502c3123a702c6a6231fa01",
+    "web_specific_sha256": "b2bb8d12aeb3278c5cefeb1c720bd6f02b599f589fe2372cf0a2c7b63fb1dce0",
+    "not_full_regression": true,
+    "source_files": 1236,
+    "completed_files": {
+      "src/test/payroll-reopen-scoped.test.tsx": 10,
+      "src/test/payroll-display.test.tsx": 3,
+      "src/test/payroll-taxable-item.test.tsx": 6,
+      "src/test/payroll-adjustment-form.test.tsx": 8
+    },
+    "total_tests": 27,
+    "builder_image": "sha256:7d8da306b0499bb7abaa573601fd332503e63b1a2c87607b638ec2c698b2ade5",
+    "runtime_image": "sha256:4988355a4791b429578b60e43a766e270bdf90d56a6422c775a5da5b84fcb0db",
+    "five_artifacts_equal": true,
+    "source_fingerprints_checked_before_and_after": true,
+    "independent_review": "PASS。空白值、错误标记、可见提示和没有保存请求均有核对，网站发布另验。"
+  },
+  "formula_final": {
+    "revision": "22d19f1c7597f290d296ff7728371f63553d34cb",
+    "job": "verified-history-22d19f1c-api-r1",
+    "source_manifest_sha256": "25704fc6c03e28913d466396cc8d33b14428df0a74271beb51dbd2dcb38443c0",
+    "audit_sha256": "20e2cebb1cb695ff80e3c3256f46267dd1d70c037c49504a8680f6a23675f5d1",
+    "report_sha256": "b1cd46d25a065e15163162687a11cb886bcb9790f9dcddac27909aa9c3d367df",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      193,
+      193
+    ],
+    "files": [
+      "test_payroll_calc.py",
+      "test_payroll_formula_publication.py",
+      "test_salary_proration_on_date.py",
+      "test_payroll_day_count_methods.py",
+      "test_expr.py",
+      "test_absence_payroll.py",
+      "test_payroll_golden_contribution_bounds.py",
+      "test_payroll_golden_mixed_absence.py",
+      "test_payroll_overtime_compensation.py",
+      "test_piecework_prices.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1236,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "5f2ace4955fd24b09b6a6d7b47691e8107b52e80b0730fda9e9397f78bc998a3",
+    "role_observations": {
+      "each_mode": [
+        {
+          "entries": 453,
+          "any_observation": 52,
+          "counts": {
+            "super_accepted": 43,
+            "unconfirmed_accepted": 2,
+            "role_accepted": 18,
+            "role_forbidden": 5,
+            "role_not_found": 8,
+            "super_not_found": 2,
+            "super_conflict": 3,
+            "role_conflict": 2
+          },
+          "role_success_and_denial": 5
+        },
+        {
+          "entries": 453,
+          "any_observation": 52,
+          "counts": {
+            "super_accepted": 43,
+            "unconfirmed_accepted": 2,
+            "role_accepted": 18,
+            "role_forbidden": 5,
+            "role_not_found": 8,
+            "super_not_found": 2,
+            "super_conflict": 3,
+            "role_conflict": 2
+          },
+          "role_success_and_denial": 5
+        }
+      ],
+      "different_classification_count": 0,
+      "not_all_roles_verified": true
+    },
+    "independent_review": "PASS。备选公式、原草稿与锁定保护、G06 至 G09 和 G11 至 G13 演示结果逐项复核。G08 仅核计件来源和金额。"
+  },
+  "day22_initial": {
+    "revision": "79691d5ed5c9fa1bf2c6cfa88a01b434f20acf3b",
+    "job": "verified-history-79691d5e-api-r1",
+    "source_manifest_sha256": "c7890b43e16736563019db313d24aa0abdbfac60a35032017de6ee90e63d4d5b",
+    "log_sha256": "eca8bb22e289d4523992a95f96ccf687b85c99335a35c1dc0d654a4903f0cb61",
+    "files": [
+      "test_payroll_day_count_methods.py",
+      "test_punch_tolerance_payroll_amount.py",
+      "test_payroll_basis.py",
+      "test_payroll_attendance_period_flow.py"
+    ],
+    "runner_exit": 1,
+    "modes": [
+      {
+        "setting": "development",
+        "passed": 30,
+        "failed": 1
+      },
+      {
+        "setting": "production",
+        "status": "NOT_RUN"
+      }
+    ],
+    "failure": "test_pay_g22_actual_22_shifts_and_fixed_divisor_on_same_attendance，预期漏算10月26日的一小时加班，原金额375元，原预期187.50元。"
+  },
+  "day22_final": {
+    "revision": "a0dbcda33a5ae45a6c7ae03c839eec02da083f32",
+    "job": "verified-history-a0dbcda3-api-r1",
+    "source_manifest_sha256": "36bff5a97b631d92ce2859fe4534064cc35efcca8a9f5eb43a6c62506849e7b9",
+    "audit_sha256": "25879b5ee2411f473b35c9db8d286e8329b5d25343ea3a2f9066bc1e046d61f2",
+    "report_sha256": "5ee84655ead037aef47c63b376c827838aea2deb7fdc6f96a5afe9e671f431d4",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      31,
+      31
+    ],
+    "files": [
+      "test_payroll_day_count_methods.py",
+      "test_punch_tolerance_payroll_amount.py",
+      "test_payroll_basis.py",
+      "test_payroll_attendance_period_flow.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1236,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "27dc5ac69be9202ed80afaf8b4e9e78ebd5f40c67020834ee6a9fd0dedae1b6c",
+    "role_observations": {
+      "each_mode": [
+        {
+          "entries": 453,
+          "any_observation": 28,
+          "counts": {
+            "super_accepted": 22,
+            "unconfirmed_accepted": 2,
+            "role_accepted": 11,
+            "role_forbidden": 2,
+            "super_not_found": 1,
+            "super_conflict": 1
+          },
+          "role_success_and_denial": 2
+        },
+        {
+          "entries": 453,
+          "any_observation": 28,
+          "counts": {
+            "super_accepted": 22,
+            "unconfirmed_accepted": 2,
+            "role_accepted": 11,
+            "role_forbidden": 2,
+            "super_not_found": 1,
+            "super_conflict": 1
+          },
+          "role_success_and_denial": 2
+        }
+      ],
+      "different_classification_count": 0,
+      "not_all_roles_verified": true
+    },
+    "independent_review": "PASS。G03 三次迟到的应发和个人宽限，G22 两种折算及只锁定排班天数方案。原失败保留。未核对公司实际扣款公式、两方案完整税后实发或全部权限。"
   }
 }
