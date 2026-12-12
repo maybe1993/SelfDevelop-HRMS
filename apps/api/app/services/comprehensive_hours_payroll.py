@@ -34,3 +34,55 @@ async def consume(db, detail, items):
         raise PayrollRuleError('综合工时来源或薪资公式已变化，请重新试算，避免重复结清。')
     for row in rows:
         row.salary_detail_id = detail.id
+
+
+REOPEN_REVIEW = '综合工时结清记录与原工资不一致。请核对员工、工资月份、结清分钟和工资项目后再重算。'
+
+
+async def reopen_basis(db, original, item):
+    """只沿用这份工资实际领用的分钟，试算时不释放、不再次结清。"""
+    from app.models.payroll import PayrollDetailItem
+
+    rows = (await db.scalars(select(Settlement).where(Settlement.salary_detail_id == original.id)
+        .order_by(Settlement.id).with_for_update().execution_options(populate_existing=True))).all()
+    if any(row.employee_id != original.employee_id or row.salary_month != original.period
+           or row.salary_minutes <= 0 or row.action != 'settle' or row.comp_debit_minutes != 0
+           or row.carry_out_minutes < 0 or not row.source_digest
+           or row.salary_minutes + row.comp_credit_minutes + row.carry_out_minutes != row.settlement_balance_minutes
+           for row in rows):
+        raise PayrollRuleError(REOPEN_REVIEW)
+    proof = basis(rows, item)
+    if proof != original.comprehensive_hours_basis:
+        raise PayrollRuleError(REOPEN_REVIEW)
+    lines = (await db.scalars(select(PayrollDetailItem).where(
+        PayrollDetailItem.detail_id == original.id,
+        PayrollDetailItem.formula_used.contains('comprehensive_overtime_minutes', autoescape=True),
+    ))).all()
+    if proof is None:
+        if any(line.amount != 0 for line in lines):
+            raise PayrollRuleError(REOPEN_REVIEW)
+        return None
+    if (len(lines) != 1 or lines[0].item_code != item.code or lines[0].formula_used != item.formula
+            or lines[0].item_type != 'income' or lines[0].amount <= 0):
+        raise PayrollRuleError(REOPEN_REVIEW)
+    return proof
+
+
+async def transfer_relocked_hours(db, original, replacement):
+    """只在新版工资锁定事务内转移原归属。两版工资分别留存依据。"""
+    from sqlalchemy import update
+
+    proof = replacement.comprehensive_hours_basis
+    if proof is None:
+        return
+    if (proof != original.comprehensive_hours_basis or replacement.original_detail_id != original.id
+            or replacement.employee_id != original.employee_id or replacement.period != original.period):
+        raise PayrollRuleError(REOPEN_REVIEW)
+    for source in proof['sources']:
+        updated = await db.scalar(update(Settlement).where(
+            Settlement.id == source['id'], Settlement.employee_id == original.employee_id,
+            Settlement.salary_month == original.period, Settlement.salary_detail_id == original.id,
+            Settlement.salary_minutes == source['minutes'], Settlement.source_digest == source['digest'],
+        ).values(salary_detail_id=replacement.id).returning(Settlement.id))
+        if updated != source['id']:
+            raise PayrollRuleError(REOPEN_REVIEW)

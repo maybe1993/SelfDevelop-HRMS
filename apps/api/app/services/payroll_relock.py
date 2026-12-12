@@ -125,6 +125,12 @@ async def relock(db, request, principal, task_id, revision_id, payload, calculat
             for item in result.summary.items])
         await db.flush()
         await require_reconciled_payroll(db, [draft], windows)
+        from app.services.comprehensive_hours_payroll import transfer_relocked_hours
+        from app.services.payroll_calc import PayrollRuleError
+        try:
+            await transfer_relocked_hours(db, original, draft)
+        except PayrollRuleError as exc:
+            raise changed(str(exc)) from None
         projection = result.tax_projection
         ledger = await db.scalar(select(TaxLedger).where(TaxLedger.id == projection.current_ledger.id,
             TaxLedger.employee_id == draft.employee_id, TaxLedger.tax_year == int(task.period[:4]),
