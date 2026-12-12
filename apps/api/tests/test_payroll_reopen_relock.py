@@ -431,3 +431,44 @@ async def test_lock_receipt_and_preview_obey_same_permissions_and_department(rel
         async with sample.factory.begin() as db:
             await db.execute(delete(Employee).where(Employee.id == person_id))
             await db.execute(delete(Department).where(Department.id == department_id))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('evidence', ['amount', 'zero', 'other_employee'])
+async def test_reopen_without_current_sick_leave_checks_old_adoption_before_lock(relock_case, evidence):
+    import json
+    from app.models.payroll import PayrollDetailItem, PayrollTask
+    from app.services.sick_leave_payroll_flow import ADOPTED_REVIEWS
+
+    sample, original, base = relock_case
+    selected = {'employee_id': sample.eid}
+    revision = await register(sample.a, base, sample.eid, 'old-sick')
+    trial = f'{base}/revisions/{revision["id"]}/trial'
+    saved = await save_trial(sample.a, trial, sample.eid, 'old-sick-save')
+    async with sample.factory.begin() as db:
+        if evidence == 'amount':
+            db.add(PayrollDetailItem(detail_id=original.id, item_code='SICKPAY', item_name='病假工资差额',
+                                     amount=Decimal('-5'), item_type='income', formula_used=' sick_leave_adjustment '))
+        else:
+            task = await db.get(PayrollTask, original.task_id)
+            snapshot = json.loads(task.rule_snapshot or '{}')
+            detail_id = original.id if evidence == 'zero' else original.id + 500
+            task.rule_snapshot = json.dumps({**snapshot, ADOPTED_REVIEWS: {str(detail_id): 123}})
+    before = await protected_rows(sample)
+    storage = await relock_storage(sample, original.task_id)
+    response = await sample.a.post(trial, json=selected)
+    if evidence == 'other_employee':
+        assert response.status_code == 200, response.text
+    else:
+        refused = await sample.a.post(trial + '/lock', json=lock_request(saved, 'old-sick-lock'))
+        for checked in (response, refused):
+            assert checked.status_code == 409, checked.text
+            assert checked.json()['code'] == 'PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW'
+            assert '病假' in checked.json()['message']
+    observer, login = await sample.login(is_admin=True)
+    assert login.status_code == 200 and observer.cookies['session_id'] != sample.a.cookies['session_id']
+    assert await read_receipt(observer, trial + '/lock', sample.eid) is None
+    current = await observer.get(trial + '/saved', params=selected)
+    assert current.status_code == 200 and current.json() == saved
+    assert await protected_rows(sample) == before
+    assert await relock_storage(sample, original.task_id) == storage
