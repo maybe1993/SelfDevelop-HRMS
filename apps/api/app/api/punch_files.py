@@ -61,6 +61,16 @@ async def receipt(db, file):
                 report={key: value for key, value in file.report.items() if not key.startswith('_')} if file.report else None)
 
 
+async def checked_receipt(request, db, principal, file):
+    """取齐回执后再确认登录和人员范围，包含已完成文件的再次确认。"""
+    await db.flush()  # 本次刚收到的文件分段也要出现在回执中。
+    result = await receipt(db, file)
+    await _recheck_browser_import(request, db, principal, [])
+    if file.state != 'uploading':
+        await scope_check(db, await employee_access(db, principal), file.scope_ids, file.needs_company)
+    return result
+
+
 @router.post('')
 async def open_file(payload: FileInput, request: Request, db: DbSession, principal: CurrentPrincipal):
     authorized(principal)
@@ -70,9 +80,7 @@ async def open_file(payload: FileInput, request: Request, db: DbSession, princip
     if prior is not None:
         if any(getattr(prior, key) != value for key, value in fields.items()):
             raise conflict('此编号对应另一份文件或列对应关系，请重新选择文件')
-        await _recheck_browser_import(request, db, principal, [])
-        await scope_check(db, await employee_access(db, principal), prior.scope_ids, prior.needs_company)
-        result = await receipt(db, prior)
+        result = await checked_receipt(request, db, principal, prior)
         await db.commit()
         return result
     await require_file_source(db, payload.source_system)
@@ -86,15 +94,14 @@ async def open_file(payload: FileInput, request: Request, db: DbSession, princip
     file = await owned(db, principal, payload.client_file_id, lock=True)
     if any(getattr(file, key) != value for key, value in fields.items()):
         raise conflict('此编号对应另一份文件或列对应关系，请重新选择文件')
-    await _recheck_browser_import(request, db, principal, [])
-    result = await receipt(db, file)
+    result = await checked_receipt(request, db, principal, file)
     await db.commit()
     return result
 
 
 @router.get('/{file_id}')
-async def read_file(file_id: UUID, db: DbSession, principal: CurrentPrincipal):
-    return await receipt(db, await owned(db, principal, file_id))
+async def read_file(file_id: UUID, request: Request, db: DbSession, principal: CurrentPrincipal):
+    return await checked_receipt(request, db, principal, await owned(db, principal, file_id))
 
 
 @router.put('/{file_id}/chunks/{chunk_no}')
@@ -120,8 +127,7 @@ async def put_chunk(file_id: UUID, chunk_no: int, payload: ChunkInput, request: 
     else:
         db.add(PunchFileChunk(file_id=file.id, chunk_no=chunk_no, digest=digest, rows=rows))
         file.updated_at = func.now()
-    await _recheck_browser_import(request, db, principal, [])
-    result = await receipt(db, file)
+    result = await checked_receipt(request, db, principal, file)
     await db.commit()
     return result
 
@@ -139,7 +145,7 @@ async def process(request, db, principal, file_id, *, save):
         except IntegrityError:
             await db.rollback()
             raise conflict('保存遇到冲突，整份文件未保存，请重新核对') from None
-    return await receipt(db, file)
+    return await checked_receipt(request, db, principal, file)
 
 
 @router.post('/{file_id}/precheck')

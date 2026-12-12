@@ -596,3 +596,42 @@ async def test_large_file_checks_other_department_before_time_errors(department_
     rejected = await s.hr.post(s.url+'/precheck')
     assert rejected.status_code == 404 and s.outside_number not in rejected.text
     assert await stored(s) == (0, 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('method, suffix', [('get', ''), ('post', '/confirm'), ('post', '/precheck')])
+async def test_completed_file_rechecks_access_before_sending_receipt(workplace, monkeypatch, method, suffix):
+    """在测试内固定收权时点，不替换真实身份、权限校验或原回执。"""
+    from app.api import punch_files
+
+    s = workplace
+    ok(await s.hr.post(ROOT, json=meta(s, 1)))
+    ok(await s.hr.put(s.url + '/chunks/1', json={'rows': [record(s, 0)]}))
+    ok(await s.hr.post(s.url + '/precheck'))
+    original = ok(await s.hr.post(s.url + '/confirm'))
+    assert original['state'] == 'completed' and await stored(s) == (1, 1)
+    read = punch_files.receipt
+    checks = []
+
+    async def read_then_withdraw(db, file):
+        result = await read(db, file)
+        assert result == original
+        change = await patch_role(s.a, s.rid, {'permission_codes': ['attendance:read']})
+        assert change.status_code == 200, change.text
+        checks.append(file.id)
+        return result
+
+    with monkeypatch.context() as patch:
+        patch.setattr(punch_files, 'receipt', read_then_withdraw)
+        denied = await getattr(s.hr, method)(s.url + suffix)
+    assert checks == [s.file_id]
+    assert denied.status_code in (401, 403) and 'report' not in denied.json()
+    assert original['report']['batch_no'] not in denied.text
+    assert await stored(s) == (1, 1)
+    readonly, login = await s.login()
+    assert login.status_code == 200
+    assert (await readonly.get(s.url)).status_code == 403
+    owner = await role_login(s, ['attendance:import'], {})
+    assert owner.cookies['session_id'] != s.hr.cookies.get('session_id')
+    assert ok(await owner.get(s.url)) == original
+    assert await stored(s) == (1, 1)
