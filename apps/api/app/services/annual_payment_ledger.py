@@ -31,7 +31,11 @@ def basis(employee_id, period, *, concentrated_amount, available_pay, incurred, 
     amount=_amount(concentrated_amount,'本期年度款')
     if amount!=amount.quantize(Decimal('.01')):
         raise AnnualPaymentError('本期年度款须核对到分')
-    settled=settle_deductions(available_pay,incurred,prior_carry)
+    if isinstance(sources, dict) and 'reopened_from' in sources:
+        from app.services.payroll_reopen_annual import annual_settlement
+        settled = annual_settlement(available_pay, incurred, prior_carry, sources)
+    else:
+        settled=settle_deductions(available_pay,incurred,prior_carry)
     proof=dict(policy=POLICY,employee_id=employee_id,period=period,concentrated_amount=format(amount,'.2f'),
                available_pay=format(available_pay,'.2f'),incurred_deductions=format(incurred,'.2f'),
                prior_carry=format(prior_carry,'.2f'),previous=previous,sources=sources,
@@ -68,7 +72,7 @@ def opening_carry(proof):
     return value
 
 
-async def history(db, employee_id, year):
+async def history(db, employee_id, year, *, before_detail=None):
     if type(year) is not int or not 1900<=year<=9998:
         raise AnnualPaymentError('年度款的工资年份无效')
     # 年度款按年统计，待扣款按员工连续结转，不能到一月就清空。
@@ -79,6 +83,16 @@ async def history(db, employee_id, year):
     from app.services.annual_balance_store import values as review_values, replay
     events=list((await db.scalars(select(AnnualBalanceEvent).where(AnnualBalanceEvent.employee_id==employee_id)
         .order_by(AnnualBalanceEvent.version))).all())
+    # 收退款事件始终追溯原登记。余额、工资和下一月的计算采用当前有效明细。
+    from app.services.annual_recovery_payroll import verify_links
+    from app.services.payroll_reopen_annual import effective_rows
+    await verify_links(db,employee_id,[row for row,_,_ in rows])
+    rows = await effective_rows(db, rows)
+    if before_detail is not None:
+        if (not rows or rows[-1][1].id != before_detail.id or before_detail.employee_id != employee_id
+                or any(e.anchor_id == rows[-1][0].id for e in events)):
+            raise AnnualPaymentError('这笔工资之后已有年度发放或单独处理过余额，请先核对后续记录。')
+        rows = rows[:-1]
     anchors={r.id:i for i,(r,_,_) in enumerate(rows)}
     last_anchor=-1
     for number,event in enumerate(events,1):
@@ -128,8 +142,6 @@ async def history(db, employee_id, year):
             if anchored:review_state=balance_state
         else:balance_state=None
         review_refs.extend(dict(id=e.id,digest=e.digest) for e in anchored)
-    from app.services.annual_recovery_payroll import verify_links
-    await verify_links(db,employee_id,[row for row,_,_ in rows])
     return dict(rows=[row for row,_,_ in rows],paid=paid,carry=carry,previous=versions,
                 outstanding=outstanding,review_state=review_state,balance_state=balance_state,review_events=review_refs,
                 review_not_before=max((e.effective_period for e in events),default=None))

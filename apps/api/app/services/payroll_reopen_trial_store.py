@@ -46,6 +46,10 @@ def reopen_trial_snapshot(revision_id, task, original, result, original_records)
 def reopen_trial_view(snapshot, principal):
     response = dict(status='trial_review', revision_id=snapshot['revision_id'],
         calculation_ref=signed(snapshot), saved_trial=None, **snapshot['summary'])
+    review = snapshot.get('adjustment_review')
+    if review is not None:
+        response['adjustment_review'] = (review if principal.has_permission('payroll:adjust')
+                                         else dict(review, rows=[]))
     original = snapshot.get('original_records')
     if original is not None:
         issued = [row for row in original['payslip_issues'] if row['issued_at'] is not None]

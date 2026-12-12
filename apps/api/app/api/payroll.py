@@ -1041,7 +1041,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
 
     from app.services.annual_payroll import context as annual_context,fields_for,perform as annual_perform
     try:
-        annual_contexts={emp.id:await annual_context(db,emp,payload.period,calc_items) for emp in employees}
+        annual_contexts={emp.id:await annual_context(db,emp,payload.period,calc_items,reopening=reopen_original) for emp in employees}
     except AnnualPaymentError as exc:
         await db.rollback()
         from app.api.auth import ApiError
@@ -1123,7 +1123,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
                 sick_leave_already_accounted_count += 1
             if reopen_original is not None:
                 from app.services.payroll_reopen_sick_leave import assess
-                if sick_context is None or annual_ctx is not None and sick_context.quote_only:
+                if sick_context is None:
                     raise SickLeavePayConfigError('请核对重开记录和年度款后再办理。')
                 assessed = await assess(db, sick_context, reopen_original, sick_attendance,
                                         scheme.id, day_count_basis, calc_items, fields)
@@ -1158,22 +1158,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
             restored_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
             restored_fields['sick_leave_adjustment'] = fields['sick_leave_adjustment']
             restored_fields=apply_segments(fields_for(restored_fields,annual_ctx), rate_basis, explicit_period=window.basis is not None, attendance_restoration='absence')
-            if reopen_original is not None:
-                from app.services.payroll_reopen_regular_trial import RegularTrialError, trial_regular_payroll_reopen
-                try:
-                    result = await trial_regular_payroll_reopen(db, original_detail_id=reopen_original.id,
-                        employee_id=emp.id, period=payload.period, items=calc_items, fields=fields,
-                        attendance_snapshot=attendance_snapshots[emp.id], restored_fields=restored_fields,
-                        annual_context=annual_ctx, approved_piecework=piecework_basis,
-                        confirmed_hours=comprehensive_hours_basis, sick_review=assessed)
-                except RegularTrialError as exc:
-                    from app.api.auth import ApiError
-                    raise ApiError('PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW', str(exc), 409) from None
-                result.calculation_basis['scheme_version'] = scheme.version
-                result.draft.insurance_basis = contribution_snapshot(payload.period, contribution)
-                result.draft.attendance_period_basis = window.basis
-                result.draft.salary_rate_basis = rate_basis
-                return result
+            annual_normal = None
             annual_basis=None
             if annual_ctx is not None:
                 extra=max(0,agg.absent_minutes+agg.leave_minutes+agg.late_minutes+agg.early_leave_minutes)
@@ -1185,8 +1170,27 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
                 normal_fields['piecework_pay']=fields['piecework_pay']
                 normal_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
                 normal_fields['sick_leave_adjustment'] = fields['sick_leave_adjustment']
-                summary,annual_basis,absence_basis,tax_snapshot=await annual_perform(db,emp,payload.period,calc_items,fields,restored_fields,
-                    apply_segments(fields_for(normal_fields,annual_ctx),rate_basis,explicit_period=window.basis is not None,attendance_restoration='normal'),attendance_snapshots[emp.id],annual_ctx)
+                annual_normal = apply_segments(fields_for(normal_fields,annual_ctx),rate_basis,
+                    explicit_period=window.basis is not None,attendance_restoration='normal')
+            if reopen_original is not None:
+                from app.services.payroll_reopen_regular_trial import RegularTrialError, trial_regular_payroll_reopen
+                try:
+                    result = await trial_regular_payroll_reopen(db, original_detail_id=reopen_original.id,
+                        employee_id=emp.id, period=payload.period, items=calc_items, fields=fields,
+                        attendance_snapshot=attendance_snapshots[emp.id], restored_fields=restored_fields,
+                        annual_context=annual_ctx, approved_piecework=piecework_basis,
+                        confirmed_hours=comprehensive_hours_basis, sick_review=assessed, annual_normal=annual_normal)
+                except RegularTrialError as exc:
+                    from app.api.auth import ApiError
+                    raise ApiError('PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW', str(exc), 409) from None
+                result.calculation_basis['scheme_version'] = scheme.version
+                result.draft.insurance_basis = contribution_snapshot(payload.period, contribution)
+                result.draft.attendance_period_basis = window.basis
+                result.draft.salary_rate_basis = rate_basis
+                return result
+            if annual_ctx is not None:
+                summary,annual_basis,absence_basis,tax_snapshot=await annual_perform(db,emp,payload.period,calc_items,
+                    fields,restored_fields,annual_normal,attendance_snapshots[emp.id],annual_ctx)
             else:
                 absence_basis=prepare_absence(calc_items,fields,restored_fields,attendance_snapshots[emp.id])
                 summary = run_payroll(calc_items, fields, tax=None)

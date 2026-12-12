@@ -79,12 +79,20 @@ def refund_item(items):
         raise AnnualPaymentError('其他收入或扣款再次采用年度退还，请改为仅统计，避免重复退还或重复扣款')
 
 
-async def context(db,employee,period,items):
+async def context(db,employee,period,items,*,reopening=None):
     start,end=period_bounds(period);year=start.year
     profiles=list((await db.scalars(select(SalaryProfile).where(SalaryProfile.employee_id==employee.id).order_by(SalaryProfile.id))).all())
     state=await history(db,employee.id,year)
     from app.services.annual_recovery_payroll import context_for as recovery_context
     recovery=await recovery_context(db,employee,period)
+    if reopening is not None and reopening.annual_payroll_basis is not None:
+        if not state['rows'] or state['rows'][-1].detail_id != reopening.id:
+            raise AnnualPaymentError('年度工资记录和当前明细不一致，请先核对最近一次年度发放。')
+        state = await history(db, employee.id, year, before_detail=reopening)
+        # 核对当时已发生的收付项目。不能把后续收退款再计入本次工资。
+        from app.services.payroll_reopen_annual import retained
+        _, kept = retained(reopening.annual_payroll_basis)
+        recovery = kept['context'] if kept is not None else None
     if state['review_not_before'] and period<state['review_not_before']:
         raise AnnualPaymentError('本期早于待扣款核定的处理月份，请选择较晚月份')
     potential=any(p.status=='active' and p.effective_from<=date(year,12,31) and not (p.monthly_salary and p.monthly_salary>0)
@@ -349,8 +357,9 @@ def explanation(detail):
         applied=allocation['applied'],outstanding=allocation['outstanding'],
         message='本期按年度计划计入集中款。个人缴费垫付款及考勤待扣款按来源扣回，未扣余额继续保留；已锁定工资保留当时的依据。')
 
-    if isinstance(src.get('recovery'),dict):
-        recovery=src['recovery'];collected={r['record_id']:r for r in recovery['annual_recoveries']}
+    recovery = src.get('recovery') or src.get('retained_recovery')
+    if isinstance(recovery,dict):
+        collected={r['record_id']:r for r in recovery['annual_recoveries']}
         remaining=sum((Decimal(b['state']['balance']['remaining'])-Decimal(collected.get(b['record_id'],{}).get('applied','0'))
             for b in recovery['context']['books'] if b['state']['status']!='cancelled'),Decimal(0))
         result.update(recovery_total=recovery['annual_recovery_total'],recovery_remaining=format(remaining,'.2f'),
@@ -361,4 +370,6 @@ def explanation(detail):
             pending=sum((Decimal(b['state']['balance'].get('refund_due','0'))-Decimal(refunded.get(b['record_id'],{}).get('amount','0')) for b in recovery['context']['books'] if b['state']['status']!='cancelled'),Decimal(0))
             result.update(annual_refund_total=recovery['annual_refund_total'],annual_refund_remaining=format(pending,'.2f'),
                 annual_refunds=[{k:r[k] for k in ('original_period','amount','refund_after')} for r in recovery['annual_refunds']])
+    if 'reopened_from' in src:
+        result.update(message='本期工资和待扣余额已重新计算，原来已扣回和已退还的款项保留。实际差额请由薪资专员核对。')
     return result

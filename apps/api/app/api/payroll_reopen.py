@@ -1,6 +1,6 @@
 """按员工登记、查看和取消工资重开。"""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -52,8 +52,28 @@ class ReassessSickLeave(BaseModel):
     days: list[SickLeaveReviewDayRequest] = Field(max_length=1000)
 
 
+class AdjustmentChoice(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    id: EmployeeId
+    decision: Literal['carry', 'included']
+
+
+class AdjustmentChoices(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    reference: str = Field(pattern=r'^[0-9a-f]{64}$')
+    choices: list[AdjustmentChoice]
+
+
 class ReassessedTrialRequest(ReopenTrialRequest):
+    adjustment_review: AdjustmentChoices | None = None
     sick_leave_review: ReassessSickLeave | None = None
+
+    def checked_choices(self, principal):
+        if self.adjustment_review is None:
+            return None
+        if not principal.has_permission('payroll:adjust'):
+            raise Forbidden('payroll:adjust')
+        return self.adjustment_review.model_dump()
 
     def checked_submission(self, principal):
         from app.api.auth import ApiError
@@ -75,7 +95,9 @@ class SaveReopenTrialRequest(ReassessedTrialRequest):
     request_key: TrialRequestKey
 
 
-class LockReopenTrialRequest(SaveReopenTrialRequest):
+class LockReopenTrialRequest(ReopenTrialRequest):
+    calculation_ref: str = Field(pattern=r'^[0-9a-f]{64}$')
+    request_key: TrialRequestKey
     saved_trial_id: EmployeeId
 
 
@@ -159,7 +181,7 @@ async def trial(task_id: int, revision_id: int, payload: ReassessedTrialRequest,
     principal, task, original = await locked_reopen_trial_target(db, request, principal,
         task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id, original_records=True)
     snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal,
-            submitted=payload.checked_submission(principal))
+            submitted=payload.checked_submission(principal), choices=payload.checked_choices(principal))
     return reopen_trial_view(snapshot, principal)
 
 
@@ -171,12 +193,15 @@ async def save_trial(task_id: int, revision_id: int, payload: SaveReopenTrialReq
     principal, task, original = await locked_reopen_trial_target(db, request, principal,
         task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id, original_records=True)
     submitted = payload.checked_submission(principal)
+    choices = payload.checked_choices(principal)
     row = await read_reopen_trial_receipt(db, revision_id, principal.user_id, payload.request_key,
                                           calculation_ref=payload.calculation_ref)
     if row is None:
-        snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal, submitted=submitted)
+        snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal, submitted=submitted, choices=choices)
         row = await save_reopen_trial(db, principal, snapshot, payload.calculation_ref, payload.request_key)
+    from app.services.payroll_reopen_adjustments import require_matching_choices
     response = saved_trial_view(row, principal)
+    require_matching_choices(row.snapshot, choices)
     await db.commit()
     return response
 
@@ -195,7 +220,7 @@ async def saved_trial(task_id: int, revision_id: int, request: Request, db: DbSe
     return saved_trial_view(row, principal) if row is not None else None
 
 
-async def _calculate_trial_snapshot(revision_id, task, original, request, db, principal, *, with_result=False, submitted=None):
+async def _calculate_trial_snapshot(revision_id, task, original, request, db, principal, *, with_result=False, submitted=None, choices=None):
     from app.services.payroll_reopen_original_records import read_payroll_reopen_original_records
     from app.services.payroll_reopen_trial_store import reopen_trial_snapshot
 
@@ -205,6 +230,8 @@ async def _calculate_trial_snapshot(revision_id, task, original, request, db, pr
     )
     original_records = await read_payroll_reopen_original_records(db, original)
     snapshot = reopen_trial_snapshot(revision_id, task, original, result, original_records)
+    from app.services.payroll_reopen_adjustments import review_adjustments
+    review_adjustments(snapshot, choices)
     return (snapshot, result) if with_result else snapshot
 
 

@@ -63,7 +63,8 @@ async def assess(db, context, original, attendance, scheme_id, day_count, items,
         return None
     if not context.quote_only and context.submitted is None:
         raise SickLeavePayConfigError('请先核对本次病假和原工资方案已计入的金额，再重新试算。')
-    before = run_payroll(items, fields, tax=None)
+    before = run_payroll(items, fields, tax=None,
+                         allow_intermediate_negative_net=original.annual_payroll_basis is not None)
     quote = await build_quote(db, employee_id=original.employee_id, scheme_id=scheme_id,
         period=original.period, attendance=attendance, day_count=day_count, items=items,
         original=original_reference(before, fields))
