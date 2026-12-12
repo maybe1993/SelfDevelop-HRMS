@@ -1,5 +1,5 @@
 import type { DailyPunctuality } from '../utils/attendance'
-export type PublicDailyBasis = { execution_name: string; rule_version_id: number; day_version_id: number; event_id: number; calculation: { candidate_minutes: number; after_cap_minutes: number; after_step_minutes: number; trial_minutes: number; reduced_minutes: number; reason: string }; coverage: { intervals: number[][]; deducted_leave_minutes: number; sources: { record_id: number; instance_id: number; status: string }[] }; basis: string }
+export type PublicDailyBasis = { execution_name: string; rule_version_id: number; day_version_id: number; event_id: number; calculation: { candidate_minutes: number; after_cap_minutes: number; after_step_minutes: number; trial_minutes: number; reduced_minutes: number; reason: string }; coverage: { intervals?: number[][]; deducted_leave_minutes: number; sources?: { record_id: number; instance_id: number; status: string }[] }; basis: string }
 /**
  * 排班与日考勤 API 客户端。
  *
@@ -372,7 +372,7 @@ export interface MonthlyReportRow {
   actual_early_leave_minutes?: number | null
   absent_days: number
   missing_punch_days: number
-  leave_days_by_type: Record<string, number>
+  leave_days_by_type?: Record<string, number>
 }
 
 export interface LeaveQuotaRow {

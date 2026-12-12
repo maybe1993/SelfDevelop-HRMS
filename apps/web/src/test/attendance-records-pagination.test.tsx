@@ -246,7 +246,11 @@ it('补卡撤销需要维护权限，确认时改为只读立即关闭且重新�
 it.each([false, true])('仅有考勤权限不展示请假明细，并按重算权限指路 %s', async calculate => {
  const user = { ...reader, permissions: calculate ? ['attendance:read', 'attendance:calculate'] : ['attendance:read'] }
  vi.mocked(schedulingApi.recalculationStatus).mockResolvedValue({ pending_count: 1, items: [] })
- vi.spyOn(schedulingApi, 'recordDetail').mockResolvedValue(publicDetail())
+ const detail = publicDetail()
+ detail.specials_by_type = { overtime: [], business_trip: [], outing: [], compensatory: [
+   { id: 8, start_date: '2026-11-02', end_date: '2026-11-02', hours: 1, reason: '仅供核对的旧调休事由' },
+ ] }
+ vi.spyOn(schedulingApi, 'recordDetail').mockResolvedValue(detail)
  render(<App><AttendanceRecordsPage user={user} /></App>)
  await screen.findByTestId('page-data')
  expect(screen.queryByText('请假')).not.toBeInTheDocument()
@@ -254,6 +258,8 @@ it.each([false, true])('仅有考勤权限不展示请假明细，并按重算�
  fireEvent.click(screen.getByText('详情'))
  await screen.findByText('未达到排班全勤')
  expect(screen.queryByText('请假记录')).not.toBeInTheDocument()
+ expect(screen.queryByText('调休')).not.toBeInTheDocument()
+ expect(screen.queryByText('仅供核对的旧调休事由')).not.toBeInTheDocument()
  expect(schedulingApi.leaves).not.toHaveBeenCalled()
 })
 

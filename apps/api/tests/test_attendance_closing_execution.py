@@ -151,6 +151,17 @@ async def test_confirmed_public_or_leave_hour_is_not_counted_again_as_absence(pu
         totals=aggregate_attendance([row])
         assert totals.absent_days==Decimal('0.875')
         assert totals.actual_minutes==(60 if kind=='outing' else 0)
+        path = f'/api/v1/attendance/records/{row.id}/detail'
+        saved = deepcopy(row.closing_basis)
+        s.set_scope('company', permissions=frozenset({'attendance:read'}))
+        limited = good(await s.client.get(path))
+        assert limited['leaves'] == [] and limited['record']['closing_basis'] is None
+        assert limited['record']['attendance_result']['absent_minutes'] == 420
+        s.set_scope('company', permissions=frozenset({'attendance:read', 'leave:read'}))
+        authorized = good(await s.client.get(path))
+        assert authorized['record']['closing_basis'] == saved
+        await s.db.refresh(row)
+        assert row.closing_basis == saved and not invalid(row)
     finally:
         await s.db.execute(delete(AttendanceLockEvent).where(AttendanceLockEvent.lock_id==lock['id']))
         await s.db.execute(delete(AttendanceLock).where(AttendanceLock.id==lock['id']))

@@ -44,6 +44,12 @@ async def test_continuous_trip_merge_leave_and_old_fields_self_read(trip_executi
  detail=good(await s.client.get(f'/api/v1/attendance/records/{rows[0].id}/detail'));assert detail['record']['trip_basis']['rule_version_id']==s.treview.id
  own=good(await s.client.get('/api/v1/my/attendance/summary?period=2026-11'));assert [d['trip_minutes'] for d in own['days']]==[360,240] and 'trip_basis' not in own['days'][0] and own['summary']['worked_days']==0
  before=deepcopy([d.trip_basis for d in rows]);good(await s.xrecalc());assert [d.trip_basis for d in await daily(s)]==before
+ s.set_scope('company', permissions=frozenset({'attendance:read'}))
+ limited=good(await s.client.get(f'/api/v1/attendance/records/{rows[1].id}/detail'))
+ assert limited['leaves']==[]
+ shown=limited['record']['trip_basis']
+ assert shown['coverage']=={'deducted_leave_minutes':before[1]['coverage']['deducted_leave_minutes']}
+ assert shown['calculation']['candidate_minutes']==240 and [d.trip_basis for d in await daily(s)]==before
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('last,end,expected',[('2026-11-03','00:00',[360,0]),('2026-11-03','15:00',[360,300]),('2026-11-02','11:00',[60,0])])

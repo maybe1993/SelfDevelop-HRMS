@@ -223,3 +223,66 @@ async def test_daily_leave_detail_requires_distinct_permission_and_current_emplo
     finally:
         async with s.factory.begin() as db:
             await db.delete(await db.get(LeaveRecord, leave_id))
+
+
+@pytest.mark.asyncio
+async def test_legacy_compensatory_record_follows_leave_permissions(attendance_writer):
+    from app.models.attendance import AttendanceSpecial
+
+    s = attendance_writer
+    note = '只给有请假查看权的人员核对旧调休'
+    params = dict(start_date=str(DAY), end_date=str(DAY), employee_id=s.attendance_target,
+                  special_type='compensatory')
+    listing = '/api/v1/attendance/special-records'
+    async with s.factory.begin() as db:
+        daily = (await db.scalars(select(DailyAttendance).where(
+            DailyAttendance.employee_id == s.attendance_target, DailyAttendance.work_date == DAY))).one()
+        path = f'/api/v1/attendance/records/{daily.id}/detail'
+        old = AttendanceSpecial(employee_id=s.attendance_target, special_type='compensatory',
+            start_date=DAY, end_date=DAY, start_minute=600, end_minute=660, hours=1, reason=note,
+            status='approved')
+        db.add(old)
+        await db.flush()
+        record_id = old.id
+
+    async def source():
+        async with s.factory() as db:
+            return (await db.execute(select(AttendanceSpecial.__table__).where(
+                AttendanceSpecial.id == record_id))).one()
+
+    async def check_restricted():
+        reader = await login_reader(s, ['attendance:read'])
+        assert (await reader.get(listing, params=params)).status_code == 403
+        response = await reader.get(path)
+        assert response.status_code == 200 and note not in response.text
+        assert not response.json()['specials_by_type']['compensatory']
+        assert not any(row['id'] == record_id for row in response.json()['specials'])
+        assert (await reader.get(listing, params={**params, 'special_type': 'outing'})).status_code == 200
+
+    async def visible(client):
+        response = await client.get(listing, params=params)
+        assert response.status_code == 200
+        [item] = [v for v in response.json()['items'] if v['id'] == record_id]
+        assert item['reason'] == note and item['hours'] == 1
+        response = await client.get(path)
+        assert response.status_code == 200
+        for entries in (response.json()['specials_by_type']['compensatory'], response.json()['specials']):
+            assert any(row['id'] == record_id and row['reason'] == note for row in entries)
+        return item
+
+    try:
+        before = await source()
+        await check_restricted()
+        both = ['attendance:read', 'leave:read']
+        scoped = await login_reader(s, both, 'self')
+        assert (await scoped.get(path)).status_code == 404
+        result = await scoped.get(listing, params=params)
+        assert result.status_code == 200 and result.json()['total'] == 0
+        expected = await visible(await login_reader(s, both))
+        await check_restricted()
+        observer, logged = await s.login(is_admin=True)
+        assert logged.status_code == 200 and await visible(observer) == expected
+        assert await source() == before
+    finally:
+        async with s.factory.begin() as db:
+            await db.delete(await db.get(AttendanceSpecial, record_id))

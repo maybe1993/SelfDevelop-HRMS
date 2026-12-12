@@ -981,6 +981,9 @@ async def list_special_records(
     if not principal.has_permission("attendance:read"):
         raise Forbidden("attendance:read")
 
+    if special_type == "compensatory" and not principal.has_permission("leave:read"):
+        raise Forbidden("leave:read")
+
     from app.models.system import Employee
 
     access = await employee_access(db, principal)
@@ -1059,8 +1062,10 @@ async def daily_record_detail(
     except ValueError as exc:
         shift_warning = str(exc)
         detail_end = 2880  # 仅展示历史关联资料，不重新计算或改写旧结果。
+    from app.services.daily_basis_visibility import visible_daily_basis
+    can_read_leave = principal.has_permission("leave:read")
     leaves = []
-    if principal.has_permission("leave:read"):
+    if can_read_leave:
         leaves = (await db.execute(select(LeaveRecord).where(
             LeaveRecord.employee_id == r.employee_id,
             LeaveRecord.start_date <= r.work_date + timedelta(days=detail_end // 1440),
@@ -1076,6 +1081,8 @@ async def daily_record_detail(
             AttendanceSpecial.start_date <= r.work_date,
             AttendanceSpecial.end_date >= r.work_date,
             AttendanceSpecial.status == "approved",
+            # 旧调休也按请假授权。分组及兼容列表共用同一批可见记录。
+            (AttendanceSpecial.special_type != "compensatory") if not can_read_leave else True,
         )
     )).scalars().all()
 
@@ -1110,16 +1117,9 @@ async def daily_record_detail(
             "is_absent": r.is_absent,
             "is_missing_punch": r.is_missing_punch,
             "exceptions": r.exceptions,
-            "exempt_basis": r.exempt_basis,
-            "public_basis": r.public_basis,
-            "closing_basis": r.closing_basis,
-            "outing_basis": r.outing_basis,
-            "trip_basis": r.trip_basis,
+            **visible_daily_basis(r, can_read_leave),
             "overtime_basis": r.overtime_basis,
             "overtime_compensation": compensation.get(r.id),
-            "punch_selection_basis": r.punch_selection_basis,
-            "normal_time_basis": r.normal_time_basis,
-            "day_ownership_basis": r.day_ownership_basis,
             "rule_version": r.rule_version,
         },
         "punches": [{
