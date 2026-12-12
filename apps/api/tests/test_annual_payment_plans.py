@@ -10,6 +10,9 @@ from tests.test_personnel_field_visibility import personnel_state
 from tests.test_hs02_sessions import accounts
 from tests.test_insurance_piecework_visibility import role_login
 from tests.rbac_client import patch_role
+from tests.test_salary_profile_waiting_access import (
+    read_after_payroll_read_revocation, revoke_payroll_read_while_waiting,
+)
 
 
 @pytest_asyncio.fixture
@@ -159,20 +162,28 @@ async def test_two_different_editors_wait_only_one_plan_is_saved(annual_state):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('revoke',[False,True])
+@pytest.mark.parametrize('revoke', [False, True, 'payroll_read'])
 async def test_waiting_plan_save_rechecks_login(annual_state,revoke):
     s=annual_state
     assert (await patch_role(s.a,s.rid,{'data_scope_type':'self'})).status_code==200
     worker=await role_login(s,['payroll:read','salary:write'],FULL)
     token=(await history(worker,s.eid))['configuration_token']
+    if revoke == 'payroll_read':
+        before = await history(s.a, s.eid)
     blocker=s.factory();await blocker.begin()
     await blocker.execute(select(Employee.id).where(Employee.id==s.eid).with_for_update())
     task=asyncio.create_task(worker.post(url(s.eid),json=payload(token)))
     try:
         await asyncio.wait_for(wait_for_employee_lock(s,1),10)
         assert not task.done()
-        if revoke:assert (await patch_role(s.a,s.rid,{'permission_codes':['payroll:read']})).status_code==200
+        if revoke == 'payroll_read':
+            await revoke_payroll_read_while_waiting(s, blocker, task, 'salary:write')
+        elif revoke:
+            assert (await patch_role(s.a,s.rid,{'permission_codes':['payroll:read']})).status_code==200
     finally:
         await blocker.rollback();await blocker.close();result=await task
     assert result.status_code==(401 if revoke else 201)
     assert (await history(s.a,s.eid))['total']==(0 if revoke else 1)
+    if revoke == 'payroll_read':
+        reader = await read_after_payroll_read_revocation(s, worker, 'salary:write')
+        assert await history(reader, s.eid) == before

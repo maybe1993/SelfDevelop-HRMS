@@ -14,6 +14,9 @@ from tests.test_payroll_transactions import payroll_transactions
 from tests.test_annual_payroll_api import annual_api, plan, trial, lock
 from tests.test_insurance_piecework_visibility import role_login
 from tests.rbac_client import patch_role
+from tests.test_salary_profile_waiting_access import (
+    read_after_payroll_read_revocation, revoke_payroll_read_while_waiting,
+)
 
 
 async def salary(s, amount):
@@ -240,18 +243,23 @@ async def test_two_different_operators_waiting_only_one_saves(overpaid,operation
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('change',['none','permission','display','scope'])
+@pytest.mark.parametrize('change', ['none', 'permission', 'display', 'scope', 'payroll_read'])
 @pytest.mark.parametrize('operation',['registration','receipt'])
 async def test_waiting_save_rechecks_current_role_login(overpaid,change,operation):
     s=overpaid
     if operation=='registration':path=s.recovery_path+'?year=2026';body=await registration(s)
     else:rid,_=await create(s);path=event_path(s,rid);body=await receipt(s)
+    if change == 'payroll_read':
+        before = await state(s)
+        protected = await original_wages(s)
     worker=await role_login(s,['payroll:read','payroll:adjust'],{'payroll:view_amount':{'payroll':'visible'}})
     blocker=s.factory();await blocker.begin();await blocker.execute(select(Employee.id).where(Employee.id==s.eid).with_for_update())
     pending=asyncio.create_task(worker.post(path,json=body))
     try:
         await wait_for_lock(s,1)
-        if change!='none':
+        if change == 'payroll_read':
+            await revoke_payroll_read_while_waiting(s, blocker, pending, 'payroll:adjust')
+        elif change!='none':
             changes={'permission':dict(permission_codes=['payroll:read']),
                 'display':dict(field_visibility={},expected_field_visibility={'payroll:view_amount':{'payroll':'visible'}}),
                 'scope':dict(data_scope_type='self')}[change]
@@ -263,6 +271,10 @@ async def test_waiting_save_rechecks_current_role_login(overpaid,change,operatio
         cls=AnnualRecoveryRegistration if operation=='registration' else AnnualRecoveryEvent
         rows=(await db.scalars(select(cls).where(cls.employee_id==s.eid))).all()
         assert len(rows)==(1 if change=='none' else 0)
+    if change == 'payroll_read':
+        reader = await read_after_payroll_read_revocation(s, worker, 'payroll:adjust')
+        assert await state(s, reader) == before
+        assert await original_wages(s) == protected
 
 
 @pytest.mark.asyncio

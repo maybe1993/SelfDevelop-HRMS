@@ -11,7 +11,10 @@ from tests.test_hs02_sessions import accounts
 from tests.test_payroll_transactions import payroll_transactions
 from tests.test_annual_payroll_api import annual_api,plan,trial,lock,get_detail
 from tests.test_annual_recovery_payroll import recoverable,debt,receipt,original_november,january
-from tests.test_annual_recoveries_api import salary,wait_for_lock
+from tests.test_annual_recoveries_api import original_wages, salary, state, wait_for_lock
+from tests.test_salary_profile_waiting_access import (
+    read_after_payroll_read_revocation, revoke_payroll_read_while_waiting,
+)
 from tests.test_insurance_piecework_visibility import role_login
 from tests.rbac_client import patch_role,patch_user
 
@@ -158,21 +161,30 @@ async def test_different_operators_waiting_only_one_recheck_saved(recoverable):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('change',['none','permission','display','scope'])
+@pytest.mark.parametrize('change', ['none', 'permission', 'display', 'scope', 'payroll_read'])
 async def test_waiting_recheck_respects_latest_role(recoverable,change):
     s=recoverable;b=await body(s)
+    if change == 'payroll_read':
+        before = await state(s)
+        protected = await original_wages(s)
     worker=await role_login(s,['payroll:read','payroll:adjust'],{'payroll:view_amount':{'payroll':'visible'}})
     blocker=s.factory();await blocker.begin();await blocker.execute(select(Employee.id).where(Employee.id==s.eid).with_for_update())
     pending=asyncio.create_task(worker.post(path(s),json=b))
     try:
         await wait_for_lock(s,1)
-        if change!='none':
+        if change == 'payroll_read':
+            await revoke_payroll_read_while_waiting(s, blocker, pending, 'payroll:adjust')
+        elif change!='none':
             values={'permission':dict(permission_codes=['payroll:read']),'display':dict(field_visibility={},expected_field_visibility={'payroll:view_amount':{'payroll':'visible'}}),'scope':dict(data_scope_type='self')}[change]
             assert (await patch_role(s.a,s.rid,values)).status_code==200
     finally:
         await blocker.rollback();await blocker.close();result=await asyncio.wait_for(pending,25)
     assert result.status_code==(201 if change=='none' else 401)
     assert len((await debt(s))['books'][0]['state']['events'])==(1 if change=='none' else 0)
+    if change == 'payroll_read':
+        reader = await read_after_payroll_read_revocation(s, worker, 'payroll:adjust')
+        assert await state(s, reader) == before
+        assert await original_wages(s) == protected
 
 
 @pytest.mark.asyncio

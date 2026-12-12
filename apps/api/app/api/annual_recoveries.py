@@ -115,7 +115,7 @@ async def create(employee_id: int, payload: RegistrationCreate, request: Request
             raise AnnualPaymentError('这笔原年度款已有收回登记，请核对原记录，不能重复登记')
         await ensure_unlocked(db, employee_id, normalized['effective_period'])
         state = register(choice, expected_source_revision=choice['source_revision'],
-            locked_through=value['latest_locked'], request_key=key,
+            locked_through=value['protected_through'], request_key=key,
             **{k:v for k,v in normalized.items() if k!='source_id'})
         row = AnnualRecoveryRegistration(employee_id=employee_id, year=year, version=len(rows)+1,
             request_key=key, source_id=choice['source_id'], registration=state['registration'], created_by=principal.user_id)
@@ -214,7 +214,7 @@ async def recheck(employee_id:int,registration_id:int,payload:RecheckCreate,requ
         current=next((c for c in value['source_bases'] if c['source_id']==row.source_id),None)
         if current is None:raise AnnualPaymentError('原月份工资来源已缺失，请先核对原工资')
         state=next(b['state'] for b in books if b['record_id']==row.id)
-        event=normalize_event(dict(normalized,basis=current,locked_through=value['latest_locked']),state['registration'])
+        event=normalize_event(dict(normalized,basis=current,locked_through=value['protected_through']),state['registration'])
         after=append_event(state,event,expected_revision=revision(state),current_source_revision=current['source_revision'])
         saved=AnnualRecoveryEvent(employee_id=employee_id,registration_id=row.id,version=after['version'],
             request_key=key,receipt_key=None,event=after['events'][-1],created_by=principal.user_id)

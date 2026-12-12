@@ -111,7 +111,10 @@ def _check_normalized(value):
 
 def _check_packet(value):
     try:
-        if not isinstance(value, dict) or set(value) != _PACKET or value['policy'] != POLICY:
+        if not isinstance(value, dict) or set(value) not in (_PACKET, _PACKET | {'adoption'}) or value['policy'] != POLICY:
+            _error()
+        if 'adoption' in value and (not isinstance(value['adoption'], dict)
+                or set(value['adoption']) != {'links', 'months'}):
             _error()
         normalized = value['normalized']
         _check_normalized(normalized)
@@ -174,7 +177,7 @@ def _unpack(db, prepared):
     return value
 
 
-async def prepare_review_sources(db, *, plan_id, actor_id, expected_native_revision, confirmations, expected_external_references):
+async def prepare_review_sources(db, *, plan_id, actor_id, expected_native_revision, confirmations, expected_external_references, adopt_for_payroll=False):
     """唯一公开准备入口：只接原计划/原工资引用及说明，不接金额/已核对状态。
 
     顺序固定：0057来源写闸→员工→办理人User→回读来源。持有到外层提交/回滚。
@@ -209,6 +212,16 @@ async def prepare_review_sources(db, *, plan_id, actor_id, expected_native_revis
         original.opening_balance['through_period'], refs, require_current=True)
     if current is not True:
         _error('外部原工资来源已变化，请重新打开核对')
+    if adopt_for_payroll:
+        from app.services.annual_opening_adoption import choose
+        choice = await choose(db, {w['snapshot']['detail']['period'] for w in native['native_snapshots']}, refs, external)
+        if choice['pending']:
+            _error('请先核对缺少系统工资月份的原件。')
+        if choice['uploaders'] - {actor_id}:
+            _error('只有上传本次所用原表的薪资专员才能确认。请核对原表的上传人。')
+        external = choice['bundle']
+        if not native['system_wages'] and not external['historical_wages']:
+            _error('请先补齐原工资，不能按零确认。')
     refs.sort(key=lambda ref: ref['wage_id'])
     merged = normalize_prepared_opening_sources(prepared_native=native, verified_historical_sources=external)
     if merged['historical_sources_supplied'] is not True or merged['confirmation_saved'] is not False:
@@ -218,6 +231,8 @@ async def prepare_review_sources(db, *, plan_id, actor_id, expected_native_revis
         normalized=merged['normalized'], native_read_revision=merged['native_read_revision'],
         native_snapshots=merged['native_snapshots'], adopted_exclusions=merged['adopted_exclusions'],
         external_source_references=refs)
+    if adopt_for_payroll:
+        value['adoption'] = dict(links=choice['links'], months=choice['months'])
     _check_packet(value)
     return PreparedOpeningReview(_KEY, _encoded(value), db.sync_session, db.sync_session.get_transaction(),
                                  db.sync_session.get_nested_transaction())
@@ -285,6 +300,10 @@ async def source_status(db, row):
     if not {item['detail_id'] for item in value['native_snapshots']} <= {item['detail_id'] for item in native['wages']}:
         _error('已保存核对所引用的系统原工资缺失或关联已变，请保留历史并联系HR检查')
     native_current = (native['revision'] == value['native_read_revision'])
+    if current and native_current and value.get('adoption'):
+        from app.services.annual_opening_adoption import choose
+        choice = await choose(db, {w['period'] for w in native['wages']}, value['external_source_references'], external)
+        current = not choice['pending'] and not (choice['uploaders'] - {row.created_by}) and value['adoption'] == dict(links=choice['links'], months=choice['months'])
     return dict(history_valid=True, sources_current=current is True and native_current,
         native_current=native_current, external_current=current is True,
         status='CURRENT' if current is True and native_current else 'NEEDS_REVIEW')

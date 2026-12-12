@@ -1,4 +1,4 @@
-"""HR保存和回读本系统原工资的逐月核对；外部原件保管及工资采用尚未接入。"""
+"""薪资专员逐月确认历史工资。系统原工资优先，缺少的月份才用核实后的原表。"""
 import hmac
 from typing import Annotated
 
@@ -49,6 +49,7 @@ class ReviewCreate(BaseModel):
     native_read_revision: Digest
     expected_previous_digest: Digest | None
     confirmations: list[NativeConfirmation]
+    adopt_for_payroll: StrictBool = False
     request_key: str = Field(min_length=1, max_length=128)
     reason: str = Field(min_length=1, max_length=500)
 
@@ -79,6 +80,13 @@ async def _final_access(request, db, principal, employee_id, *, write=False):
     return fresh
 
 
+UPLOADER_NOTICE = '只有上传本次所用原表的薪资专员才能确认。请核对原表的上传人。'
+
+
+def _uploader_allowed(value, user_id):
+    return not value.get('uploaders') or value['uploaders'] == {user_id}
+
+
 async def _state(db, employee_id, year):
     plans = list((await db.scalars(select(AnnualPaymentPlan).where(
         AnnualPaymentPlan.employee_id == employee_id, AnnualPaymentPlan.year == year)
@@ -97,19 +105,21 @@ async def _state(db, employee_id, year):
     chain = [row for row in reviews if row.opening_digest == opening_digest]
     previous = chain[-1].digest if chain else None
     eligible = [row for row in native['wages'] if row['can_select_for_opening']]
-    if external:
+    from app.services.annual_opening_adoption import selection
+    choice = await selection(db, native, external)
+    if choice['pending']:
         status, message = 'PENDING_EXTERNAL_DOCUMENTS', '发现外部历史工资资料。请先补齐可取用的原件并核对；只有摘要不能确认，本次暂不保存。'
     elif native['status'] == 'NEEDS_REVIEW':
         status, message = 'NEEDS_REVIEW', '本系统部分原工资资料还不能完整核对，请先补齐原细项。'
-    elif not eligible:
+    elif not eligible and not choice['bundle']['historical_wages']:
         status, message = 'NEEDS_ORIGINAL_WAGES', '没有可用于本次补录的系统原工资，不能按0保存；已用于年度工资的记录不能重复计入旧期初。'
     else:
-        status, message = 'REVIEW_REQUIRED', '请逐份核对本系统原工资和收入项目；无年度款也须明确确认。保存核对不会发薪或改写原工资。'
+        status, message = 'REVIEW_REQUIRED', '请逐月核对已发年度款。同月以系统工资为准，缺少的月份才用原表。确认后用于后续算薪，不改原工资。'
     token = signed(dict(policy=POLICY, employee_id=employee_id, year=year, plan_id=plan.id,
         plan_digest=plan.digest, opening_digest=opening_digest, native_revision=native['revision'],
-        external=external, reviews=[dict(id=row.id, digest=row.digest) for row in reviews]))
+        external=external, document_links=choice['links'], reviews=[dict(id=row.id, digest=row.digest) for row in reviews]))
     return dict(plan=plan, opening=opening, opening_digest=opening_digest, reviews=reviews,
-        native=native, external=external, previous=previous, configuration_token=token,
+        native=native, external=external, external_months=choice['months'], uploaders=choice['uploaders'], previous=previous, configuration_token=token,
         status=status, message=message)
 
 
@@ -122,15 +132,15 @@ def _review_view(row, *, status, message, current_plan_id, current_opening_diges
         opening=dict(through_period=value['opening_anchor']['through_period'], paid_annual=value['paid_annual']),
         months=[dict(period=month['period'], amount=month['amount'], wage_count=len(month['wage_ids']))
                 for month in value['months']], status=status, message=message,
-        external_documents_pending=bool(row.sources['external_source_references']),
+        external_documents_pending=bool(row.sources['external_source_references'] and not row.sources.get('adoption')),
         is_current_plan=row.plan_id == current_plan_id, matches_current_opening=row.opening_digest == current_opening_digest,
-        payroll_integration=False)
+        payroll_integration=bool(row.sources.get('adoption')))
 
 
 async def _history_view(db, row, current):
     context = dict(current_plan_id=current['plan'].id if current['plan'] else None,
                    current_opening_digest=current['opening_digest'])
-    if row.sources['external_source_references']:
+    if row.sources['external_source_references'] and not row.sources.get('adoption'):
         return _review_view(row, status='PENDING_EXTERNAL_DOCUMENTS',
             message='这份记录含外部来源，仍待补齐可取用的原件；摘要不能代替原件核实。', **context)
     status = await store.source_status(db, row)
@@ -138,7 +148,8 @@ async def _history_view(db, row, current):
         return _review_view(row, status='OTHER_OPENING',
             message='这份核对对应以前的已发金额和待扣款，历史仍保留；当前计划需要另行核对。', **context)
     return _review_view(row, status='CURRENT' if status['sources_current'] else 'NEEDS_REVIEW',
-        message='本系统原工资与已保存核对一致，尚未用于计算工资。' if status['sources_current']
+        message=('历史来源与确认时一致。请以最近一次确认作为算薪依据。' if row.sources.get('adoption')
+                 else '本系统原工资与已保存核对一致，尚未用于计算工资。') if status['sources_current']
         else '原工资来源已有变化，旧核对记录保留，请重新读取核对。', **context)
 
 
@@ -164,7 +175,7 @@ def _saved_confirmations(row):
     for wage in row.sources['normalized']['wages']:
         for channel in wage['channels']:
             if channel['kind'] != 'system_wage':
-                raise store.OpeningReviewStoreError('这份记录仍须补齐外部原件，不能从本系统入口重复确认')
+                continue
             review = channel['hr_review']
             result.append(dict(detail_id=channel['detail_id'], expected_snapshot_digest=channel['native_snapshot_digest'],
                 item_ids=sorted(item['item_id'] for item in wage['items'] if item['channel_id'] == channel['channel_id']),
@@ -174,7 +185,7 @@ def _saved_confirmations(row):
 
 def _check_retry(row, payload, actor_id, confirmations):
     if (row.created_by != actor_id or row.plan_id != payload.plan_id or row.plan_digest != payload.plan_digest
-            or row.sources['external_source_references'] or row.reason != payload.reason.strip()
+            or bool(row.sources.get('adoption')) != payload.adopt_for_payroll or row.reason != payload.reason.strip()
             or row.previous_digest != payload.expected_previous_digest
             or row.sources['native_read_revision'] != payload.native_read_revision
             or _saved_confirmations(row) != confirmations):
@@ -201,15 +212,21 @@ async def read_reviews(employee_id: int, request: Request, db: DbSession, princi
         value = await _state(db, employee_id, year)
         latest = list(reversed(value['reviews']))
         items = [await _history_view(db, row, value) for row in latest[(page - 1) * page_size:page * page_size]]
+        current = bool(latest and latest[0].sources.get('adoption')
+            and latest[0].opening_digest == value['opening_digest']
+            and (await store.source_status(db, latest[0]))['sources_current'])
         fresh = await _final_access(request, db, principal, employee_id)
-        can_save = fresh.has_permission('salary:write') and value['status'] == 'REVIEW_REQUIRED'
+        different = value['status'] == 'REVIEW_REQUIRED' and not _uploader_allowed(value, fresh.user_id)
+        can_save = fresh.has_permission('salary:write') and value['status'] == 'REVIEW_REQUIRED' and not different
         return dict(employee_id=employee_id, year=year, plan_id=value['plan'].id if value['plan'] else None,
             plan_version=value['plan'].version if value['plan'] else None, plan_digest=value['plan'].digest if value['plan'] else None,
             opening=dict(through_period=value['opening']['through_period'], paid_annual=value['opening']['paid_annual']) if value['opening'] else None,
             opening_digest=value['opening_digest'], native_read_revision=value['native']['revision'] if value['native'] else None,
             expected_previous_digest=value['previous'], configuration_token=value['configuration_token'] if can_save else None,
             status=value['status'], can_save=can_save, total=len(latest), items=items,
-            external_documents_pending=bool(value['external']), payroll_integration=False, message=value['message'])
+            external_documents_pending=value['status'] == 'PENDING_EXTERNAL_DOCUMENTS',
+            external_months=value.get('external_months', []) if can_save else [],
+            adoption_available=can_save, payroll_integration=current, message=UPLOADER_NOTICE if different else value['message'])
     except DOMAIN_ERRORS as exc:
         # 登录在业务等待中失效时，优先按真实登录失效处理，不伪装成资料错误。
         await current_login(request, db)
@@ -236,12 +253,16 @@ async def create_review(employee_id: int, payload: ReviewCreate, request: Reques
             _check_retry(existing, payload, principal.user_id, confirmations)
             item = await _history_view(db, existing, value)
             await _final_access(request, db, principal, employee_id, write=True)
-            return dict(id=existing.id, idempotent=True, review=item, payroll_integration=False,
+            return dict(id=existing.id, idempotent=True, review=item, payroll_integration=item['payroll_integration'],
                 message='这份核对已经保存，本次只回读原记录，没有重复保存。')
+        if payload.adopt_for_payroll and not _uploader_allowed(value, principal.user_id):
+            raise Forbidden('salary:write', UPLOADER_NOTICE)
         _check_current(value, payload)
+        if not payload.adopt_for_payroll and (value['external'] or any(row.sources.get('adoption') for row in value['reviews'])):
+            raise store.OpeningReviewStoreError('请重新打开逐月核对，确认本次采用的工资来源。')
         proof = await store.prepare_review_sources(db, plan_id=payload.plan_id, actor_id=principal.user_id,
             expected_native_revision=payload.native_read_revision, confirmations=confirmations,
-            expected_external_references=[])
+            expected_external_references=value['external'], adopt_for_payroll=payload.adopt_for_payroll)
         await _final_access(request, db, principal, employee_id, write=True)
         # 等待员工/办理人行后，再核最新计划；不能把另一份已过期计划存成当前核对。
         _check_current(await _state(db, employee_id, year), payload)
@@ -251,10 +272,12 @@ async def create_review(employee_id: int, payload: ReviewCreate, request: Reques
         await db.flush()
         await _final_access(request, db, principal, employee_id, write=True)
         await db.commit()
+        message = ('已确认，本次核对用于后续算薪。原工资和已锁定工资保留。' if payload.adopt_for_payroll
+                   else '逐月来源核对已保存，未改写原工资或发薪。')
         return dict(id=row.id, idempotent=replay,
-            review=_review_view(row, status='SAVED', message='本系统来源核对已保存，原工资和原计划保留；尚未用于计算工资。',
+            review=_review_view(row, status='SAVED', message=message,
                 current_plan_id=row.plan_id, current_opening_digest=row.opening_digest),
-            payroll_integration=False, message='逐月来源核对已保存，未改写原工资或发薪。')
+            payroll_integration=payload.adopt_for_payroll, message=message)
     except DOMAIN_ERRORS as exc:
         # 登录在业务等待中失效时，优先按真实登录失效处理，不伪装成资料错误。
         await current_login(request, db)

@@ -73,7 +73,7 @@ def _registration(value):
     if due > money(value['source_overpayment'], '原月份多发金额'):
         raise AnnualPaymentError('核定需收回金额超过原多发金额，税费差额请分别核对')
     if _period(value['effective_period']) <= _period(value['locked_through']):
-        raise AnnualPaymentError('处理月份须晚于原已锁定工资月份')
+        raise AnnualPaymentError('处理月份须晚于已锁定或已确认的原工资月份')
     original = _period(value['original_period'])
     if int(original[:4]) != expected['year'] or original > value['locked_through']:
         raise AnnualPaymentError('原多发月份须属于所选年度，并有已锁定工资依据')

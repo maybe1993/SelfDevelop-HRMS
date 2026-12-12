@@ -89,26 +89,39 @@ async def preview_for(db, employee, year, *, include_zero=False):
             opening = None
     if legacy and (not opening or opening['through_period']<max(legacy)):
         raise AnnualPaymentError('原年度旧工资尚未核对接续，不能按0登记多发款')
-    if opening and Decimal(opening['paid_annual'])>0:
-        raise AnnualPaymentError('期初年度已发尚缺逐月原工资来源，请先由HR核对，不能自行推定多发月份')
+    from app.services.annual_opening_adoption import payroll_review, require_coverage
+    await require_coverage(db, employee.id, year, opening,
+                           start=ledger['rehire_date'][:7] if ledger['rehire_date'] else None)
+    review = await payroll_review(db, plans[-1], opening) if opening else None
+    evidence = {'opening_review': review} if review else {}
     projection = year_entitlement(employee, profiles, year)
     source_rows = [r for r in ledger['rows'] if r.period.startswith(f'{year}-') and r.concentrated_amount>0]
     token = signed(canonical(dict(employee_id=employee.id, year=year,
         policy='annual-recovery-source-year-v2',
         profiles=[_salary_profile_values(p) for p in profiles if p.id in {r['profile_id'] for r in projection['sources']}],
-        projection=projection, opening=opening,
+        projection=projection, opening=opening, **evidence,
         original=[dict(id=r.id, period=r.period, digest=getattr(r, 'recovery_digest', r.digest)) for r in source_rows])))
     sources = [dict(source_id=f'annual-record:{r.id}', period=r.period, amount=format(r.concentrated_amount,'.2f')) for r in source_rows]
+    paid = ledger['paid']
+    if review:
+        # 同一任期同月核定只对应一笔来源。重核保留原编号，核对依据另行比较。
+        paid += Decimal(review['paid_annual'])
+        for month in review['months']:
+            if ledger['rehire_date'] and month['period'] < ledger['rehire_date'][:7]:
+                raise AnnualPaymentError('本次核对含返聘前的工资，请按任职日期分开核对。')
+            sources.append(dict(source_id=f"opening:{ledger['rehire_event_id']}:{month['period']}", **month))
     choices = candidates(employee.id, year, format(projection['concentrated_total'],'.2f'),
-        format(ledger['paid'],'.2f'), token, sources,include_zero=include_zero)
+        format(paid,'.2f'), token, sources,include_zero=include_zero)
     # 每份原工资只绑定截至该月份的已发来源；较晚月份正常发放不会使较早原工资失效。
     for choice in choices:
         choice['source_revision']=signed(canonical(dict(employee_id=employee.id,year=year,
             policy='annual-recovery-source-origin-v3',
             profiles=[_salary_profile_values(p) for p in profiles if p.id in {r['profile_id'] for r in projection['sources']}],
-            projection=projection,opening=opening,source_id=choice['source_id'],
+            projection=projection,opening=opening,source_id=choice['source_id'], **evidence,
             source_overpayment=choice['source_overpayment'],
             original=[dict(id=r.id,period=r.period,digest=getattr(r, 'recovery_digest', r.digest)) for r in source_rows if r.period<=choice['original_period']])))
+    if review:
+        ledger = dict(ledger, opening_through=opening['through_period'])
     return choices, token, ledger
 
 
@@ -120,17 +133,22 @@ async def state_for(db, employee, year):
     current_books((rows, events, books), ledger)
     prior = {f'annual-record:{wage.id}': old['rows'][-1].period
              for old in ledger['prior_terms'] for wage in old['rows']}
+    for row in rows:
+        if row.source_id.startswith('opening:') and not row.source_id.startswith(f"opening:{ledger['rehire_event_id']}:"):
+            prior[row.source_id] = row.registration['original_period']
     choices=[c for c in all_choices if Decimal(c['source_overpayment'])>0]
     locked = list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee.id,
         PayrollDetail.status.in_(['locked','adjusted'])))).all())
-    latest = max(locked) if locked else None
+    latest = max(locked, default=None)
+    # 原表已确认的月份也不能再安排收款。对外仍只展示系统实际锁定的月份。
+    protected = max(filter(None, (latest, ledger.get('opening_through'))), default=None)
     token = signed(dict(employee_id=employee.id, year=year, source=source_token,
         **({'prior':prior, 'rehire': ledger['rehire_event_id']} if ledger['rehire_event_id'] else {}),
         registrations=[dict(id=r.id,digest=r.digest) for r in rows],
         events=[dict(id=e.id,digest=e.digest) for e in events], latest_locked=latest,
         wage_history=ledger['previous'], ordinary_review_events=ledger['review_events']))
     return dict(rows=rows, events=events, books=books, candidates=choices, source_token=source_token, prior=prior,
-        configuration_token=token, latest_locked=latest, ledger=ledger, source_bases=all_choices)
+        configuration_token=token, latest_locked=latest, protected_through=protected, ledger=ledger, source_bases=all_choices)
 
 
 async def ensure_unlocked(db, employee_id, period):
