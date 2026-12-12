@@ -71,6 +71,10 @@ export interface PayrollReopenTrial {
   items: { name: string; amount: string; item_type: typeof trialItemKinds[number] }[]
 }
 
+export type SavedPayrollReopenTrial = PayrollReopenTrial & {
+  saved_trial: NonNullable<PayrollReopenTrial['saved_trial']>
+}
+
 function hasText(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
 }
@@ -179,17 +183,20 @@ export const payrollReopenApi = {
     if (!validTrial(result, key) || result.saved_trial !== null) throw incompleteResponse()
     return result
   },
-  async readSavedTrial(key: PayrollReopenTrialKey) {
-    const result = await api.get<PayrollReopenTrial | null>(`${trialPath(key)}/saved?employee_id=${key.employeeId}`)
-    if (result !== null && (!validTrial(result, key) || !result.saved_trial)) throw incompleteResponse()
-    return result
+  async readSavedTrial(key: PayrollReopenTrialKey, requestKey?: string): Promise<SavedPayrollReopenTrial | null> {
+    const query = new URLSearchParams({ employee_id: String(key.employeeId) })
+    if (requestKey !== undefined) query.set('request_key', requestKey)
+    const result = await api.get<PayrollReopenTrial | null>(`${trialPath(key)}/saved?${query}`)
+    if (result === null) return null
+    if (!validTrial(result, key) || !result.saved_trial) throw incompleteResponse()
+    return { ...result, saved_trial: result.saved_trial }
   },
-  async saveTrial(key: PayrollReopenTrialKey, calculationRef: string) {
+  async saveTrial(key: PayrollReopenTrialKey, calculationRef: string, requestKey: string): Promise<SavedPayrollReopenTrial> {
     const result = await api.post<PayrollReopenTrial>(`${trialPath(key)}/save`, {
-      employee_id: key.employeeId, calculation_ref: calculationRef,
+      employee_id: key.employeeId, calculation_ref: calculationRef, request_key: requestKey,
     })
     if (!validTrial(result, key) || !result.saved_trial || result.calculation_ref !== calculationRef) throw incompleteResponse()
-    return result
+    return { ...result, saved_trial: result.saved_trial }
   },
   async cancel(taskId: number, employeeId: number, detailId: number, revisionId: number, reason: string) {
     const row = await api.post<PayrollReopenRevision>(`${reopenPath(taskId)}/revisions/${revisionId}/cancel`, {

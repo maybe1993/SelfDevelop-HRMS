@@ -18,6 +18,7 @@ const heading = '新版工资试算结果'
 const saveButton = '保存为修订草稿'
 const savedMessage = '修订草稿已保存，仍待重新锁定。'
 const calculationRef = '2a'.repeat(32)
+const newerNotice = '本次修订草稿已保存，随后又保存了另一份草稿。页面显示最新草稿。'
 const user: CurrentUser = {
   user_id: 2, username: '合成薪资专员', employee_id: 11, roles: ['configured'],
   permissions: ['payroll:read', 'payroll:reopen', 'payroll:calculate'],
@@ -39,6 +40,17 @@ const receipt: PayrollReopenTrial = {
 let target: PayrollReopenTarget
 let response: unknown
 let saved: PayrollReopenTrial | null
+let savedByRequest: Map<string, PayrollReopenTrial>
+let draftId: number
+
+function savedReceipt(candidate: PayrollReopenTrial, id: number, operator = '保存操作人'): PayrollReopenTrial {
+  return { ...candidate, saved_trial: { id, operator, created_at: '2026-12-12T10:04:00Z' } }
+}
+
+const secondCandidate: PayrollReopenTrial = {
+  ...receipt, calculation_ref: '3b'.repeat(32), net_difference: '-120.0001',
+  proposed: { ...receipt.proposed, net_pay: '5880.0000' },
+}
 
 beforeEach(() => {
   target = { employee_id: 42, detail_id: 21, status: 'eligible', can_register: false, revisions: [{
@@ -47,9 +59,15 @@ beforeEach(() => {
     cancelled_at: null, cancelled_by: null, cancel_reason: null,
   }] }
   saved = null
+  savedByRequest = new Map()
+  draftId = 96
   response = { ...receipt, unrelated_amount: '其他员工工资额', later_month_detail: '后续月隐藏金额' }
   vi.spyOn(api, 'get').mockImplementation(async url => {
     if (url === savedPath) return saved as never
+    if (url.startsWith(`${savedPath}&`)) {
+      const requestKey = new URLSearchParams(url.split('?')[1]).get('request_key')
+      return (requestKey ? savedByRequest.get(requestKey) ?? null : null) as never
+    }
     if (url === '/v1/payroll/tasks/10/details?page=1&page_size=50') return {
       task_id: 10, total: 1, read_token: 'a'.repeat(64),
       items: [{ id: 21, employee_id: 42, employee_name: employee, employee_no: 'S21', period, status: 'locked',
@@ -57,11 +75,15 @@ beforeEach(() => {
     } as never
     throw new Error('出现未声明的读取请求。')
   })
-  vi.spyOn(api, 'post').mockImplementation(async (url) => {
+  vi.spyOn(api, 'post').mockImplementation(async (url, body) => {
     if (url === `${path}/preview`) return { items: [target] } as never
     if (url === trialPath) return response as never
     if (url === savePath) {
-      saved = { ...receipt, saved_trial: { id: 97, operator: '保存操作人', created_at: '2026-12-12T10:04:00Z' } }
+      const { request_key: requestKey } = body as { request_key: string }
+      const previous = savedByRequest.get(requestKey)
+      if (previous) return previous as never
+      saved = savedReceipt(response as PayrollReopenTrial, ++draftId)
+      savedByRequest.set(requestKey, saved)
       return saved as never
     }
     throw new Error('出现未声明的办理请求。')
@@ -218,10 +240,13 @@ it('回执不明先读回，凭原试算保存后重新打开可看到服务器�
   expect(ui.getByText(/保存操作人/)).toBeInTheDocument()
   expect(ui.queryByRole('button', { name: saveButton })).not.toBeInTheDocument()
   const saves = vi.mocked(api.post).mock.calls.filter(([path]) => path === savePath)
+  const { request_key: requestKey } = saves[0][1] as { request_key: string }
+  expect(requestKey).toMatch(/^[0-9a-f-]{36}$/)
   expect(saves).toEqual([
-    [savePath, { employee_id: 42, calculation_ref: calculationRef }],
-    [savePath, { employee_id: 42, calculation_ref: calculationRef }],
+    [savePath, { employee_id: 42, calculation_ref: calculationRef, request_key: requestKey }],
+    [savePath, { employee_id: 42, calculation_ref: calculationRef, request_key: requestKey }],
   ])
+  expect(api.get).toHaveBeenCalledWith(`${savedPath}&request_key=${requestKey}`)
 
   fireEvent.click(ui.getByRole('button', { name: 'Close' }))
   const reopened = await openReopenDialog()
@@ -229,7 +254,7 @@ it('回执不明先读回，凭原试算保存后重新打开可看到服务器�
   expect(reopened.getByText(receipt.proposed.net_pay)).toBeInTheDocument()
   expect(reopened.getByText(/保存操作人/)).toBeInTheDocument()
   expect(reopened.queryByRole('button', { name: saveButton })).not.toBeInTheDocument()
-  expect(vi.mocked(api.get).mock.calls.filter(([path]) => path === savedPath)).toHaveLength(3)
+  expect(vi.mocked(api.get).mock.calls.filter(([path]) => path === savedPath)).toHaveLength(4)
 })
 
 it('保存因依据已变化被拒绝时清空候选并提示先重新试算', async () => {
@@ -246,4 +271,47 @@ it('保存因依据已变化被拒绝时清空候选并提示先重新试算', a
   expect(ui.queryByRole('button', { name: saveButton })).not.toBeInTheDocument()
   expect(ui.getByRole('button', { name: '试算新版工资' })).toBeEnabled()
   expect(api.post).toHaveBeenCalledTimes(3)
+})
+
+it('回执丢失后按原请求查到已保存，显示随后保存的更新草稿', async () => {
+  render(page())
+  const ui = await review()
+  fireEvent.click(await ui.findByRole('button', { name: '试算新版工资' }))
+  vi.mocked(api.post).mockImplementationOnce(async (url, body) => {
+    expect(url).toBe(savePath)
+    const { request_key: requestKey } = body as { request_key: string }
+    savedByRequest.set(requestKey, savedReceipt(receipt, 97))
+    saved = savedReceipt(secondCandidate, 98, '后续保存操作人')
+    throw new ApiError(0, { code: 'NETWORK_ERROR', message: '连接中断。' })
+  })
+  fireEvent.click(await ui.findByRole('button', { name: saveButton }))
+  await ui.findByText('暂时无法确认修订草稿是否保存。请先重新读取办理进度。')
+  fireEvent.click(ui.getByRole('button', { name: '重新读取办理进度' }))
+
+  await ui.findByText(newerNotice)
+  expect(ui.getByText(/后续保存操作人/)).toBeInTheDocument()
+  expect(ui.getByText(secondCandidate.proposed.net_pay)).toBeInTheDocument()
+  expect(ui.queryByText(receipt.proposed.net_pay)).not.toBeInTheDocument()
+  expect(ui.queryByRole('button', { name: saveButton })).not.toBeInTheDocument()
+  expect(api.get).toHaveBeenCalledWith(`${savedPath}&request_key=${[...savedByRequest.keys()][0]}`)
+  expect(vi.mocked(api.post).mock.calls.filter(([url]) => url === savePath)).toHaveLength(1)
+})
+
+it('同一试算凭据在另一份草稿之后明确保存时生成新的请求键', async () => {
+  render(page())
+  const ui = await review()
+  for (const candidate of [receipt, secondCandidate, receipt]) {
+    response = candidate
+    fireEvent.click(await ui.findByRole('button', { name: '试算新版工资' }))
+    fireEvent.click(await ui.findByRole('button', { name: saveButton }))
+    await ui.findByText(savedMessage)
+  }
+
+  const saves = vi.mocked(api.post).mock.calls.filter(([url]) => url === savePath)
+    .map(([, body]) => body as { calculation_ref: string; request_key: string })
+  expect(saves.map(body => body.calculation_ref)).toEqual([calculationRef, secondCandidate.calculation_ref, calculationRef])
+  expect(new Set(saves.map(body => body.request_key)).size).toBe(3)
+  expect(savedByRequest.size).toBe(3)
+  expect(saved?.saved_trial?.id).toBe(99)
+  expect(ui.getByText(receipt.proposed.net_pay)).toBeInTheDocument()
 })

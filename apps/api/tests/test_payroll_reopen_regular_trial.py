@@ -211,29 +211,45 @@ async def test_save_trial_rechecks_current_salary_and_retains_review_history(pay
         assert absent.status_code == 200 and absent.json() is None
         original_rows = await protected_rows(s)
 
-        for salary_amount in ('110000', '115000'):
+        saved_versions = []
+        for attempt, salary_amount in enumerate(('110000', '115000', '110000'), 1):
             async with s.factory.begin() as db:
                 profile = await db.scalar(select(SalaryProfile).where(SalaryProfile.employee_id == s.eid))
                 profile.monthly_salary = Decimal(salary_amount)
-            if salary_amount == '110000':
-                stale = await s.b.post(save_url, json={**selected, 'calculation_ref': old_ref})
+            if attempt == 1:
+                stale = await s.b.post(save_url, json={**selected, 'calculation_ref': old_ref, 'request_key': 'stale'})
                 assert stale.status_code == 409 and stale.json()['code'] == 'PAYROLL_REOPEN_TRIAL_CHANGED'
                 assert (await s.b.get(saved_url, params=selected)).json() is None
             preview = await s.a.post(preview_url, json=selected)
             assert preview.status_code == 200, preview.text
             version = preview.json()
             assert Decimal(version['proposed']['gross_pay']) == Decimal(salary_amount)
-            submitted = {**selected, 'calculation_ref': version['calculation_ref']}
+            submitted = {**selected, 'calculation_ref': version['calculation_ref'], 'request_key': f'save-{attempt}'}
             saved = await s.a.post(save_url, json=submitted)
             assert saved.status_code == 201, saved.text
             record = saved.json()
             assert record['saved_trial']['id'] and record['saved_trial']['operator']
             assert record['calculation_ref'] == version['calculation_ref'] and record['proposed'] == version['proposed']
-            retry = await s.b.post(save_url, json=submitted)
+            retry = await s.a.post(save_url, json=submitted)
             assert retry.status_code == 201 and retry.json() == record
             readback = await s.b.get(saved_url, params=selected)
             assert readback.status_code == 200 and readback.json() == record
+            saved_versions.append(record)
             assert await protected_rows(s) == original_rows
+
+        first, second, third = saved_versions
+        assert first['calculation_ref'] == third['calculation_ref'] != second['calculation_ref']
+        assert first['saved_trial']['id'] < second['saved_trial']['id'] < third['saved_trial']['id']
+        first_receipt = {**selected, 'request_key': 'save-1'}
+        previous = await s.a.get(saved_url, params=first_receipt)
+        assert previous.status_code == 200 and previous.json() == first
+        unrelated_receipt = await s.b.get(saved_url, params=first_receipt)
+        assert unrelated_receipt.status_code == 200 and unrelated_receipt.json() is None
+        key_changed = await s.a.post(save_url, json={**first_receipt, 'calculation_ref': second['calculation_ref']})
+        assert key_changed.status_code == 409 and key_changed.json()['code'] == 'PAYROLL_REOPEN_TRIAL_REQUEST_CHANGED'
+        previous_retry = await s.a.post(save_url, json={**first_receipt, 'calculation_ref': first['calculation_ref']})
+        assert previous_retry.status_code == 201 and previous_retry.json() == first
+        assert (await s.b.get(saved_url, params=selected)).json() == third
 
         cancelled = await s.a.post(f'{base}/{revision_id}/cancel', json={**selected, 'reason': '取消后保留草稿历史'})
         assert cancelled.status_code == 200
@@ -241,7 +257,7 @@ async def test_save_trial_rechecks_current_salary_and_retains_review_history(pay
         async with s.factory() as db:
             history = (await db.scalars(select(PayrollReopenTrial).where(
                 PayrollReopenTrial.revision_id == revision_id).order_by(PayrollReopenTrial.id))).all()
-            assert [Decimal(row.snapshot['summary']['proposed']['gross_pay']) for row in history] == [110000, 115000]
+            assert [Decimal(row.snapshot['summary']['proposed']['gross_pay']) for row in history] == [110000, 115000, 110000]
             assert all(row.actor_user_id == s.aid for row in history)
         assert await protected_rows(s) == original_rows
     finally:

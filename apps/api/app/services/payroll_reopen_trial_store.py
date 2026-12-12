@@ -42,21 +42,28 @@ def saved_trial_view(row):
     return {**reopen_trial_view(snapshot), 'saved_trial': dict(id=row.id, operator=row.actor_login, created_at=row.created_at)}
 
 
-async def read_reopen_trial(db, revision_id, calculation_ref=None):
+async def read_reopen_trial(db, revision_id):
     stmt = select(PayrollReopenTrial).where(PayrollReopenTrial.revision_id == revision_id)
-    if calculation_ref is not None:
-        stmt = stmt.where(PayrollReopenTrial.calculation_ref == calculation_ref)
     return await db.scalar(stmt.order_by(PayrollReopenTrial.id.desc()).limit(1))
 
 
-async def save_reopen_trial(db, principal, snapshot, calculation_ref):
+async def read_reopen_trial_receipt(db, revision_id, actor_user_id, request_key, calculation_ref=None):
+    row = await db.scalar(select(PayrollReopenTrial).where(
+        PayrollReopenTrial.revision_id == revision_id, PayrollReopenTrial.actor_user_id == actor_user_id,
+        PayrollReopenTrial.request_key == request_key))
+    if row is not None and calculation_ref is not None and not compare_digest(row.calculation_ref, calculation_ref):
+        raise ApiError('PAYROLL_REOPEN_TRIAL_REQUEST_CHANGED', '这次保存对应另一份试算，请重新读取办理进度。', 409)
+    return row
+
+
+async def save_reopen_trial(db, principal, snapshot, calculation_ref, request_key):
     if not compare_digest(signed(snapshot), calculation_ref):
         raise ApiError('PAYROLL_REOPEN_TRIAL_CHANGED', '工资依据已变化，请重新试算并核对结果后再保存。', 409)
     revision_id = snapshot['revision_id']
     stmt = insert(PayrollReopenTrial).values(revision_id=revision_id, calculation_ref=calculation_ref,
-        snapshot=snapshot, actor_user_id=principal.user_id, actor_login=principal.username)
+        snapshot=snapshot, actor_user_id=principal.user_id, actor_login=principal.username, request_key=request_key)
     row = await db.scalar(stmt.on_conflict_do_nothing(
-        index_elements=[PayrollReopenTrial.revision_id, PayrollReopenTrial.calculation_ref]).returning(PayrollReopenTrial))
+        constraint='uq_payroll_reopen_trial_actor_request').returning(PayrollReopenTrial))
     if row is None:
-        row = await read_reopen_trial(db, revision_id, calculation_ref)
+        row = await read_reopen_trial_receipt(db, revision_id, principal.user_id, request_key, calculation_ref)
     return row

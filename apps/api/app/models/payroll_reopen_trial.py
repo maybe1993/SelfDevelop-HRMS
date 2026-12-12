@@ -12,9 +12,10 @@ class PayrollReopenTrial(Base):
 
     __tablename__ = 'payroll_reopen_trial'
     __table_args__ = (
-        UniqueConstraint('revision_id', 'calculation_ref', name='uq_payroll_reopen_trial_revision_calculation'),
+        UniqueConstraint('revision_id', 'actor_user_id', 'request_key', name='uq_payroll_reopen_trial_actor_request'),
         CheckConstraint("calculation_ref ~ '^[0-9a-f]{64}$'", name='calculation_ref_format'),
         CheckConstraint("json_typeof(snapshot) = 'object'", name='snapshot_object'),
+        CheckConstraint("btrim(request_key) <> ''", name='nonempty_request'),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -25,4 +26,5 @@ class PayrollReopenTrial(Base):
     snapshot: Mapped[dict] = mapped_column(JSON(none_as_null=True))
     actor_user_id: Mapped[int] = mapped_column()
     actor_login: Mapped[str] = mapped_column(String(64))
+    request_key: Mapped[str] = mapped_column(String(160))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

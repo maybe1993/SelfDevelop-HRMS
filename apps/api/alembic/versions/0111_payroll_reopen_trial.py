@@ -18,11 +18,13 @@ def upgrade():
         sa.Column('snapshot', sa.JSON(none_as_null=True), nullable=False),
         sa.Column('actor_user_id', sa.Integer(), nullable=False),
         sa.Column('actor_login', sa.String(64), nullable=False),
+        sa.Column('request_key', sa.String(160), nullable=False),
         sa.Column('created_at', sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
-        sa.UniqueConstraint('revision_id', 'calculation_ref', name='uq_payroll_reopen_trial_revision_calculation'),
+        sa.UniqueConstraint('revision_id', 'actor_user_id', 'request_key', name='uq_payroll_reopen_trial_actor_request'),
         sa.CheckConstraint("calculation_ref ~ '^[0-9a-f]{64}$'",
                            name=op.f('ck_payroll_reopen_trial_calculation_ref_format')),
         sa.CheckConstraint("json_typeof(snapshot) = 'object'", name=op.f('ck_payroll_reopen_trial_snapshot_object')),
+        sa.CheckConstraint("btrim(request_key) <> ''", name=op.f('ck_payroll_reopen_trial_nonempty_request')),
     )
 
 
