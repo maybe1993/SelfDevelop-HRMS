@@ -1,0 +1,245 @@
+{
+  "scope": "服务器分版专项，演示资料。未合并计数，未作整套验收。",
+  "runs": [
+    {
+      "job": "prior-review-7c18d60c-api-r1",
+      "revision": "7c18d60c5cf5fdbf5df93433a96587b1ba7b83d5",
+      "source_manifest_sha256": "321a5906277ce461e589823c5b2d43db127eb483afd4ca4b6879b8f72fa03ca9",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "fbd4f597255aa0033d1664c2fd4ed262c57e2ac7b01e8adf7c7c8d148fab0a2e",
+      "audit_sha256": "2c69970757215d3dbb0fd7eda3f1090847be441ab7a2cedd5731f92c9566fa40",
+      "report_sha256": "7e22fef760429503e80513d24674f9a5d90dbf71cc127f94c6ac5810346c4b22",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:686eef262e29908063674b2ec5ec1076c7969cab8541d595b5b7f75257b71b2e",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        56,
+        56
+      ],
+      "files": [
+        "test_annual_payroll_api.py",
+        "test_annual_payment_plans.py",
+        "test_annual_opening_review_store.py",
+        "test_declaration_exports.py"
+      ],
+      "empty_database_upgrade_0116_to_0117_and_back_then_head": true,
+      "source_files": 1248,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "piecework-dialog-1c00451c-web-r1",
+      "revision": "1c00451cbb36fd4f7270d3a3d62230f9e6b5ce12",
+      "source_manifest_sha256": "b5044249fceee68dc021b24a3651ba86c0446f9a281446848c042e04ef609fd6",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "6818196be798b084fd37895a604d44166a7fe87a20bbb29fa90436a257181b86",
+      "audit_sha256": "feb29487919a1498c9d76040cf6b16cb61bd4a560cda3ce5cbb6058cf5904fa6",
+      "report_sha256": "08ccfcf84c2c83d642970e94f649bc296eaacad57be94ebbf733a4945d53dcca",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/piecework-page.test.tsx": 20
+      },
+      "total_tests": 20,
+      "builder_image": "sha256:4300cf858cdcd7ede52a7abdfbb7334745f13cbb40ab75fe64d2acc20d885f57",
+      "runtime_image": "sha256:5f67b9c1821c17e602e83ac6176e5db5ada05fc21bc6073de04fe10d7602c731",
+      "source_files": 1247,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "reopen-rehire-1f79dc86-api-r1",
+      "revision": "1f79dc8638644c5681738876c4d67734d7c74c69",
+      "source_manifest_sha256": "a646a61cb91ffcd73dd13a0dcfcfbbe6e357cd122f2871a509328c7ea07b9212",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "ac98035332118179b30c1950f09ae57f7ef82add8e1042034901a4c5f7fcc519",
+      "audit_sha256": "86ed52d1839d5a142a926ff8e6f932009de7ae1592855ffde68d117bcf457e7e",
+      "status": "NEEDS-FIX",
+      "passed": [
+        9
+      ],
+      "failures": [
+        "FAILED tests/test_payroll_reopen_annual.py::test_reopen_after_same_month_rehire_settles_both_terms_once"
+      ]
+    }
+  ],
+  "upgrades": [
+    {
+      "migration-0116-0117-verification": {
+        "status": "PASS",
+        "databases": {
+          "restorecheck": {
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0117_prior_plan_reviews",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 697,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 0,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 0
+          },
+          "restorecheck_history": {
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0117_prior_plan_reviews",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 706,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 0,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 2
+          }
+        }
+      },
+      "cleanup": {
+        "status": "PASS",
+        "temporary_resources_cleaned": true,
+        "temporary_secret_files_removed": true,
+        "formal_state_unchanged": true,
+        "only_rehearsal_labelled_resources_removed": true
+      },
+      "terminal": {
+        "status": "PASS",
+        "failure_type": null,
+        "migration_verified": true,
+        "expected_final_schema": "0117_prior_plan_reviews",
+        "retained_source_backup": true,
+        "source_backup_verification_sha256": "43626003e90acae099910d1331ae1e6589ffd835e62a0ed8a2c780f31b789020",
+        "migration_runner_sha256": "c216b869dee901a25a16a5b3f354f28bffafc525401f990954df61de91fd20cb",
+        "no_formal_release": true,
+        "migration_only": true
+      },
+      "job": "isolated-0091-to-0117-8af99226-r1",
+      "runner_exit": 0,
+      "revision": "8af9922606ce1d5939d781cdf6fbdd5ea36e3aee",
+      "source_manifest_sha256": "6b11a2ceffa3c0231516d2a17fda6efceeafcdd87defe44f71db9c47a72a20f4",
+      "reports": {
+        "bank-key-verification.json": "d1fd102f4b006ab1a1c5053f80b6444e11ae8d93baf76699a1dbfe802b87ea4b",
+        "candidate-readback.json": "5aa8a1788cc318731bbbb5f576185ebc04ee4b9076d6eab5d658ddaab769e42d",
+        "cleanup.json": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+        "migration-0116-0117-verification.json": "1ac8829be26cc2d09eb1f2aa13aea1a9a24ff82316d3e6e59e15fc70476153c7",
+        "migration-head-0115.json": "8e2308360315bc892f341f22384f4c5962e8fd33fe19cc53d2a36e02997f85a7",
+        "migration-head.json": "2370e3a553b66d179470921233e910dd3f58d8460fa0e0e6cea4b495cf197013",
+        "migration-verification-0115.json": "0cd1bfcad193d92115273b3319b2622adaed2a8f73d04fd7e642e3d192af2958",
+        "migration-verification.json": "4de23601f22a6c552d32bb77f500c33b6f8a2f9ded236d42eb4865b50f1b1b93",
+        "payroll-detail-baseline-counts.json": "37df5d8886b2dbf6b8c12a30a79771020667dc78d798911c0075a186bfd74f07",
+        "payroll-relock-isolated-probe.json": "d629afd6019505e476332b33ef3b2c3a2abbf0c3b5804c52ab341274bbe7a123",
+        "payroll-revision-isolated-probe.json": "2a0ccafc912afeca5ad946581c13670f54aaca5d73819f031286c95e48e29c22",
+        "phase.json": "c06aae67022aaa11d63dc58ab7b376d634e9dec305abae59eb677fe6c2e332ec",
+        "populated-tax-history-0114-baseline.json": "ae7db20a1c8f4a1a112a9d9dc5ab437293beead69aaca63063107ff40c458c4a",
+        "populated-tax-history-0115-migration.json": "0beab4c3d1bf0f93fb6ce7209feeee6af4189c42cf941ae498d46aabdd8182b4",
+        "populated-tax-history-0115-verification.json": "05958a40048cad4d49888276bf13c30fa22e77e54f63b095ea450113884e82ac",
+        "terminal.json": "ed97b0175bc293ae4391126b7679ceea029be0c5e56e94791711d82bd8a475fd"
+      }
+    },
+    {
+      "migration-0116-0117-verification": {
+        "status": "PASS",
+        "databases": {
+          "restorecheck": {
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0117_prior_plan_reviews",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 697,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 0,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 0
+          },
+          "restorecheck_history": {
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0117_prior_plan_reviews",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 709,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 1,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 2
+          }
+        }
+      },
+      "cleanup": {
+        "status": "PASS",
+        "temporary_resources_cleaned": true,
+        "temporary_secret_files_removed": true,
+        "formal_state_unchanged": true,
+        "only_rehearsal_labelled_resources_removed": true
+      },
+      "terminal": {
+        "status": "PASS",
+        "failure_type": null,
+        "migration_verified": true,
+        "expected_final_schema": "0117_prior_plan_reviews",
+        "retained_source_backup": true,
+        "source_backup_verification_sha256": "43626003e90acae099910d1331ae1e6589ffd835e62a0ed8a2c780f31b789020",
+        "migration_runner_sha256": "6c603219399ade4358edf855de346b3087523b316e7ba933c9b9dc4456dfad6b",
+        "no_formal_release": true,
+        "migration_only": true
+      },
+      "synthetic-annual-plan-0117-verification": {
+        "committed_synthetic_plans": 1,
+        "non_signature_marker_confirmed": true,
+        "synthetic_actor_disabled_and_has_no_roles": true,
+        "existing_annual_plan_rows": 0,
+        "annual_plan_rows_before_0116": 1,
+        "existing_rows_and_sequences_unchanged": true,
+        "base_database_rows_unchanged": true,
+        "status": "PASS",
+        "target_schema": "0117_prior_plan_reviews",
+        "synthetic_plan_old_columns_preserved": true,
+        "synthetic_plan_prior_reviews_sql_null": true,
+        "existing_plans_and_payroll_rows_preserved": true
+      },
+      "job": "isolated-0091-to-0117-8af99226-r2",
+      "runner_exit": 0,
+      "revision": "8af9922606ce1d5939d781cdf6fbdd5ea36e3aee",
+      "source_manifest_sha256": "6b11a2ceffa3c0231516d2a17fda6efceeafcdd87defe44f71db9c47a72a20f4",
+      "reports": {
+        "bank-key-verification.json": "d1fd102f4b006ab1a1c5053f80b6444e11ae8d93baf76699a1dbfe802b87ea4b",
+        "candidate-readback.json": "5aa8a1788cc318731bbbb5f576185ebc04ee4b9076d6eab5d658ddaab769e42d",
+        "cleanup.json": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+        "migration-0116-0117-verification.json": "5fae6d7a34e960b2387021f8302fc9997fec3777b6ceb3af523e60822bbd10a9",
+        "migration-head-0115.json": "8e2308360315bc892f341f22384f4c5962e8fd33fe19cc53d2a36e02997f85a7",
+        "migration-head.json": "2370e3a553b66d179470921233e910dd3f58d8460fa0e0e6cea4b495cf197013",
+        "migration-verification-0115.json": "0cd1bfcad193d92115273b3319b2622adaed2a8f73d04fd7e642e3d192af2958",
+        "migration-verification.json": "84f1ed4f76b94b2083ca166f18677ebf4da1bebff7e6d9c11477f1973d58dcd5",
+        "payroll-detail-baseline-counts.json": "37df5d8886b2dbf6b8c12a30a79771020667dc78d798911c0075a186bfd74f07",
+        "payroll-relock-isolated-probe.json": "d629afd6019505e476332b33ef3b2c3a2abbf0c3b5804c52ab341274bbe7a123",
+        "payroll-revision-isolated-probe.json": "2a0ccafc912afeca5ad946581c13670f54aaca5d73819f031286c95e48e29c22",
+        "phase.json": "d88481dbd450456f5b9d9d85aa2d29a1ae063b5e9aed5fc8a343a4bc19b19280",
+        "populated-tax-history-0114-baseline.json": "ae7db20a1c8f4a1a112a9d9dc5ab437293beead69aaca63063107ff40c458c4a",
+        "populated-tax-history-0115-migration.json": "0beab4c3d1bf0f93fb6ce7209feeee6af4189c42cf941ae498d46aabdd8182b4",
+        "populated-tax-history-0115-verification.json": "05958a40048cad4d49888276bf13c30fa22e77e54f63b095ea450113884e82ac",
+        "synthetic-annual-plan-0115-baseline.json": "78ef6e52cb28fe14a3e1bcebb2b75a42d23291409d1cef52517791019cd673cb",
+        "synthetic-annual-plan-0117-verification.json": "11fa3de7a2a7f4f67d52b1a8f1b9ab2469d20080495b596b1b8edb44ab3a5c9a",
+        "terminal.json": "62edec5198e6169c696cfa8eba1b0e28d22f47a4ec55c91e68e9afbdb96e4706"
+      }
+    }
+  ],
+  "recheck": "7c18d60c 与 1b2fc224 分别核对，金额、权限、原记录和 8af99226 相关文件已独立复核。补充的非空迁移另记，演示计划只检查旧字段保留。"
+}
