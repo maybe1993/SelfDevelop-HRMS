@@ -5,7 +5,8 @@ from decimal import Decimal
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
+from sqlalchemy.exc import IntegrityError
 
 from app.models.hr import SalaryProfile
 from app.models.payroll import PayrollCurrentDetail, PayrollDetail, PayrollMonthStart, PayslipIssue, TaxLedger
@@ -27,6 +28,24 @@ def ledger_ids(employee_id):
     return select(TaxLedger.id).where(TaxLedger.employee_id == employee_id)
 
 
+async def remove_synthetic_history(db, employee_id):
+    """仅在独立测试库清理本例的演示员工，处理期间其他连接不能写入。"""
+    from app.models.system import Employee
+
+    database = await db.scalar(text('SELECT current_database()'))
+    person = await db.get(Employee, employee_id)
+    if (not database.startswith(('isolated', 'hs02_')) or not person.employee_no.startswith('PT-')
+            or person.name != '工资事务合成员工'):
+        raise RuntimeError('不是本次工资测试创建的演示员工，已停止清理。')
+    await db.execute(text('LOCK TABLE payroll_tax_generation IN ACCESS EXCLUSIVE MODE'))
+    # 三步使用同一事务，出错后整体回滚，其他连接始终看不到中间状态。
+    await db.execute(text('ALTER TABLE payroll_tax_generation DISABLE TRIGGER preserve_payroll_tax_rows'))
+    await db.execute(delete(PayrollTaxGeneration).where(
+        PayrollTaxGeneration.ledger_id.in_(ledger_ids(employee_id)),
+    ))
+    await db.execute(text('ALTER TABLE payroll_tax_generation ENABLE TRIGGER preserve_payroll_tax_rows'))
+
+
 @pytest_asyncio.fixture
 async def relock_case(payroll_transactions):
     sample = payroll_transactions
@@ -39,9 +58,7 @@ async def relock_case(payroll_transactions):
             revisions = select(PayrollReopenRevision.id).join(
                 PayrollDetail, PayrollDetail.id == PayrollReopenRevision.original_detail_id,
             ).where(PayrollDetail.task_id == task_id, PayrollDetail.employee_id == sample.eid)
-            await db.execute(delete(PayrollTaxGeneration).where(
-                PayrollTaxGeneration.ledger_id.in_(ledger_ids(sample.eid)),
-            ))
+            await remove_synthetic_history(db, sample.eid)
             # 修订的 saved_trial_id 会在事务提交时核对，先删除试算，再删除修订。
             await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revisions)))
             await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.id.in_(revisions)))
@@ -320,7 +337,7 @@ async def test_relock_gap_and_later_insert_keep_locked_march_and_chain_actual_ba
             revisions = select(PayrollReopenRevision.id).join(
                 PayrollDetail, PayrollDetail.id == PayrollReopenRevision.original_detail_id,
             ).where(PayrollDetail.task_id == january.task_id, PayrollDetail.employee_id == s.eid)
-            await db.execute(delete(PayrollTaxGeneration).where(PayrollTaxGeneration.ledger_id.in_(ledger_ids(s.eid))))
+            await remove_synthetic_history(db, s.eid)
             await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revisions)))
             await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.id.in_(revisions)))
 
@@ -540,3 +557,34 @@ async def test_relock_preserves_bank_export_lines_and_only_authorized_roles_see_
             await db.execute(delete(PayrollBankExportLine).where(PayrollBankExportLine.export_id.in_(ids)))
             await db.execute(delete(PayrollBankExport).where(PayrollBankExport.task_id == original.task_id))
             await db.execute(delete(PayrollBankAccount).where(PayrollBankAccount.employee_id == sample.eid))
+
+
+@pytest.mark.asyncio
+async def test_locked_tax_history_cannot_be_removed_or_emptied(relock_case):
+    sample, original, base = relock_case
+    request = await register(sample.a, base, sample.eid, 'protect-history')
+    trial = f'{base}/revisions/{request["id"]}/trial'
+    saved = await save_trial(sample.a, trial, sample.eid, 'protect-save')
+    locked = await sample.a.post(trial + '/lock', json=lock_request(saved, 'protect-lock'))
+    assert locked.status_code == 200, locked.text
+    before = await relock_storage(sample, original.task_id)
+    assert len(before['generations']) == 1
+    protected = await protected_rows(sample)
+    async with sample.factory() as db:
+        database = await db.scalar(text('SELECT current_database()'))
+        if not database.startswith(('isolated', 'hs02_')):
+            raise RuntimeError('只能在独立测试库核对个税历史。')
+        for statement in (
+            delete(PayrollTaxGeneration).where(PayrollTaxGeneration.id == before['generations'][0].id),
+            text('TRUNCATE TABLE payroll_tax_generation'),
+        ):
+            with pytest.raises(IntegrityError, match='个税记录必须保留') as rejected:
+                async with db.begin_nested():
+                    await db.execute(statement)
+            assert rejected.value.orig.sqlstate == '23514'
+        await db.rollback()
+    observer, login = await sample.login(is_admin=True)
+    assert login.status_code == 200 and observer.cookies['session_id'] != sample.a.cookies['session_id']
+    assert await read_receipt(observer, trial + '/lock', sample.eid) == locked.json()
+    assert await relock_storage(sample, original.task_id) == before
+    assert await protected_rows(sample) == protected
