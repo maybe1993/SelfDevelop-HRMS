@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
@@ -11,7 +11,7 @@ from app.models.payroll_reopen import PayrollReopenRevision
 from app.services.payroll_reopen import (
     REOPEN_PERMISSION, cancel_payroll_reopen_revision, register_payroll_reopen_revision,
 )
-from app.services.payroll_reopen_eligibility import preview_payroll_reopen
+from app.services.payroll_reopen_eligibility import list_payroll_reopen_employees, preview_payroll_reopen
 from app.services.payroll_reopen_tax import check_payroll_reopen_tax
 
 
@@ -40,6 +40,14 @@ def _revision_view(row):
     return dict(id=row.id, original_detail_id=row.original_detail_id, status=row.review_status,
         reason=row.reason, operator=row.actor_login, created_at=row.created_at,
         cancelled_at=row.cancelled_at, cancel_reason=row.cancel_reason, cancelled_by=row.cancelled_by_login)
+
+
+@router.get('/{task_id}/reopen/employees')
+async def employees(task_id: int, db: DbSession, principal: CurrentPrincipal,
+                    page: int = Query(default=1, ge=1), page_size: int = Query(default=20, ge=1, le=100)):
+    if not principal.has_permission(REOPEN_PERMISSION):
+        raise Forbidden(REOPEN_PERMISSION)
+    return await list_payroll_reopen_employees(db, principal, task_id, page=page, page_size=page_size)
 
 
 @router.post('/{task_id}/reopen/preview')

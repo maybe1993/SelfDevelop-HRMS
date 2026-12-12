@@ -302,9 +302,9 @@ async def test_cancelled_reopen_allows_disjoint_trial_without_changing_main_batc
         try:
             unrelated = await trial(sample, [employee_a, unused_id], client=specialist)
             assert unrelated.status_code == 404, unrelated.text
-            assert await read_payroll(sample, with_main) == (
+            assert await read_payroll(sample, with_main) == [
                 main_tasks_before, main_details_before, starts_before, ledger_before,
-            )
+            ]
         finally:
             async with sample.factory.begin() as db:
                 await db.execute(delete(Employee).where(Employee.id == unused_id))

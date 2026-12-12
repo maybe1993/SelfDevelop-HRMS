@@ -2,6 +2,22 @@ import { api, ApiError } from './client'
 
 export const PAYROLL_REOPEN = 'payroll:reopen'
 
+export interface PayrollReopenEmployee {
+  employee_id: number
+  detail_id: number
+  employee_name: string
+  employee_no: string
+}
+
+interface PayrollReopenEmployeePage {
+  items: PayrollReopenEmployee[]
+  total: number
+  page: number
+  page_size: number
+}
+
+const employeePageSize = 20
+
 export interface PayrollReopenRevision {
   id: number
   original_detail_id: number
@@ -48,6 +64,24 @@ function reopenPath(taskId: number) {
 }
 
 export const payrollReopenApi = {
+  async listEmployees(taskId: number, page: number): Promise<PayrollReopenEmployeePage> {
+    const result = await api.get<PayrollReopenEmployeePage>(
+      `${reopenPath(taskId)}/employees?page=${page}&page_size=${employeePageSize}`,
+    )
+    if (!Array.isArray(result?.items) || result.page !== page || result.page_size !== employeePageSize
+      || !Number.isSafeInteger(result.total) || result.total < 0
+      || result.items.length !== Math.min(employeePageSize, Math.max(0, result.total - (page - 1) * employeePageSize))
+      || result.items.some(row => !row || !Number.isSafeInteger(row.employee_id) || row.employee_id <= 0
+        || !Number.isSafeInteger(row.detail_id) || row.detail_id <= 0 || !hasText(row.employee_name) || !hasText(row.employee_no))
+      || new Set(result.items.map(row => row.employee_id)).size !== result.items.length
+      || new Set(result.items.map(row => row.detail_id)).size !== result.items.length) throw incompleteResponse()
+    return {
+      page: result.page, page_size: result.page_size, total: result.total,
+      items: result.items.map(({ employee_id, detail_id, employee_name, employee_no }) => ({
+        employee_id, detail_id, employee_name, employee_no,
+      })),
+    }
+  },
   async preview(taskId: number, employeeId: number, detailId: number): Promise<PayrollReopenTarget | null> {
     const result = await api.post<{ items: PayrollReopenTarget[] }>(`${reopenPath(taskId)}/preview`, {
       employee_ids: [employeeId],

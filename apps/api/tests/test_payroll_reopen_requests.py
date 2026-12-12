@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, TaxLedger
 from app.models.payroll_reopen import PayrollReopenRevision
+from app.models.system import Employee
 from app.services.payroll_month_start import record_payroll_month_starts
 from tests.rbac_client import patch_role
 from tests.test_insurance_piecework_visibility import role_login
@@ -43,6 +44,9 @@ async def test_regular_department_role_reopens_only_own_staff_and_can_cancel_and
                                  amount=Decimal('530'), item_type='income'))
         db.add(TaxLedger(employee_id=own, tax_year=2026, cumulative_income=Decimal('530'),
                          cumulative_tax_paid=Decimal('16.75'), months_paid=11))
+        employee = await db.get(Employee, own)
+        expected_employee = dict(employee_id=own, detail_id=detail_id,
+                                 employee_name=employee.name, employee_no=employee.employee_no)
     for employee, account in zip((own, outside), ('000000046503300', '000000046504400'), strict=True):
         assert (await sample.a.put(path(employee), json=form(account))).status_code == 200
     exported = await sample.a.post(history(sample))
@@ -56,9 +60,11 @@ async def test_regular_department_role_reopens_only_own_staff_and_can_cancel_and
 
     assert (await patch_role(sample.a, sample.rid, {'data_scope_type': 'dept'})).status_code == 200
     no_reopen = await role_login(sample, ['payroll:read'], VISIBLE)
+    assert (await no_reopen.get(base + '/employees')).status_code == 403
     assert (await no_reopen.post(base + '/preview', json=selection)).status_code == 403
     assert (await no_reopen.post(base + '/revisions', json=request)).status_code == 403
     masked = await role_login(sample, GRANTS, {})
+    assert (await masked.get(base + '/employees')).status_code == 403
     assert (await masked.post(base + '/preview', json=selection)).status_code == 403
     assert (await masked.post(base + '/revisions', json=request)).status_code == 403
 
@@ -67,6 +73,17 @@ async def test_regular_department_role_reopens_only_own_staff_and_can_cancel_and
     clerk = await role_login(sample, GRANTS, VISIBLE)
     identity = (await clerk.get('/api/v1/auth/me')).json()
     assert identity['is_super'] is False and set(identity['permissions']) == set(GRANTS)
+    tasks = await clerk.get('/api/v1/payroll/tasks', params={'period': '2026-11'})
+    assert tasks.status_code == 200
+    task = next(row for row in tasks.json() if row['id'] == sample.task_id)
+    assert task['whole_task_visible'] is False and task['employee_count'] == 1
+    assert (await clerk.get(f'/api/v1/payroll/tasks/{sample.task_id}/details')).status_code == 404
+    listed = await clerk.get(base + '/employees', params={'page': 1, 'page_size': 1})
+    assert listed.status_code == 200 and listed.json() == {
+        'items': [expected_employee], 'total': 1, 'page': 1, 'page_size': 1,
+    }
+    empty = await clerk.get(base + '/employees', params={'page': 2, 'page_size': 1})
+    assert empty.status_code == 200 and empty.json() == {'items': [], 'total': 1, 'page': 2, 'page_size': 1}
     selected = await clerk.post(base + '/preview', json=selection)
     assert selected.status_code == 200
     [employee] = selected.json()['items']
@@ -133,6 +150,12 @@ async def test_batch_preview_distinguishes_each_eligible_person_and_keeps_origin
     assert {row['employee_id']: (row['status'], row['can_register']) for row in response.json()['items']} == {
         own: ('eligible', True), other: ('next_month_started', False),
     }
+    for page, expected in enumerate(sorted((own, other)), start=1):
+        listed = await sample.a.get(base + '/employees', params={'page': page, 'page_size': 1})
+        assert listed.status_code == 200
+        payload = listed.json()
+        assert payload['total'] == 2 and payload['page'] == page
+        assert [person['employee_id'] for person in payload['items']] == [expected]
     before = await original_rows(sample)
     request = {'employee_id': other, 'request_key': 'selected-person', 'reason': '核对工资'}
     refused = await sample.a.post(base + '/revisions', json=request)
