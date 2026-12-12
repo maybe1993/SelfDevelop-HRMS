@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "scope": "SICK_LEAVE_DURATION_AND_PAYROLL_FLOW",
+  "source_revision": "eb67dad8f1149b25c4f5576f20f32b8a27641182",
+  "source_manifest_sha256": "0831e1eb114eef8d8ced11c1d4819f3104300ca42ef1706e061a7f0a97fbb29c",
+  "source_files": 1194,
+  "server_job": "verified-sick-duration-eb67dad8-api-r1",
+  "api_image": "sha256:70ce7559ff319630f16dd0ebbebba05a50d2e48d58f68f3fa7e2f214421e9d4b",
+  "tests_passed_by_setting": {
+    "development": 35,
+    "production": 35
+  },
+  "verification_sha256": "f423d7a0b9e5cab25b5365d46be9045e032e4bd290a225dd06a06b9292793178",
+  "audit_sha256": "bf0a4152fd63944f980c090fa944c74b27d89ca27303969791dc3a67cf9d6680",
+  "log_sha256": "8b343509ad6393afc37c1bdcd5a4f79d903a9f779c1d9cf75c1e3d4723bfd875",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "source_unchanged": true,
+  "test_resources_cleaned": true,
+  "cases": [
+    "同一份批准的连续病假跨 11 月、12 月，两期各半天，薪资专员核对连续 1 天。按薪资方案的 30 日和 31 日分别折算，扣除原工资已计金额后，分别补 14.60 元、扣 2.00 元。",
+    "自然年累计示例分别核对 12 月 31 日累计 4 天、1 月 1 日累计半天，分别采用 60% 和 40%，扣除原已计金额后，分别补 14.00 元、扣 8.00 元。",
+    "第二期未经核对时不能锁定。两期完成试算、核对及锁定后，重新读取前一期，锁定明细保持一致。"
+  ],
+  "scope_limit": "合成资料。时长由薪资专员根据已核对事实填写。本版回执为病假后台专项，网页、Safari、正式发布、整套检查和公司工资验收分别核对。"
+}

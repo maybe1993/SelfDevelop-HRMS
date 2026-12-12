@@ -1,0 +1,64 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_REOPEN_DRAFT_SICK_LEAVE_TAX_AND_TRAINING_ROLE",
+  "source_revision": "409e0446799f3b2f6939b523a94d6ee2832d9bd5",
+  "source_manifest_sha256": "c0b631e4574d738fda25f3e3b52ed640ec530a08188d3bc040f1f62889554f8f",
+  "source_files": 1194,
+  "backend": {
+    "status": "PASS",
+    "job": "verified-reopen-trial-draft-409e0446-api-r1",
+    "image": "sha256:a2ed52d8ce21eb19124ab9f7dab2d5a5355224b5e0017625ff29dbae3bb76b39",
+    "files": 9,
+    "tests_passed_by_setting": {
+      "development": 56,
+      "production": 56
+    },
+    "runner_exit": 0,
+    "targeted_exit": 0,
+    "verification_sha256": "ed0836a91239525c9fadeff28961cad5916922440467bc24bc9022ebee352c3e",
+    "audit_sha256": "818ed5ae92944d9d043cb8ef4e10513a9be0f233fdb719ef099b9d8570536410",
+    "log_sha256": "042d24fdb2acb218b459ab6bd0783db3375dfc28cb6fb0f1d98fda34575456ec",
+    "probe_sha256": "e4006e229e356b173058279dde17e6940592649860848c98715c19ecc88c9a59",
+    "empty_database_migration": [
+      "0110_payroll_reopen_request",
+      "0111_payroll_reopen_trial",
+      "0110_payroll_reopen_request",
+      "0111_payroll_reopen_trial"
+    ],
+    "temporary_resources_cleaned": true
+  },
+  "web": {
+    "status": "PASS",
+    "job": "verified-reopen-trial-draft-409e0446-web-r1",
+    "files": 4,
+    "tests_passed": 52,
+    "runner_exit": 0,
+    "build_exit": 0,
+    "targeted_exit": 0,
+    "five_artifacts_equal": true,
+    "verification_sha256": "01f59e4a3abd9aaed4a3c564c8f38f679b01c987442a349640382d23e0782880",
+    "audit_sha256": "026869ee68a3182c43b283cc9cdb30dff339739f2a3b0f0ce6e25d7dfb019302",
+    "log_sha256": "b512e156ddfff15e23e47b6111003cbbd264231e2d285e3676f65e6be09958ef"
+  },
+  "previous_check": {
+    "source_revision": "336e23f3e8d5c2eae1c491dd1ab09e98b1adc0dd",
+    "backend_first_setting_passed": 49,
+    "backend_first_setting_failed": 1,
+    "second_setting_run": false,
+    "runner_exit": 1,
+    "web_passed": 52,
+    "reason": "测试误将同一账号的第二个登录窗口当成另一个账号。本版明确核对不同账号编号，原失败记录保留。"
+  },
+  "covered": [
+    "薪资专员可保存按人重开的工资试算草稿。依据变化拒绝旧试算，重复请求返回原草稿，三次明确保存分别保留。",
+    "另一位有权查看员工工资的账号能查看最新草稿，不能按原操作人的请求编号查找其保存回执。",
+    "病假连续跨工资期和自然年累计按核对结果分期试算和锁定，前期锁定明细保持。",
+    "独立连接逐字段核对原工资任务、明细、项目和个税台账。隔月个税差额供内部核对。",
+    "普通部门培训管理员不能复核自己申报的 30 分钟。另一位同部门管理员复核为 20 分钟后，两端读取同一证书。"
+  ],
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "status": "PASS / LIMITED-SCOPE"
+  },
+  "scope_limit": "保存草稿不会发工资条、导出或付款。已发且已确认工资条的保护另有原试算批次用例。旧发放、银行导出、调整和实际付款仍需在重新锁定流程逐项核对。整套、Safari、正式发布和业务验收另行办理。"
+}
