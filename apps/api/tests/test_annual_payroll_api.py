@@ -600,6 +600,41 @@ async def test_rehire_uses_confirmed_original_annual_plan_after_salary_change(an
         async with s.factory() as db:
             assert await db.scalar(select(AnnualPayrollRecord.id).where(
                 AnnualPayrollRecord.employee_id == s.eid)) is None
+
+        [review] = after_plans.json()['prior_reviews']
+        assert review['plan_id'] == prior_plan['id']
+        assert (review['start'], review['end'], review['concentrated_total']) == (
+            '2026-11-01', '2026-11-20', '8833.33')
+        hidden = await role_login(s, ['payroll:read', 'salary:write'], {})
+        denied = await hidden.get(plan_path)
+        assert denied.status_code == 200 and 'prior_reviews' not in denied.json()
+        entry = dict(expected_configuration_token=after_plans.json()['configuration_token'],
+                     month_ratios=[dict(month=11, ratio='1')], reason='核对原任期调薪及原发放计划',
+                     prior_review_tokens=[review['review_token']])
+        assert (await hidden.post(plan_path, json=entry)).status_code == 403
+        invalid = await s.a.post(plan_path, json=dict(entry, prior_review_tokens=['0' * 64]))
+        assert invalid.status_code == 409
+        assert (await s.b.get(plan_path)).json() == after_plans.json()
+        assert (await s.b.get(detail_path)).json() == before_wage.json()
+        confirmed = await s.a.post(plan_path, json=entry)
+        assert confirmed.status_code == 201, confirmed.text
+        reviewed = (await s.b.get(plan_path)).json()
+        assert 'prior_reviews' not in reviewed and reviewed['items'][0]['prior_confirmed']
+        assert reviewed['items'][1:] == after_plans.json()['items']
+        assert 'prior_confirmed' not in (await hidden.get(plan_path)).json()['items'][0]
+        assert (await s.a.post(plan_path, json=entry)).status_code == 409
+        assert (await s.b.get(plan_path)).json() == reviewed
+        result = await trial(s)
+        assert result.status_code == 200, result.text
+        locked = await lock(s, result.json()['task_id'])
+        assert locked.status_code == 200, locked.text
+        adopted = (await s.b.get(detail_path)).json()
+        assert adopted['status'] == 'locked' and D(adopted['gross_pay']) == D('38833.33')
+        assert [r['amount'] for r in adopted['annual_explanation']['employment_terms']] == ['8833.33', '30000.00']
+        async with s.factory() as db:
+            from app.services.annual_opening_review_store import _plans
+            checked = await _plans(db, s.eid, 2026)
+            assert checked[confirmed.json()['id']].prior_reviews == [review]
     finally:
         async with s.factory.begin() as db:
             await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))

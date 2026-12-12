@@ -87,6 +87,51 @@ def confirmed_rehire_profiles(profiles, rehire):
         raise AnnualPaymentError('请薪资专员在薪资档案中以返聘日为生效日期，新增档案或复制原档案后保存。如有预定调薪，也请逐项确认。')
 
 
+def prior_plan(plans, hire, following):
+    return next((p for p in reversed(plans) if p.created_at < following.created_at
+                 and (hire.action == 'hire' or p.created_at > hire.created_at)), None)
+
+
+def outstanding_review(plan, plans, scoped, hire, following, person, projection):
+    from app.api.hr import _salary_profile_values
+    expected = [_salary_profile_values(profile) for profile in scoped]
+    ids = {profile.id for profile in scoped}
+    if [row for row in plan.salary_profiles if row['id'] in ids] == expected:
+        return None
+    review = dict(plan_id=plan.id, version=plan.version, start=str(person.hire_date),
+                  end=str(person.last_pay_date), concentrated_total=format(projection['concentrated_total'], '.2f'))
+    review['review_token'] = signed(dict(plan_digest=plan.digest, employee_id=person.id, hire=hire.id,
+        following=following.id, review=review, profiles=expected))
+    if any(review in (p.prior_reviews or []) for p in plans if p.created_at > following.created_at):
+        return None
+    return review
+
+
+async def pending_prior_reviews(db, person, year, plans, profiles):
+    from app.services.payroll_tenures import terms_in_window, term_profiles
+    from app.services.payroll_insurance import PayrollBasisError
+    # 核对只针对有计薪重叠的原任期。不在这里补造旧计划或修复缺少的任职资料。
+    reviews = []
+    try:
+        terms = await terms_in_window(db, person, date(year, 1, 1), date(year, 12, 31))
+        for old, hire, following in terms[:-1]:
+            if old.last_pay_date.strftime('%Y-%m') < following.effective_date.strftime('%Y-%m'):
+                continue
+            plan = prior_plan(plans, hire, following)
+            if plan is None:
+                continue
+            scoped = term_profiles(profiles, hire, following)
+            projection = year_entitlement(old, scoped, year)
+            if projection['concentrated_total']:
+                review = outstanding_review(plan, plans, scoped, hire, following, old, projection)
+                if review:
+                    reviews.append(review)
+    except (PayrollBasisError, AnnualPaymentError):
+        # 历史计划仍可查阅，试算时继续按原规则提示缺少的资料。
+        return []
+    return reviews
+
+
 async def previous_annual_parts(db, employee, start, end, profiles, plans, state, legacy):
     """只把本月应结的原任期收入带入工资条。收退款和历史余额仍归原任期。"""
     from app.services.payroll_tenures import terms_in_window, term_profiles
@@ -104,8 +149,7 @@ async def previous_annual_parts(db, employee, start, end, profiles, plans, state
         projection = year_entitlement(person, scoped, start.year)
         total = projection['concentrated_total']
         paid = previous['paid'] if previous else Decimal(0)
-        plan = next((p for p in reversed(plans) if p.created_at < following.created_at
-                     and (hire.action == 'hire' or p.created_at > hire.created_at)), None)
+        plan = prior_plan(plans, hire, following)
         opening = checked_opening(plan.opening_balance, start.year) if plan else None
         if opening and hire.action == 'rehire' and opening['through_period'] < str(person.hire_date)[:7]:
             opening = None
@@ -123,11 +167,8 @@ async def previous_annual_parts(db, employee, start, end, profiles, plans, state
         if total:
             if not plan:
                 raise AnnualPaymentError('原任期没有可核对的年度发放计划，请薪资专员先核对。')
-            from app.api.hr import _salary_profile_values
-            expected = [_salary_profile_values(profile) for profile in scoped]
-            profile_ids = {profile.id for profile in scoped}
-            if [row for row in plan.salary_profiles if row['id'] in profile_ids] != expected:
-                raise AnnualPaymentError('原任期工资标准与年度发放计划不一致，请薪资专员核对原任期的调薪和发放安排。')
+            if outstanding_review(plan, plans, scoped, hire, following, person, projection):
+                raise AnnualPaymentError('原任期工资标准与年度发放计划不一致，请薪资专员在另存年度计划时核对原任期的调薪和发放安排。')
             if any(str(person.hire_date)[:7] <= month <= str(person.last_pay_date)[:7]
                    and (not opening or opening['through_period'] < month) for month in legacy):
                 raise AnnualPaymentError('原任期已有旧工资，请先核对原任期的年度已发金额。')
