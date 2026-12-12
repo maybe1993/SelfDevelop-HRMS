@@ -619,5 +619,133 @@
     "readyz": 200,
     "role_check": "NOT_VERIFIED",
     "candidate_0115_activated": false
+  },
+  "adjustment_totals": {
+    "revision": "1cce12d68eb1b1d9e6abdb3dfcc8d60dd93b7db4",
+    "job": "verified-history-1cce12d6-api-r1",
+    "source_manifest_sha256": "7fae7e30b1c1ab3100653aecea0d2d409e9d8cb1434050ddf4744d6d62813a3a",
+    "audit_sha256": "8a6b97040c05139cd5b2bf582c76601a98f3f2b232abaaf69a936ff3057afcd2",
+    "report_sha256": "179164095267316350da7bcd759536ab3676e9e01a813343e5c5dcd7e24c5de4",
+    "runner_exit": 0,
+    "api_files_checked": 469,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      110,
+      110
+    ],
+    "files": [
+      "test_payroll_adjustment_form.py",
+      "test_piecework_adjustment.py",
+      "test_payroll_adjustment_waiting_access.py",
+      "test_payroll_field_visibility.py",
+      "test_payroll_detail_revision.py",
+      "test_hs01_scope.py",
+      "test_role_system.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1212,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "c4084514deb748529fa2412b6efb0b91cb5d03280393b56d5d1ffe94357cec9e"
+  },
+  "adjustment_web": {
+    "status": "PASS",
+    "job": "verified-history-1cce12d6-web-r1",
+    "revision": "1cce12d68eb1b1d9e6abdb3dfcc8d60dd93b7db4",
+    "runner_exit": 0,
+    "web_build_exit": 0,
+    "web_specific_exit": 0,
+    "source_manifest_sha256": "7fae7e30b1c1ab3100653aecea0d2d409e9d8cb1434050ddf4744d6d62813a3a",
+    "web_audit_sha256": "264abff2cc3dbde9a8579cf54d1357d8d2f8f4d7ac23fbd1b57f998319b2fc91",
+    "web_tests_sha256": "da64b68e47860e9a38863677a921389dcd50f950004fcb2e5ecb4bf74445cde3",
+    "web_specific_sha256": "6287a38265ca894c1cb237795261b7aa3dd2ebc598bed2af275b80443a236a21",
+    "not_full_regression": true,
+    "source_files": 1212,
+    "completed_files": {
+      "src/test/payroll-reopen-trial.test.tsx": 26,
+      "src/test/personnel-display.test.tsx": 6,
+      "src/test/payroll-reopen-review.test.tsx": 11,
+      "src/test/payroll-reopen-scoped.test.tsx": 10,
+      "src/test/payroll-payslip-issue.test.tsx": 14,
+      "src/test/payroll-display.test.tsx": 3,
+      "src/test/payroll-adjustment-form.test.tsx": 8,
+      "src/test/personnel-attachments.test.tsx": 2
+    },
+    "total_tests": 80,
+    "builder_image": "sha256:054e55374387cf9a2536ce48d0432007e4fff33c243695f123ae91e4cf9cb3a7",
+    "runtime_image": "sha256:27f1be6ccdf2e9b48331e5c9085799236217c761df8abe708f483ec444be428d",
+    "five_artifacts_equal": true,
+    "source_fingerprints_checked_before_and_after": true
+  },
+  "period_rehearsal": {
+    "revision": "776b5f1aa49d696d2d7c52fe6ed894c8cdb493e0",
+    "job": "verified-history-776b5f1a-api-r1",
+    "source_manifest_sha256": "6109932797cf8803116fcc8550559c16df0672bd2e729fe8b4bc232f896ab19e",
+    "audit_sha256": "9a98141a1c7cfa9a09033c2160c68cc5aab8f01977bd031d61c8f651e9e36ab9",
+    "report_sha256": "354e474abddbd68b0d23c133c0613ed21cfb770ea30a288f1e612bb4a5f78d79",
+    "runner_exit": 0,
+    "api_files_checked": 470,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      2,
+      2
+    ],
+    "files": [
+      "test_period_deadline_rehearsal.py",
+      "test_attendance_period_review_expired_role_handoff.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1218,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "b468f6aa5eea67ec57c6b1045f739aa94af1e132b720af8f536fc2ecbfa3b59b"
+  },
+  "updated_routes": {
+    "source_revision": "1d125375f0a5e6b1fce68a438fdfdcf34f8314e0",
+    "image": "sha256:cb974dfdce1416cfb14338e0f4a5aa0789625e17e4b233638fad34fd32f3b10e",
+    "previous_image": "sha256:3609ba46a51425138ced12a9b3609150b5bbbff2ffbc9e8dd95c960b605146d4",
+    "registered": 456,
+    "previous_count": 455,
+    "methods": {
+      "DELETE": 12,
+      "GET": 215,
+      "POST": 192,
+      "PUT": 31,
+      "PATCH": 6
+    },
+    "distinct": true,
+    "added": [
+      [
+        "POST",
+        "/api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial/sick-leave"
+      ]
+    ],
+    "removed": [],
+    "permission_tests_passed_by_inventory": false,
+    "sha256": "87995fc8fa9476391173272678fcf3d7eb27e9b1ec409b22b31b3825b79150bc",
+    "business_operations": 453,
+    "excluded_system_checks": [
+      "/healthz",
+      "/readyz",
+      "/api/v1/version"
+    ]
+  },
+  "joined_checks": {
+    "revision": "2ef04f26d3e18ae1e18e08603242bc2f8c16a323",
+    "source_manifest_sha256": "a8f5486070da850dec1f4d1977c0cce5b004dddc5b6f9a1afd362f3c6a2270e1",
+    "source_files": 1220,
+    "api": "verified-history-2ef04f26-api-r1",
+    "web": "verified-history-2ef04f26-web-r1",
+    "status_at_0925_utc": "QUEUED",
+    "not_full_regression": true,
+    "automatic_activation": false
   }
 }
