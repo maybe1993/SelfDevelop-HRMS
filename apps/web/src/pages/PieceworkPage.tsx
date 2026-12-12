@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import { Alert, App, Button, Card, DatePicker, Form, Input, Modal, Select, Space, Table, Tag, Typography } from 'antd'
 import { ApiError, type CurrentUser } from '../api/client'
-import { pieceworkApi, pieceworkInputError, loadPieceworkLatest, PIECEWORK_DECIMAL, PIECEWORK_PRICE_MANAGE, PRICE_SCOPE_LABEL, type PieceworkEntry, type PieceworkLineInput, type PieceworkPriceQuote, type PieceworkVersion, type ProductionOptions } from '../api/piecework'
+import { pieceworkApi, pieceworkDepartments, pieceworkInputError, pieceworkWorkTerms, loadPieceworkLatest, PIECEWORK_DECIMAL, PIECEWORK_PRICE_MANAGE, PRICE_SCOPE_LABEL, type PieceworkEntry, type PieceworkLineInput, type PieceworkPriceQuote, type PieceworkVersion, type ProductionOptions } from '../api/piecework'
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleAccess } from '../components/RoleAccess'
 import { ErrorState, PageHeader } from '../components/States'
 import { PieceworkProductionFields } from '../components/PieceworkProductionFields'
@@ -24,11 +24,12 @@ function Status({ row }: { row: PieceworkVersion }) {
 interface SubmissionError { error: unknown; title: string; fallbackMessage: string }
 const quoteFailure = { title: '未能核对本期单价', fallbackMessage: '请核对每条明细后再试。' }
 const checkSubmission = '请先查看计件资料，确认本次提交尚未完成后再试。'
+const dividedTerms = '同一生产月有多段任职时，每段产量分别填写，没有产量的那一段填 0。请由有完整人员和部门权限的薪资专员整份提交。'
 
 interface ManualValues { employee_id: number; reason: string; lines: PieceworkLineInput[] }
 function quoteKey(employee?: number, lines?: PieceworkLineInput[]) {
   return JSON.stringify([employee, lines?.map(line => [
-    line.project?.trim(), line.unit?.trim(), line.department_id, line.production_month,
+    line.project?.trim(), line.unit?.trim(), line.department_id, line.production_month, line.work_term,
   ])])
 }
 
@@ -130,8 +131,8 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
     if (!canWrite) return
     setQuotes(undefined); setEditing(!!row); setSubmitError(null); setBaselineError(null); setRequestId(newRequestId()); setExpected(row?.id)
     manualForm.resetFields(); manualForm.setFieldsValue({ employee_id: row?.employee_id, reason: '',
-      lines: row?.lines?.map(({ project, quantity, unit, source, department_id, production_month }) =>
-        ({ project, quantity, unit, source, department_id, production_month }))
+      lines: row?.lines?.map(({ project, quantity, unit, source, department_id, production_month, work_term }) =>
+        ({ project, quantity, unit, source, department_id, production_month, work_term }))
         ?? [{ project: '', unit: '件', quantity: '', source: '' }] })
     setManualOpen(true)
   }
@@ -139,9 +140,10 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
     if (!canWrite || quoteBusy) return
     const { employee_id, lines } = manualForm.getFieldsValue()
     setQuotes(undefined); setSubmitError(null)
-    const months = currentProduction?.value?.production_months ?? []
-    if (!employee_id || !months.length || !lines?.length || lines.some(line =>
-      !line.project?.trim() || !line.unit?.trim() || !line.department_id ||
+    const base = currentProduction?.value
+    const months = base?.production_months ?? []
+    if (!employee_id || !base || !months.length || !lines?.length || lines.some(line =>
+      !line.project?.trim() || !line.unit?.trim() ||
       (!line.production_month || !months.includes(line.production_month)))) {
       setSubmitError({
         error: pieceworkInputError('请先为每条明细填写计件项目和单位，并选择实际生产月份及工作部门。'),
@@ -151,15 +153,31 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
     }
     setQuoteBusy(true)
     try {
-      const rows = await Promise.all(lines.map((line, index) => pieceworkApi.quote({
-        employee_id, period, project: line.project.trim(), unit: line.unit.trim(),
-        department_id: line.department_id!, production_month: line.production_month,
-      }).catch(e => {
-        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) {
-          throw pieceworkInputError(`第${index+1}条明细：${e.message}`)
+      const optionsByMonth = new Map<string, Promise<ProductionOptions>>()
+      const rows = await Promise.all(lines.map(async (line, index) => {
+        try {
+          const month = line.production_month!
+          let options = base
+          if (months.length > 1) {
+            let request = optionsByMonth.get(month)
+            if (!request) { request = pieceworkApi.priceOptions(employee_id, period, month); optionsByMonth.set(month, request) }
+            options = await request
+          }
+          const terms = pieceworkWorkTerms(options, month)
+          const term = terms.find(t => t.start === line.work_term)
+          if (terms.length && !term) throw pieceworkInputError('这个生产月有多段任职，请选择本条产量对应的工作日期。')
+          if (!terms.length && line.work_term) throw pieceworkInputError('本月的工作日期选项已有变化，请重新选择生产月份。')
+          const department = pieceworkDepartments(options, term).find(d => d.id === line.department_id)
+          if (!department) throw pieceworkInputError('请选择本条产量对应的实际工作部门。')
+          return await pieceworkApi.quote({ employee_id, period, project: line.project.trim(), unit: line.unit.trim(),
+            department_id: department.id, production_month: month, work_term: term?.start })
+        } catch (e) {
+          if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) {
+            throw pieceworkInputError(`第${index+1}条明细：${e.message}`)
+          }
+          throw e
         }
-        throw e
-      })))
+      }))
       if (isCurrentPage()) setQuotes({ key: quoteKey(employee_id, lines), rows })
     } catch (error) {
       if (isCurrentPage()) setSubmitError({ error, ...quoteFailure })
@@ -242,6 +260,8 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
     const a = document.createElement('a'); a.href = url; a.download = '计件资料模板.csv'; a.click(); URL.revokeObjectURL(url)
   }
   const writeDisabled = peopleLoading || peopleError || people.length === 0 || busy
+  const detailAmountsVisible = amountsVisible && !detail?.amounts_hidden
+  const visibleAmount = (row: PieceworkVersion) => amountsVisible && !row.amounts_hidden ? row.amount : '***'
   return <Space direction="vertical" size={16} style={{ width: '100%' }}>
     <PageHeader title="计件工资资料" description="按员工、实际生产月份和工作部门录入产量。迟到的产量归原工资期，原工资已锁定时通过工资调整处理。计件资料须经另一位有审核权限的薪资专员审核。" />
     <Space wrap>
@@ -259,7 +279,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
     {error ? <ErrorState error={error} onRetry={() => setReload(v => v+1)} /> : <Table rowKey="sheet_id" loading={loading} dataSource={rows}
       scroll={{ x: 780 }} pagination={{ current: page, pageSize: 100, total, showSizeChanger: false, onChange: setPage }} columns={[
         { title: '员工', render: (_, row) => `${row.employee_name}（${row.employee_no}）` },
-        { title: '提交', render: (_, row) => `第${row.version}次` }, { title: '计件金额（元）', dataIndex: 'amount' },
+        { title: '提交', render: (_, row) => `第${row.version}次` }, { title: '计件金额（元）', render: (_, row) => visibleAmount(row) },
         { title: '审核状态', render: (_, row) => <Status row={row} /> },
         { title: '操作', render: (_, row) => <Space><Button onClick={() => void showDetail(row.id)}>查看明细</Button>
           <Button onClick={() => setHistory({ sheet: row.sheet_id, page: 1 })}>历次提交</Button></Space> },
@@ -276,12 +296,15 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
       {!!currentProduction?.error && <ErrorState error={currentProduction.error} onRetry={() => setProductionRetry(n => n+1)} />}
       {currentProduction?.value && !currentProduction.value.production_months.length && <Alert type="info"
         message="本工资期没有可核对的实际工作日期和部门，请核对产量所属工资期及员工工作记录。" />}
-      <Form form={manualForm} layout="vertical" disabled={busy || quoteBusy} onValuesChange={() => setRequestId(newRequestId())}>
+      <Form form={manualForm} layout="vertical" disabled={busy || quoteBusy} onValuesChange={(_, values) => {
+        setRequestId(newRequestId())
+        if (quotes && quotes.key !== quoteKey(values.employee_id, values.lines)) setQuotes(undefined)
+      }}>
         <Form.Item name="employee_id" label="员工" rules={[{ required: true, message: '请选择员工' }]}>
           <Select disabled={editing || busy} showSearch optionFilterProp="label" options={people.map(p => ({ value: p.id, label: `${p.name}（${p.employee_no}）` }))}
             onChange={id => {
               const lines = manualForm.getFieldValue('lines') as PieceworkLineInput[]
-              manualForm.setFieldValue('lines', lines.map(line => ({ ...line, department_id: undefined, production_month: undefined })))
+              manualForm.setFieldValue('lines', lines.map(line => ({ ...line, department_id: undefined, production_month: undefined, work_term: undefined })))
               void readBaseline(id)
             }} />
         </Form.Item>
@@ -307,6 +330,8 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
       <Space direction="vertical">
         <Button disabled={!selectedEmployee || busy} loading={quoteBusy} onClick={() => void readQuotes()}>核对本期单价</Button>
         <Alert type="info" showIcon message="系统按个人、实际工作部门、公司的顺序查价。调动或借调期间按实际工作部门分别填产量；没有产量可填 0。" />
+        {!!currentProduction?.value?.work_terms?.length && <Alert type="info" showIcon message={dividedTerms}
+          description={editing ? '请依据原始产量记录分段填写。原提交会保留，更正后的资料须重新审核。' : undefined} />}
       </Space>
     </RoleModal>
     <RoleModal open={importOpen} title="导入计件CSV" width={1000} okText="整批提交审核" confirmLoading={busy}
@@ -314,6 +339,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
       onCancel={closeImport} cancelButtonProps={{ disabled: busy }} closable={!busy} maskClosable={!busy}>
       <Space direction="vertical" style={{ width: '100%' }}>
         <Alert type="info" showIcon message={`所选月份：${period}。请按原工资期导入。实际工作部门和生产月份只有一个可用选项时可留空；有多个选项时须填写。旧模板单价会与系统核对。`} />
+        <Typography.Text>{dividedTerms} 多段任职的生产月须逐行填写“本段工作开始日”，格式为 YYYY-MM-DD，可在录入页面查看日期。</Typography.Text>
         <label>选择计件CSV文件<input aria-label="选择计件CSV文件" type="file" accept=".csv" disabled={busy || fileLoading}
           onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; void readFile(file) }} /></label>
         {fileLoading && <Typography.Text>正在读取文件并核对实际工作部门和单价，请稍候…</Typography.Text>}
@@ -321,7 +347,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
           fallbackMessage="请核对文件内容，重新选择文件后再试。" />}
         {!!submitError && <ErrorState {...submitError} />}
         {submitError?.error instanceof ApiError && submitError.error.status === 409 && <Typography.Text>
-          如提示生产月份或实际工作部门不明确，请补齐 CSV 对应列后重新导入。
+          如提示生产月份、实际工作部门或本段工作开始日不明确，请补齐 CSV 对应列后重新导入。
         </Typography.Text>}
         {!!imported.length && <><Typography.Text>{fileName}：共{imported.length}位员工、{imported.reduce((n, e) => n+e.lines.length, 0)}条明细</Typography.Text>
           {imported.map(entry => <Card size="small" key={entry.employee_id} title={people.find(p => p.id === entry.employee_id)?.name ?? '待核对员工'}>
@@ -332,11 +358,11 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
     <Modal open={detailOpen} title="计件资料明细" width={1000} onCancel={() => { detailSerial.current++; setDetailOpen(false); setDetail(null) }} footer={<Button onClick={() => { detailSerial.current++; setDetailOpen(false); setDetail(null) }}>关闭</Button>}>
       {detailLoading && <Typography.Text>正在读取明细…</Typography.Text>}{!!detailError && <ErrorState error={detailError} />}
       {detail && <Space direction="vertical" style={{ width: '100%' }}>
-        <Typography.Text>{detail.employee_name}（{detail.employee_no}），{detail.period}，第{detail.version}次提交，合计{detail.amount}元</Typography.Text>
-        <Status row={detail} /><PieceworkLines lines={detail.lines ?? []} />
-        <Typography.Text>提交说明：{detail.reason}</Typography.Text>
-        {detail.review && <Typography.Text>审核说明：{detail.review.reason}</Typography.Text>}
-        {detail.is_latest && <Space>{canWrite && <RoleButton onClick={() => { setDetailOpen(false); openManual(detail) }}>更正并重新提交</RoleButton>}
+        <Typography.Text>{detail.employee_name}（{detail.employee_no}），{detail.period}，第{detail.version}次提交，合计{visibleAmount(detail)}元</Typography.Text>
+        <Status row={detail} />{detailAmountsVisible && <PieceworkLines lines={detail.lines ?? []} />}
+        <Typography.Text>提交说明：{detailAmountsVisible ? detail.reason : '***'}</Typography.Text>
+        {detail.review && <Typography.Text>审核说明：{detailAmountsVisible ? detail.review.reason : '***'}</Typography.Text>}
+        {detail.is_latest && detailAmountsVisible && <Space>{canWrite && <RoleButton onClick={() => { setDetailOpen(false); openManual(detail) }}>更正并重新提交</RoleButton>}
           {canReview && detail.status === 'pending' && typeof actorId === 'number' && detail.created_by !== actorId && <>
             <RoleButton permission={REVIEW} onClick={() => { setReviewAction('approved'); setReviewReason(''); setReviewError(null); setReviewOpen(true) }}>通过审核</RoleButton>
             <RoleButton permission={REVIEW} danger onClick={() => { setReviewAction('rejected'); setReviewReason(''); setReviewError(null); setReviewOpen(true) }}>退回更正</RoleButton>
@@ -355,7 +381,7 @@ function PieceworkContent({ actorId, amountsVisible, canManagePrices }: {
     <Modal open={!!history} title="历次计件提交" width={800} onCancel={() => setHistory(null)} footer={<Button onClick={() => setHistory(null)}>关闭</Button>}>
       {historyError ? <ErrorState error={historyError} /> : <Table rowKey="id" dataSource={historyRows} pagination={{ current: history?.page ?? 1, total: historyTotal, pageSize: 20, showSizeChanger: false,
         onChange: p => setHistory(h => h ? { ...h, page: p } : null) }} columns={[
-        { title: '提交', render: (_, row) => `第${row.version}次` }, { title: '金额（元）', dataIndex: 'amount' },
+        { title: '提交', render: (_, row) => `第${row.version}次` }, { title: '金额（元）', render: (_, row) => visibleAmount(row) },
         { title: '状态', render: (_, row) => <Status row={row} /> },
         { title: '操作', render: (_, row) => <Button onClick={() => { setHistory(null); void showDetail(row.id) }}>查看这次明细</Button> },
       ]} />}

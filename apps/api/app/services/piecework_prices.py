@@ -165,6 +165,9 @@ async def priced_lines(db, employee, period, window, raw, access):
         rates_by_month[month] = await rates_for(db, projects, month, employee.id, months[month])
     for line, client, month in zip(parsed, raw, selected):
         departments = months[month]
+        if 'work_term' in client:
+            departments = next((part['department_ids'] for part in ranges
+                                if part['production_month'] == month and part['start'] == client['work_term']), [])
         department = client.get('department_id')
         if department is None and len(departments) == 1:
             department = next(iter(departments))

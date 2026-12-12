@@ -26,6 +26,10 @@ function EmployeeBalanceReview({ employee }: { employee: number }) {
   const [source, setSource] = useState<string>(), [action, setAction] = useState<ReviewAction>('recover'), [amount, setAmount] = useState('')
   const [period, setPeriod] = useState<Dayjs | null>(null), [reason, setReason] = useState(''), [reference, setReference] = useState('')
   const [formError, setFormError] = useState<unknown>(null), serial = useRef(0), requestKey = useRef('')
+  function clearTerms() {
+    setPriorPeriod(null)
+    setPriorPeriods([])
+  }
   function acceptBalance(result: BalanceResult) {
     setData(result)
     setPriorPeriods(result.prior_periods)
@@ -38,7 +42,7 @@ function EmployeeBalanceReview({ employee }: { employee: number }) {
       if (alive() && request === serial.current) acceptBalance(r)
     } catch (e) {
       if (alive() && request === serial.current) {
-        if (accessRefused(e)) setPriorPeriods([])
+        if (accessRefused(e)) clearTerms()
         setError(e)
       }
     }
@@ -78,7 +82,7 @@ function EmployeeBalanceReview({ employee }: { employee: number }) {
     } catch (e) {
       if (!alive() || request !== serial.current) return
       setData(undefined); setError(e)
-      if (accessRefused(e)) { setPriorPeriods([]); close(); return }
+      if (accessRefused(e)) { clearTerms(); close(); return }
       setFormError(e)
     }
     finally { if (alive() && request === serial.current) setPreparing(false) }
@@ -103,7 +107,7 @@ function EmployeeBalanceReview({ employee }: { employee: number }) {
       }
     } catch (e) {
       if (!alive() || request !== serial.current) return
-      if (accessRefused(e)) { close(); setPriorPeriods([]); setData(undefined); setError(e); return }
+      if (accessRefused(e)) { close(); clearTerms(); setData(undefined); setError(e); return }
       setToken(''); setFormError(e)
     }
     finally { if (alive()) setBusy(false) }

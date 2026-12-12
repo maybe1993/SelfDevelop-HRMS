@@ -57,13 +57,15 @@ async def detail(s, version, client=None):
 
 
 @asynccontextmanager
-async def rehire_in_november(s):
+async def rehire_in_november(s, *, new_department_id=None):
     async with s.factory.begin() as db:
         employee = await db.get(Employee, s.eid)
-        original = employee.status, employee.hire_date, employee.leave_date, employee.last_pay_date
+        original = (employee.status, employee.hire_date, employee.leave_date,
+                    employee.last_pay_date, employee.department_id)
         employee.status = 'probation'
         employee.hire_date = datetime(2026, 11, 20, tzinfo=timezone.utc)
         employee.leave_date = employee.last_pay_date = None
+        employee.department_id = new_department_id if new_department_id is not None else s.did
         events = [
             LifecycleEvent(employee_id=s.eid, action='hire', status_after='probation',
                            effective_date=date(2026, 11, 1), department_after=s.did),
@@ -71,7 +73,8 @@ async def rehire_in_november(s):
                            effective_date=date(2026, 11, 15), last_pay_date=date(2026, 11, 25),
                            department_before=s.did, department_after=s.did),
             LifecycleEvent(employee_id=s.eid, action='rehire', status_before='left', status_after='probation',
-                           effective_date=date(2026, 11, 20), department_before=s.did, department_after=s.did),
+                           effective_date=date(2026, 11, 20), department_before=s.did,
+                           department_after=employee.department_id),
         ]
         db.add_all(events)
         await db.flush()
@@ -82,7 +85,8 @@ async def rehire_in_november(s):
         async with s.factory.begin() as db:
             await db.execute(delete(LifecycleEvent).where(LifecycleEvent.id.in_(event_ids)))
             employee = await db.get(Employee, s.eid)
-            employee.status, employee.hire_date, employee.leave_date, employee.last_pay_date = original
+            (employee.status, employee.hire_date, employee.leave_date,
+             employee.last_pay_date, employee.department_id) = original
 
 
 @pytest.mark.asyncio
@@ -347,6 +351,61 @@ async def test_rehire_terms_follow_production_month_and_attendance_window(pricin
         async with s.factory.begin() as db:
             await db.execute(delete(PayrollAttendancePeriod).where(PayrollAttendancePeriod.period_id == period_id))
             await db.execute(delete(AttendancePeriod).where(AttendancePeriod.id == period_id))
+
+
+@pytest.mark.asyncio
+async def test_rehire_import_infers_departments_from_each_work_term_within_scope(pricing):
+    s = pricing
+    month = '2026-11'
+    old_price = await set_piecework_price(s, '4', project=s.project, department_id=s.did)
+    new_price = await set_piecework_price(s, '7', project=s.project, department_id=s.other_did)
+    first, second = '2026-11-01', '2026-11-20'
+    rows = [input_row(s.project, '3', work_term=first), input_row(s.project, '2', work_term=second)]
+    params = {'employee_id': s.eid, 'period': month}
+
+    async with rehire_in_november(s, new_department_id=s.other_did):
+        options = await s.b.get(ROOT+'/price-options', params=params)
+        assert options.status_code == 200, options.text
+        assert [(term['start'], term['department_ids']) for term in options.json()['work_terms']] == [
+            (first, [s.did]), (second, [s.other_did]),
+        ]
+        before = await counts(s), await read_state(s)
+        wrong = payload(s, rows=[rows[0] | {'department_id': s.other_did}, rows[1]]) | {'source_type': 'import'}
+        denied = await s.a.post(ROOT+'/batches', json=wrong)
+        assert denied.status_code == 409, denied.text
+        assert denied.json()['code'] == 'PIECEWORK_REVIEW_REQUIRED'
+        assert '实际工作部门' in denied.json()['message']
+
+        assert (await patch_user(s.a, s.uid, {'employee_id': s.other_eid})).status_code == 200
+        assert (await patch_role(s.a, s.rid, {'data_scope_type': 'dept'})).status_code == 200
+        local = await role_login(s, PERMS, VISIBLE)
+        limited = await local.get(ROOT+'/price-options', params=params)
+        assert limited.status_code == 200, limited.text
+        assert [(term['start'], term['department_ids']) for term in limited.json()['work_terms']] == [
+            (second, [s.other_did]),
+        ]
+        out_of_scope = payload(s, rows=list(reversed(rows))) | {'source_type': 'import'}
+        denied = await local.post(ROOT+'/batches', json=out_of_scope)
+        assert denied.status_code == 409, denied.text
+        assert denied.json()['code'] == 'PIECEWORK_REVIEW_REQUIRED'
+        assert '负责范围' in denied.json()['message']
+        assert (await counts(s), await read_state(s)) == before
+        no_versions = await s.b.get(ROOT+'/sheets', params=params)
+        assert no_versions.status_code == 200, no_versions.text
+        assert no_versions.json()['total'] == 0
+
+        version = await submit(s, payload(s, rows=rows) | {'source_type': 'import'})
+        saved = await detail(s, version)
+        assert (saved['source_type'], saved['status'], saved['amount']) == ('import', 'pending', '26.00')
+        assert [(line['work_term'], line['department_id'], line['price_id'], line['unit_price'], line['amount'])
+                for line in saved['lines']] == [
+            (first, s.did, old_price['id'], '4.0000', '12.00'),
+            (second, s.other_did, new_price['id'], '7.0000', '14.00'),
+        ]
+        unreadable = await local.get(f'{ROOT}/versions/{version}')
+        assert unreadable.status_code == 404, unreadable.text
+        assert await detail(s, version) == saved
+        assert await read_state(s) == before[1]
 
 
 @pytest.mark.asyncio

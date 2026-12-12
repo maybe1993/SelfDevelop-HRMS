@@ -104,6 +104,90 @@ it('真实表单零数量使用系统单价，携带报价及先前提交编号'
   expect(body).toMatchObject({ source_type: 'manual', reason: '明确零数量',
     entries: [{ employee_id: 11, expected_version_id: 21, lines: [{ quantity: '0', department_id: 7,
       production_month: '2026-11', price_id: 99, unit_price: '2.3456' }] }] })
+  expect(JSON.stringify(body)).not.toContain('work_term')
+})
+
+function allowDividedTerms() {
+  const original = vi.mocked(api.get).getMockImplementation()!
+  vi.mocked(api.get).mockImplementation(async (...args) => {
+    const path = args[0]
+    if (path.includes('/price-options?')) return {
+      production_months: ['2026-11'], items: [{ id: 7, name: '合成部门甲' }, { id: 8, name: '合成部门乙' }],
+      work_terms: [
+        { production_month: '2026-11', start: '2026-11-01', end: '2026-11-15', department_ids: [7] },
+        { production_month: '2026-11', start: '2026-11-21', end: '2026-11-30', department_ids: [8] },
+      ],
+    } as never
+    if (path.includes('/quote?')) {
+      const query = new URL('https://example.test'+path).searchParams
+      return { price_id: 99, department_id: Number(query.get('department_id')), production_month: '2026-11',
+        work_term: query.get('work_term'), scope: 'department', effective_period: '2026-11', unit_price: '2.3456' } as never
+    }
+    return original(...args)
+  })
+}
+
+it('同月两段任职分别选工作日期和部门，保留原版本并提交两段供审核', async () => {
+  allowDividedTerms()
+  const dialog = await startManual()
+  const first = within(dialog).getByText('第1条计件明细').closest<HTMLElement>('.ant-card')!
+  await selectModalOption(first, '实际生产月份', '2026-11')
+  const prices = within(dialog).getByRole('button', { name: '核对本期单价' })
+  fireEvent.click(prices)
+  await within(dialog).findByText('第1条明细：这个生产月有多段任职，请选择本条产量对应的工作日期。')
+  expect(vi.mocked(api.get).mock.calls.some(([url]) => url.includes('/quote?'))).toBe(false)
+  const department = within(first).getByRole('combobox', { name: '实际工作部门' })
+  expect(department.hasAttribute('disabled') || department.getAttribute('aria-disabled') === 'true').toBe(true)
+  await selectModalOption(first, '任职工作日期', '2026-11-01 至 2026-11-15')
+  await selectModalOption(first, '实际工作部门', '合成部门甲')
+
+  fireEvent.click(within(dialog).getByRole('button', { name: '增加计件项目' }))
+  const second = within(dialog).getByText('第2条计件明细').closest<HTMLElement>('.ant-card')!
+  fireEvent.change(within(second).getByLabelText('计件项目'), { target: { value: '返聘后项目' } })
+  fireEvent.change(within(second).getByLabelText('数量'), { target: { value: '6' } })
+  fireEvent.change(within(second).getByLabelText('来源说明'), { target: { value: '返聘后产量记录' } })
+  await selectModalOption(second, '实际生产月份', '2026-11')
+  await selectModalOption(second, '任职工作日期', '2026-11-21 至 2026-11-30')
+  await selectModalOption(second, '实际工作部门', '合成部门乙')
+  expect(save).toBeDisabled()
+  fireEvent.click(prices)
+  await within(first).findByText(/适用单价 2.3456 元/)
+  const save = within(dialog).getByRole('button', { name: '保存并提交审核' })
+  await waitFor(() => expect(save).toBeEnabled())
+  await selectModalOption(second, '任职工作日期', '2026-11-01 至 2026-11-15')
+  expect(save).toBeDisabled()
+  expect(within(second).queryByText('合成部门乙')).not.toBeInTheDocument()
+  await selectModalOption(second, '任职工作日期', '2026-11-21 至 2026-11-30')
+  await selectModalOption(second, '实际工作部门', '合成部门乙')
+  fireEvent.click(prices)
+  await waitFor(() => expect(save).toBeEnabled())
+  fireEvent.click(save)
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/piecework/batches', expect.objectContaining({
+    entries: [expect.objectContaining({ employee_id: 11, expected_version_id: 21, lines: [
+      expect.objectContaining({ work_term: '2026-11-01', department_id: 7, quantity: '0' }),
+      expect.objectContaining({ work_term: '2026-11-21', department_id: 8, quantity: '6' }),
+    ] })],
+  })))
+  expect(vi.mocked(api.get).mock.calls.filter(([path]) => path.includes('/quote?')).map(([path]) => {
+    const query = new URL('https://example.test'+path).searchParams
+    return [query.get('work_term'), query.get('department_id')]
+  })).toEqual([['2026-11-01', '7'], ['2026-11-21', '8'], ['2026-11-01', '7'], ['2026-11-21', '8']])
+}, 120000)
+
+it('历史计件的分段开始日可回看并带入更正表单', async () => {
+  allowDividedTerms()
+  row.lines = [{ ...row.lines![0], price_id: 99, production_month: '2026-11', department_id: 7, work_term: '2026-11-01' }]
+  await ready(who([WRITE]))
+  fireEvent.click(screen.getByRole('button', { name: '查看明细' }))
+  const details = await screen.findByRole('dialog', { name: '计件资料明细' })
+  expect(await within(details).findByText('2026-11-01')).toBeInTheDocument()
+  expect(within(details).getByRole('columnheader', { name: '本段工作开始日' })).toBeInTheDocument()
+  fireEvent.click(within(details).getByRole('button', { name: '更正并重新提交' }))
+  const editing = await screen.findByRole('dialog', { name: '更正计件资料并重新提交' })
+  expect(await within(editing).findByText('2026-11-01 至 2026-11-15')).toBeInTheDocument()
+  expect(within(editing).getByText('请依据原始产量记录分段填写。原提交会保留，更正后的资料须重新审核。')).toBeInTheDocument()
+  expect(within(editing).getByLabelText('数量')).toHaveValue('250.1250')
+  expect(api.post).not.toHaveBeenCalled()
 })
 
 it('提交计件资料被拒绝时说明操作和具体原因，保留表单供核对', async () => {
@@ -198,11 +282,12 @@ it('撤权后的旧明细响应不能重新打开或恢复旧资料',async()=>{
 })
 
 it('没有金额显示许可时只看状态，不开放录入导入和审核',async()=>{
-  row={...row,amount:'***',reason:'***',lines:row.lines?.map(line=>Object.fromEntries(Object.keys(line).map(k=>[k,'***'])) as unknown as NonNullable<PieceworkVersion['lines']>[number])}
+  row.lines = [{ ...row.lines![0], work_term: '2026-11-01' }]
   await ready({...who([READ,WRITE,REVIEW]),field_visibility:{}})
   expect(screen.queryByRole('button',{name:'录入计件资料'})).not.toBeInTheDocument()
   expect(screen.queryByRole('button',{name:'导入计件CSV'})).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button',{name:'查看明细'}));await screen.findByText('提交说明：***',{}, {timeout:90000})
+  expect(screen.queryByText(/586\.69|2\.3456|已保存计件项目|本段工作开始日|2026-11-01/)).not.toBeInTheDocument()
   expect(screen.queryByRole('button',{name:'通过审核'})).not.toBeInTheDocument()
   expect(screen.queryByRole('button',{name:'退回更正'})).not.toBeInTheDocument()
   expect(screen.queryByRole('button',{name:'更正并重新提交'})).not.toBeInTheDocument()

@@ -25,6 +25,19 @@ it('失败和错误月份清掉原结果，不继续显示旧金额',async()=>{
   await waitFor(()=>expect(screen.queryByText(/计件合计586.69/)).not.toBeInTheDocument(),{timeout:90000})
   await screen.findByText(/本月计件资料无法核对/,{}, {timeout:90000});expect(screen.queryByText(/计件合计999/)).not.toBeInTheDocument()
 })
+it('本人可以按工作开始日核对同月份两段产量', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async path => {
+    const period = new URL('https://example.test'+path).searchParams.get('period')!
+    return { period, item: { status: 'approved', amount: '8.00', lines: [
+      { project: '原任期项目', quantity: '4', unit: '件', unit_price: '2.0000', source: '原任期产量', amount: '8.00', work_term: `${period}-01` },
+      { project: '返聘后项目', quantity: '0', unit: '件', unit_price: '2.0000', source: '返聘后产量', amount: '0.00', work_term: `${period}-21` },
+    ] } } as never
+  })
+  render(<App><MyPieceworkPanel /></App>)
+  expect(await screen.findByRole('columnheader', { name: '本段工作开始日' })).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /原任期项目.*-01.*8\.00/ })).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /返聘后项目.*-21.*0\.00/ })).toBeInTheDocument()
+})
 it('工资采用的计件明细单独展示，不重新按出勤比例折减',()=>{
   render(<PieceworkExplanationView value={{period:'2026-11',amount:'600.69',submitted_at:'2026-11-01',reviewed_at:'2026-11-02',message:'按已审核数量乘单价，未再次按出勤比例折减。',lines:[{project:'工资采用的原项目',quantity:'250.1250',unit:'件',unit_price:'2.3456',source:'审核来源',amount:'586.69'}]}}/>)
   expect(screen.getByText('已采用2026-11计件收入 600.69 元')).toBeInTheDocument();expect(screen.getByText('工资采用的原项目')).toBeInTheDocument()
