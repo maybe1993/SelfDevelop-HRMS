@@ -1212,7 +1212,33 @@
       "unconfirmed_accepted": 2,
       "role_not_found": 1
     },
-    "independent_review": "PASS，限同一人一整月的演示业务和另一名员工对照，含 8 条历史锁定工资明细未改。"
+    "independent_review": "PASS，限同一人一整月的演示业务和另一名员工对照，含 8 条历史锁定工资明细未改。",
+    "role_observations": {
+      "each_mode": [
+        {
+          "entries": 453,
+          "any_observation": 27,
+          "counts": {
+            "role_accepted": 25,
+            "unconfirmed_accepted": 2,
+            "role_not_found": 1
+          },
+          "role_success_and_denial": 0
+        },
+        {
+          "entries": 453,
+          "any_observation": 27,
+          "counts": {
+            "role_accepted": 25,
+            "unconfirmed_accepted": 2,
+            "role_not_found": 1
+          },
+          "role_success_and_denial": 0
+        }
+      ],
+      "different_classification_count": 0,
+      "not_all_roles_verified": true
+    }
   },
   "adjustment_choices": {
     "revision": "b87d30efda27e25c2fdc9769e0abacb3f832e3c1",
@@ -1270,7 +1296,8 @@
     "web_specific_exit": 1,
     "passed": 103,
     "failed": 1,
-    "failure": "payroll-adjustment-readback.test.tsx:157 按钮的实际名称为「关 闭」，检查未找到「关闭」。"
+    "failure": "payroll-adjustment-readback.test.tsx:157 按钮的实际名称为「关 闭」，检查未找到「关闭」。",
+    "independent_review": "FAIL，未执行到切换员工后的表单断言。"
   },
   "bank_choices": {
     "revision": "4100647cbf2284ed49811f443b6bdee88f273d74",
@@ -1318,5 +1345,222 @@
     "production_writes": false,
     "scope": "服务器脚本语法检查及隔离容器合成报告检查，未切换或回退网站。",
     "independent_review": "PASS，41 项合成检查。新旧格式和回退资料另查，未切换运行服务。"
+  },
+  "password_web": {
+    "status": "PASS",
+    "job": "verified-history-150e7423-web-r1",
+    "revision": "150e7423ba483cc67971ec2b03b1a36fcbcd2525",
+    "runner_exit": 0,
+    "web_build_exit": 0,
+    "web_specific_exit": 0,
+    "source_manifest_sha256": "49a953cfff0cdce5de5bd623058e08fd7e64ec71c055fbca861052bfef91f4da",
+    "web_audit_sha256": "3f8599e8582b5584203f99eda334210b5b3219b57fd5dd8fdeb3098d00a41bbc",
+    "web_tests_sha256": "8ba9b94ea3ea21c76e875e6ffad2d28a8eb2642b99a15fb036b51c0953b2d929",
+    "web_specific_sha256": "c82f3a9063fe4f973b6e7ea3810097e7542af9936a44d8e73ac398d0f922d363",
+    "not_full_regression": true,
+    "source_files": 1230,
+    "completed_files": {
+      "src/test/password-policy.test.tsx": 5,
+      "src/test/password-policy-role-lifecycle.test.tsx": 3
+    },
+    "total_tests": 8,
+    "builder_image": "sha256:fe9a142ed3b3b784699a19aecc6444c96b5f7063f0ff7648475aa234015b149c",
+    "runtime_image": "sha256:f2cc4604c08a0a274e5268051e2ac77a4da29614e3fd83353508892f33531a30",
+    "five_artifacts_equal": true,
+    "source_fingerprints_checked_before_and_after": true,
+    "independent_review": "PASS，限 2 个网页文件 8 项。"
+  },
+  "choices_recheck": {
+    "revision": "51f52a5dbf37f434ec78c2fdbd40eff7101c0136",
+    "job": "verified-history-51f52a5d-api-r1",
+    "source_manifest_sha256": "1af8c53b21b6ab8769bc2f542b1dfc4e3854c07278808c80508a1f651103c15f",
+    "audit_sha256": "9551d28ab80e28726ef45e17f399a985f335620ecf709f035d37549e314dc9b5",
+    "report_sha256": "7075e036152531fff0df5bcdc966e3480d8f988fa36e327e65db184593a82552",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      94,
+      94
+    ],
+    "files": [
+      "test_annual_repeat_relock.py",
+      "test_payroll_reopen_annual.py",
+      "test_payroll_reopen_zero_absence.py",
+      "test_payroll_reopen_adjustments.py",
+      "test_payroll_reopen_sick_scope.py",
+      "test_annual_opening_native_sources.py",
+      "test_annual_opening_relocked_sources.py",
+      "test_payroll_adjustment_form.py",
+      "test_annual_recovery_payroll.py",
+      "test_annual_balances_api.py",
+      "test_payroll_reopen_sick_leave.py",
+      "test_payroll_reopen_relock.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1228,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "fc36b6da04786ced8f63a909c8b64e1ace90f10167334febbee9ec5ffe89eb6b",
+    "independent_review": "PASS，12 份后台专项，两组各 94 项。网页单独记录，仍有 1 项未通过。"
+  },
+  "release_counts": {
+    "job": "gate-e7e53506-r1",
+    "revision": "e7e53506307c1b6eff1d086c8fd6b62b888c05f6",
+    "archive_sha256": "c5313edc45d52db6d9476dbbd44de745abeebae3c4bca7ecb838e9caf97ba386",
+    "script_sha256": {
+      "infra/scripts/check-candidate.py": "e5ffe86eb36575ad6cdfe578af41d0a80b429fbcc842795191a422ddbefde3ad",
+      "infra/scripts/deploy.sh": "11a99afc680981a34592d2f08987f00940918963047cfe709d44e391b8468900",
+      "infra/tests/test_candidate_check.py": "c85c3939a68bdb63c546f7f33961328ae9ba62c99686b8f1095e2c27220ba5af"
+    },
+    "server_test_runner_image": "sha256:d8dfbf5c0aa45e372ff0d457e410c7ddf352512238bc4f78789336a1808d1d59",
+    "log_sha256": "91adb52cc6e5beb0545286355a721a43835e57b1b3e1fe11785fd0954ae14be3",
+    "runner_exit": 0,
+    "passed": 48,
+    "activation": false,
+    "production_writes": false,
+    "scope": "服务器脚本语法检查及隔离容器合成报告检查，未切换或回退网站。",
+    "independent_review": "PASS，限 48 项合成检查。"
+  },
+  "combined_latest": {
+    "job": "combined-e7e53506-r1",
+    "revision": "e7e53506307c1b6eff1d086c8fd6b62b888c05f6",
+    "status": "QUEUED",
+    "runner_exit": null,
+    "automatic_activation": false,
+    "source_files": 1231,
+    "source_manifest_sha256": "1dfb1cc77d9476b3fa004a4b57be4906416e3ebd47d04d49e0e813f3d0523014",
+    "requires": [
+      "combined-6deffd8f-r1 EXIT",
+      "verified-history-77a17ae1-api-r1 PASS",
+      "verified-history-77a17ae1-web-r1 PASS",
+      "gate-e7e53506-r1 PASS",
+      "roles-business-57c164ba-api-r1 PASS"
+    ],
+    "observed_at_utc": "2026-12-12T10:36:26Z"
+  },
+  "role_matrix_57": {
+    "job": "roles-business-57c164ba-api-r1",
+    "revision": "57c164bada598a0f62d0f632d3ece7d55bba0adc",
+    "source_manifest_sha256": "fbc259506aa926ac31524a3a03f5706b7426dcc633f19e00518e1591a752d07e",
+    "files": [
+      "test_account_rule_roles.py",
+      "test_attendance_catalog_warning_read_roles.py",
+      "test_attendance_core_read_roles.py",
+      "test_attendance_named_read_roles.py",
+      "test_attendance_role_readback.py",
+      "test_attendance_setting_read_roles.py",
+      "test_contract_directory_read_real_role.py",
+      "test_contract_reminder_role_actions.py",
+      "test_financial_read_real_role_matrix.py",
+      "test_last_thirteen_settings_roles.py",
+      "test_normal_role_attendance_actions.py",
+      "test_normal_role_business_actions.py",
+      "test_normal_role_financial_operations.py",
+      "test_normal_role_inbox_transfer.py",
+      "test_normal_role_previews.py",
+      "test_normal_role_staff_operations.py",
+      "test_overtime_rule_management_role.py",
+      "test_payroll_attendance_combined_period.py",
+      "test_payroll_dst_real_role.py",
+      "test_rbac_read_real_role_matrix.py",
+      "test_read_role_scope_matrix.py",
+      "test_role_system.py",
+      "test_schedule_hours_real_role.py",
+      "test_sick_leave_payroll_role_scope.py",
+      "test_training_learning_real_role.py"
+    ],
+    "status": "RUNNING",
+    "runner_exit": null
+  },
+  "sick_combined_adjustments": {
+    "revision": "77a17ae10f97432087d37d8062c420c5e89ca809",
+    "job": "verified-history-77a17ae1-api-r1",
+    "source_manifest_sha256": "6946860784b4d19610ba598151577b7ecb55cb69af631f2e08fc1e179e39e6c1",
+    "audit_sha256": "b1d9e1cb75b706bf898def4823ee5dd9dd9aee61e478fb81e33fe4b6b0d58f96",
+    "report_sha256": "9f785b4dd1b2b70f7cbd5e1d46e6becf4f6d3582b7b7ec7c8b52a7da4e00993e",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      17,
+      17
+    ],
+    "files": [
+      "test_payroll_reopen_sick_leave.py",
+      "test_payroll_reopen_adjustments.py",
+      "test_payroll_attendance_combined_period.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1231,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "ba030bc63d1131240e9eea83c9a31fe77f51f14e82d86d45edff3c5cdb1ddb48",
+    "role_observations": {
+      "each_mode": [
+        {
+          "entries": 453,
+          "any_observation": 46,
+          "counts": {
+            "role_accepted": 40,
+            "unconfirmed_accepted": 2,
+            "super_accepted": 12,
+            "role_not_found": 1,
+            "role_conflict": 5,
+            "role_forbidden": 3
+          },
+          "role_success_and_denial": 3
+        },
+        {
+          "entries": 453,
+          "any_observation": 46,
+          "counts": {
+            "role_accepted": 40,
+            "unconfirmed_accepted": 2,
+            "super_accepted": 12,
+            "role_not_found": 1,
+            "role_conflict": 5,
+            "role_forbidden": 3
+          },
+          "role_success_and_denial": 3
+        }
+      ],
+      "different_classification_count": 0,
+      "not_all_roles_verified": true
+    },
+    "independent_review": "PASS，已更正病假与原两笔调整的三种选择。"
+  },
+  "sick_combined_web": {
+    "status": "PASS",
+    "job": "verified-history-77a17ae1-web-r1",
+    "revision": "77a17ae10f97432087d37d8062c420c5e89ca809",
+    "runner_exit": 0,
+    "web_build_exit": 0,
+    "web_specific_exit": 0,
+    "source_manifest_sha256": "6946860784b4d19610ba598151577b7ecb55cb69af631f2e08fc1e179e39e6c1",
+    "web_audit_sha256": "45a56dc2f9b5b9829e237429c92fb99d0ee72b0027b3f1e3a2ea6f4c0c126766",
+    "web_tests_sha256": "d010158e10ec88f4c6cd343ab464e59d34f42861a0010583e02e43bc3f811639",
+    "web_specific_sha256": "356e9ad4f3fab556434e75f21515018332a916202f146959f627cdb00d98d9f9",
+    "not_full_regression": true,
+    "source_files": 1231,
+    "completed_files": {
+      "src/test/payroll-reopen-sick-leave.test.tsx": 16,
+      "src/test/payroll-adjustment-readback.test.tsx": 3,
+      "src/test/payroll-adjustment-form.test.tsx": 8
+    },
+    "total_tests": 27,
+    "builder_image": "sha256:27f0b5c85fe8e991fb7851460dc294bbcf64f6e5ece85e278a701164b7e84df9",
+    "runtime_image": "sha256:c5e24bec200d01664ae2756c44cc861e059ea8a17edc341db93e513a76ce4b05",
+    "five_artifacts_equal": true,
+    "source_fingerprints_checked_before_and_after": true,
+    "independent_review": "PASS，另含换人、撤权和原调整结果不明确时的页面回读。"
   }
 }
