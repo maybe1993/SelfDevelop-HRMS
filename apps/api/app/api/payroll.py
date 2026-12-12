@@ -4,7 +4,7 @@
 
 两条硬约束在这里落地：
 - **锁定后只增不改**：锁定接口只改 status，绝不碰任何金额；
-  修正只能走 /payroll/details/{id}/adjustments 追加。
+  更正可按人重开并另存新版本，补发或扣回用调整单追加。
 - **幂等**：同方案同月的正常试算和按范围登记的补算分别复用既有任务，
   个税台账只在锁定时累加一次。
 
@@ -1508,6 +1508,8 @@ async def create_adjustment(
     principal: CurrentPrincipal,
 ) -> dict:
     """追加调整单（P3：锁定后只增不改）。"""
+    if not principal.has_permission("payroll:read"):
+        raise Forbidden("payroll:read")
     if not principal.has_permission("payroll:adjust"):
         raise Forbidden("payroll:adjust")
     require_visible(principal, 'payroll:view_amount', 'payroll')
@@ -1537,6 +1539,13 @@ async def create_adjustment(
             from app.api.auth import ApiError
             raise ApiError('PAYROLL_ADJUSTMENT_CHANGED', '这份工资已有新的调整记录，请重新核对，避免重复补发或扣回。', status=409)
 
+    if (not payload.amount.is_finite() or (payload.adjust_type == "supplement" and payload.amount <= 0)
+            or (payload.adjust_type == "reversal" and payload.amount >= 0)
+            or payload.amount.copy_abs() > Decimal("999999999999.99")
+            or payload.amount != payload.amount.quantize(Decimal("0.01"))):
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_ADJUSTMENT_AMOUNT', '请核对补发或扣回方向。金额最多填 12 位整数和 2 位小数。', 422)
+
     try:
         validate_adjustment(
             adjust_type=payload.adjust_type,
@@ -1564,10 +1573,7 @@ async def create_adjustment(
         "detail_id": detail.id,
         "adjust_type": adj.adjust_type,
         "amount": str(adj.amount),
-        "message": (
-            "调整单已创建。原工资单金额未被修改，"
-            "最终净额 = 原单金额 + 调整单金额。"
-        ),
+        "message": "工资调整已登记，原工资保留。请核对调整后的实发金额，付款需另行办理。",
     }
 
 
@@ -1771,12 +1777,19 @@ async def list_tasks(
 
     access = await employee_access(db, principal)
     summaries = {}
+    # 先按工资明细合并调整，避免多次补发时重复计算原工资和个税。
+    # 只在当前有效且可见的工资明细上加入调整，历史版和其他部门不参与合计。
+    adjustments = (select(PayrollAdjustment.detail_id.label("detail_id"),
+                          func.sum(PayrollAdjustment.amount).label("amount"))
+                   .group_by(PayrollAdjustment.detail_id).subquery())
+    net = func.sum(PayrollDetail.net_pay + func.coalesce(adjustments.c.amount, 0)).label("net")
     visible_details = PayrollDetail.employee_id.in_(access.employee_ids())
     stmt = select(PayrollTask).order_by(PayrollTask.period.desc(), PayrollTask.id.desc())
     if not access.unrestricted:
         visible_details = visible_details & ~split_payroll_predicate()
         grouped = (select(PayrollDetail.task_id.label("task_id"), func.count(PayrollDetail.id).label("employee_count"),
-                          func.sum(PayrollDetail.net_pay).label("net"), func.sum(PayrollDetail.tax).label("tax"))
+                          net, func.sum(PayrollDetail.tax).label("tax"))
+                   .outerjoin(adjustments, adjustments.c.detail_id == PayrollDetail.id)
                    .where(current_payroll_detail(), visible_details)
                    .group_by(PayrollDetail.task_id).subquery())
         stmt = stmt.join(grouped, grouped.c.task_id == PayrollTask.id)
@@ -1791,9 +1804,11 @@ async def list_tasks(
     if listed_ids and access.unrestricted:
         active_totals = await db.execute(select(
             PayrollDetail.task_id, func.count(PayrollDetail.id).label("employee_count"),
-            func.sum(PayrollDetail.net_pay).label("net"), func.sum(PayrollDetail.tax).label("tax"),
-        ).where(PayrollDetail.task_id.in_(listed_ids), current_payroll_detail())
-          .group_by(PayrollDetail.task_id).having(func.max(PayrollDetail.revision_no) > 1))
+            net, func.sum(PayrollDetail.tax).label("tax"),
+        ).outerjoin(adjustments, adjustments.c.detail_id == PayrollDetail.id)
+          .where(PayrollDetail.task_id.in_(listed_ids), current_payroll_detail())
+          .group_by(PayrollDetail.task_id)
+          .having(or_(func.max(PayrollDetail.revision_no) > 1, func.count(adjustments.c.detail_id) > 0)))
         summaries = {row.task_id: row for row in active_totals}
     elif listed_ids:
         partial = set(await db.scalars(select(PayrollDetail.task_id).distinct().where(

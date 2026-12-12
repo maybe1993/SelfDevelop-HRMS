@@ -77,7 +77,9 @@ it('无法确认锁定结果时提示先刷新，已锁定的任务不会再次�
   })
   page([...read, 'payroll:lock'])
   fireEvent.click(await screen.findByRole('button', { name: /^锁\s*定$/ }))
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '确认锁定' }))
+  const prompt = within(await screen.findByRole('dialog'))
+  expect(prompt.getByText(/下月工资尚未开始试算时.*按人重开.*付款需另行核对/)).toBeInTheDocument()
+  fireEvent.click(prompt.getByRole('button', { name: '确认锁定' }))
 
   expect(await screen.findByText('暂时无法确认工资是否锁定。请刷新算薪记录，确认仍未锁定后再试。')).toBeInTheDocument()
   expect(api.post).toHaveBeenCalledExactlyOnceWith('/v1/payroll/tasks/22/lock')

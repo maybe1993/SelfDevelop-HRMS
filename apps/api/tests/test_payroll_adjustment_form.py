@@ -49,3 +49,41 @@ async def test_two_adjustments_based_on_same_read_apply_once(payroll_transaction
         assert not personal['acknowledged']
     finally:
         assert (await patch_user(s.a, s.uid, {'clear_employee': True})).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_adjustment_read_and_amount_match_before_totals_change(payroll_transactions):
+    from tests.test_insurance_piecework_visibility import role_login
+    s = payroll_transactions
+    task = s.tids[0]
+    assert (await s.a.post(f'/api/v1/payroll/tasks/{task}/lock', json={})).status_code == 200
+    listing = (await s.a.get(f'/api/v1/payroll/tasks/{task}/details')).json()
+    detail_id = listing['items'][0]['id']
+    path = f'/api/v1/payroll/details/{detail_id}'
+    initial = (await s.a.get(path)).json()
+    original = await read_state(s)
+    fields = {'payroll:view_amount': {'payroll':'visible'}}
+    without_read = await role_login(s, ['payroll:adjust'], fields)
+    body = dict(adjust_type='supplement', amount='15', reason='核定补发', expected_last_adjustment_id=0)
+    assert (await without_read.post(path + '/adjustments', json=body)).status_code == 403
+    worker = await role_login(s, ['payroll:adjust', 'payroll:read'], fields)
+    for direction, amount in [('reversal', '1'), ('supplement', '-1'), ('supplement', '0.001')]:
+        denied = await worker.post(path + '/adjustments', json={**body, 'amount': amount, 'adjust_type': direction})
+        assert denied.status_code == 422 and denied.json()['code'] == 'PAYROLL_ADJUSTMENT_AMOUNT'
+    reader, auth = await s.login(is_admin=True)
+    assert auth.status_code == 200 and (await reader.get(path)).json() == initial
+    assert (await read_state(s))['ledger'] == original['ledger']
+    first = await worker.post(path + '/adjustments', json=body)
+    assert first.status_code == 201, first.text
+    second = await worker.post(path + '/adjustments', json=dict(
+        adjust_type='reversal', amount='-1.25', reason='另行核定扣回', expected_last_adjustment_id=first.json()['id']))
+    assert second.status_code == 201
+    for client in (worker, reader):
+        listed = next(row for row in (await client.get('/api/v1/payroll/tasks')).json() if row['id'] == task)
+        assert listed['employee_count'] == 1 and Decimal(listed['total_tax']) == Decimal(initial['tax'])
+        assert Decimal(listed['total_net']) == Decimal(initial['net_pay']) + Decimal('13.75')
+        assert Decimal(listed['total_net']) == Decimal((await client.get(path)).json()['final_net_pay'])
+    hidden = await role_login(s, ['payroll:read'], {})
+    masked = next(row for row in (await hidden.get('/api/v1/payroll/tasks')).json() if row['id'] == task)
+    assert masked['total_net'] == masked['total_tax'] == '***'
+    assert (await read_state(s))['ledger'] == original['ledger']

@@ -18,7 +18,7 @@ function open(current: CurrentUser = user) {
 afterEach(() => {cleanup(); vi.restoreAllMocks()})
 it('核对已有记录后按原工资期补发，携带已读的最后一笔调整', async () => {
   vi.spyOn(api,'get').mockResolvedValue(record)
-  const post = vi.spyOn(api,'post').mockResolvedValue({id:10})
+  const post = vi.spyOn(api,'post').mockResolvedValue({id:10,detail_id:24,adjust_type:'supplement',amount:'15.0000'})
   const saved = open()
   await screen.findByText('原补发记录')
   const button = screen.getByRole('button',{name:'确认登记'})
@@ -38,4 +38,33 @@ it('只读和金额隐藏角色没有调整表单', () => {
   open({...user,field_visibility:{}})
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(get).not.toHaveBeenCalled()
+})
+
+it.each([
+  ['缺明细', {id: 10}],
+  ['重复', {id: 9, detail_id: 24, adjust_type: 'supplement', amount: '15'}],
+  ['其他人的工资', {id: 10, detail_id: 25, adjust_type: 'supplement', amount: '15'}],
+  ['方向不符', {id: 10, detail_id: 24, adjust_type: 'reversal', amount: '15'}],
+  ['金额不符', {id: 10, detail_id: 24, adjust_type: 'supplement', amount: '15.0001'}],
+  ['空结果', undefined],
+] as const)('保存结果%s时只重新读取，不自动再登记', async (_, result) => {
+  const get = vi.spyOn(api,'get').mockResolvedValueOnce(record).mockResolvedValue({
+    ...record, status:'adjusted', final_net_pay:'115.00',
+    adjustments:[...record.adjustments,{id:10,amount:'15.00',reason:'已补登记的计件收入'}],
+  })
+  const post = vi.spyOn(api,'post').mockResolvedValue(result)
+  const saved = open()
+  await screen.findByText('原补发记录')
+  fireEvent.change(screen.getByLabelText('调整金额'), {target:{value:'15'}})
+  fireEvent.change(screen.getByLabelText('调整原因和依据'), {target:{value:'已补登记的计件收入'}})
+  fireEvent.click(screen.getByRole('button',{name:'确认登记'}))
+  expect(await screen.findByText(/暂时无法确认这笔调整是否已登记/)).toBeInTheDocument()
+  expect(screen.getByRole('button',{name:'确认登记'})).toBeDisabled()
+  fireEvent.click(screen.getByRole('button',{name:'查看最新调整记录'}))
+  await screen.findByText('已补登记的计件收入')
+  expect(screen.getByLabelText('调整金额')).toHaveValue('')
+  expect(screen.getByRole('button',{name:'确认登记'})).toBeDisabled()
+  expect(saved).not.toHaveBeenCalled()
+  expect(post).toHaveBeenCalledTimes(1)
+  expect(get).toHaveBeenCalledTimes(2)
 })
