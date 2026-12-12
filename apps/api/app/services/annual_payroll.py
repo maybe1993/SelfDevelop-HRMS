@@ -118,20 +118,25 @@ async def previous_annual_parts(db, employee, start, end, profiles, plans, state
                 for row in record.basis['sources'].get('context', {}).get('prior_annual_parts', []):
                     if row['entry_id'] == hire.id:
                         paid += Decimal(row['amount'])
-        if paid > total:
-            raise AnnualPaymentError('原任期的年度款已超过应发，请薪资专员先单独核对多发金额。')
+        # 原任期累计已发如有超额，保留完整依据。旧收退款单独核对，不得阻断或扣减新工资。
         amount = Decimal(0)
         if total:
             if not plan:
                 raise AnnualPaymentError('原任期没有可核对的年度发放计划，请薪资专员先核对。')
+            from app.api.hr import _salary_profile_values
+            expected = [_salary_profile_values(profile) for profile in scoped]
+            profile_ids = {profile.id for profile in scoped}
+            if [row for row in plan.salary_profiles if row['id'] in profile_ids] != expected:
+                raise AnnualPaymentError('原任期工资标准与年度发放计划不一致，请薪资专员核对原任期的调薪和发放安排。')
             if any(str(person.hire_date)[:7] <= month <= str(person.last_pay_date)[:7]
                    and (not opening or opening['through_period'] < month) for month in legacy):
                 raise AnnualPaymentError('原任期已有旧工资，请先核对原任期的年度已发金额。')
             if opening and opening['through_period'] >= str(start)[:7]:
                 raise AnnualPaymentError('本期已在原任期的接续记录中，请先核对，避免重复发放。')
-            amount = scheduled_amount(total, [(r['month'], Decimal(r['ratio'])) for r in plan.month_ratios],
-                                      start.month, paid, leaving_month=person.last_pay_date.month
-                                      if person.last_pay_date.year == start.year else None)
+            if paid < total:
+                amount = scheduled_amount(total, [(r['month'], Decimal(r['ratio'])) for r in plan.month_ratios],
+                                          start.month, paid, leaving_month=person.last_pay_date.month
+                                          if person.last_pay_date.year == start.year else None)
         parts.append(dict(start=str(max(start, person.hire_date)), end=str(min(end, person.last_pay_date)),
                           entry_id=hire.id, next_entry_id=following.id, plan_id=plan.id if plan else None,
                           projection=canonical(projection), paid=format(paid, '.2f'), amount=format(amount, '.2f')))
@@ -470,4 +475,7 @@ def explanation(detail):
                 annual_refunds=[{k:r[k] for k in ('original_period','amount','refund_after')} for r in recovery['annual_refunds']])
     if 'reopened_from' in src:
         result.update(message='本期工资和待扣余额已重新计算，原来已扣回和已退还的款项保留。实际差额请由薪资专员核对。')
+    if any(Decimal(part['paid']) > Decimal(part['projection']['concentrated_total'])
+           for part in src['context'].get('prior_annual_parts', [])):
+        result['message'] += ' 原任期年度款已发金额高于应发金额，收退款由薪资专员单独核对，不从返聘工资扣回。'
     return result
