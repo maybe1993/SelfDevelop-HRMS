@@ -286,6 +286,11 @@ async def context(db,employee,period,items,*,reopening=None):
         raise AnnualPaymentError('本年已有旧锁定工资，请先核对接续月份、已发年度款和待扣明细，不能按0补发')
     if opening and period<=opening['through_period']:
         raise AnnualPaymentError('本期已包含在接续核对范围，请选择较晚月份，旧月份通过调整处理')
+    if opening:
+        from app.services.annual_opening_adoption import payroll_review
+        review = await payroll_review(db, plan, opening)
+        if review:
+            reopen_refs['opening_review'] = review
     if state['rows']:
         last=state['rows'][-1].basis.get('sources',{})
         if last.get('kind')!='annual-payroll-live-v1' or not isinstance(last.get('allocation'),dict):
