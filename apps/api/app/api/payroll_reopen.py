@@ -48,6 +48,10 @@ class SaveReopenTrialRequest(ReopenTrialRequest):
     request_key: TrialRequestKey
 
 
+class LockReopenTrialRequest(SaveReopenTrialRequest):
+    saved_trial_id: EmployeeId
+
+
 def _revision_view(row):
     return dict(id=row.id, original_detail_id=row.original_detail_id, status=row.review_status,
         reason=row.reason, operator=row.actor_login, created_at=row.created_at,
@@ -75,7 +79,10 @@ async def preview(task_id: int, payload: ReopenSelection, db: DbSession, princip
     histories = {row.detail_id: [] for row in targets}
     for revision in revisions:
         histories[revision.original_detail_id].append(_revision_view(revision))
+    from app.services.payroll_relock import histories as read_histories
+    previous = await read_histories(db, task_id, targets)
     return {'items': [dict(employee_id=row.employee_id, detail_id=row.detail_id, status=row.status,
+        previous_locks=previous[row.employee_id],
         can_register=row.eligible and not any(r['status'] == 'pending_review' for r in histories[row.detail_id]),
         revisions=histories[row.detail_id]) for row in targets]}
 
@@ -108,8 +115,9 @@ async def trial(task_id: int, revision_id: int, payload: ReopenTrialRequest, req
     from app.services.payroll_reopen_trial_store import reopen_trial_view
 
     principal, task, original = await locked_reopen_trial_target(db, request, principal,
-        task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id)
-    return reopen_trial_view(await _calculate_trial_snapshot(revision_id, task, original, request, db, principal))
+        task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id, original_records=True)
+    snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal)
+    return reopen_trial_view(snapshot, principal)
 
 
 @router.post('/{task_id}/reopen/revisions/{revision_id}/trial/save', status_code=201)
@@ -118,13 +126,13 @@ async def save_trial(task_id: int, revision_id: int, payload: SaveReopenTrialReq
     from app.services.payroll_reopen_trial_store import read_reopen_trial_receipt, save_reopen_trial, saved_trial_view
 
     principal, task, original = await locked_reopen_trial_target(db, request, principal,
-        task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id)
+        task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id, original_records=True)
     row = await read_reopen_trial_receipt(db, revision_id, principal.user_id, payload.request_key,
                                           calculation_ref=payload.calculation_ref)
     if row is None:
         snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal)
         row = await save_reopen_trial(db, principal, snapshot, payload.calculation_ref, payload.request_key)
-    response = saved_trial_view(row)
+    response = saved_trial_view(row, principal)
     await db.commit()
     return response
 
@@ -140,15 +148,40 @@ async def saved_trial(task_id: int, revision_id: int, request: Request, db: DbSe
         row = await read_reopen_trial(db, revision_id)
     else:
         row = await read_reopen_trial_receipt(db, revision_id, principal.user_id, request_key)
-    return saved_trial_view(row) if row is not None else None
+    return saved_trial_view(row, principal) if row is not None else None
 
 
-async def _calculate_trial_snapshot(revision_id, task, original, request, db, principal):
+async def _calculate_trial_snapshot(revision_id, task, original, request, db, principal, *, with_result=False):
     from app.api.payroll import CalculateRequest, _calculate_payroll
+    from app.services.payroll_reopen_original_records import read_payroll_reopen_original_records
     from app.services.payroll_reopen_trial_store import reopen_trial_snapshot
 
     result = await _calculate_payroll(
         CalculateRequest(period=task.period, scheme_id=task.scheme_id, employee_ids=[original.employee_id]),
         request, db, principal, reopen_original=original,
     )
-    return reopen_trial_snapshot(revision_id, task, original, result)
+    original_records = await read_payroll_reopen_original_records(db, original)
+    snapshot = reopen_trial_snapshot(revision_id, task, original, result, original_records)
+    return (snapshot, result) if with_result else snapshot
+
+
+@router.post('/{task_id}/reopen/revisions/{revision_id}/trial/lock')
+async def lock_revision(task_id: int, revision_id: int, payload: LockReopenTrialRequest, request: Request,
+                        db: DbSession, principal: CurrentPrincipal):
+    from app.services.payroll_relock import relock
+    result = await relock(db, request, principal, task_id, revision_id, payload, _calculate_trial_snapshot)
+    await db.commit()
+    return result
+
+
+@router.get('/{task_id}/reopen/revisions/{revision_id}/trial/lock')
+async def lock_receipt(task_id: int, revision_id: int, db: DbSession, principal: CurrentPrincipal,
+                       employee_id: int = Query(gt=0)):
+    from app.api.deps import NotFound
+    from app.services.payroll_relock import histories, require_relock
+    require_relock(principal)
+    targets = await preview_payroll_reopen(db, principal, task_id, [employee_id])
+    if not targets:
+        raise NotFound('没有找到可查看的原锁定工资。')
+    history = await histories(db, task_id, targets)
+    return next((row for row in history[employee_id] if row['revision_id'] == revision_id), None)

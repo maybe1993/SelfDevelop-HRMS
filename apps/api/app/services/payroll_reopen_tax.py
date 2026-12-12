@@ -13,6 +13,7 @@ from app.services.absence_payroll import prepare as prepare_absence
 from app.services.annual_payment_ledger import check_basis as check_annual_basis
 from app.services.attendance_freshness import lock_employees
 from app.services.payroll_calc import PayrollRuleError, SalaryItem
+from app.services.payroll_current_detail import current_payroll_detail
 from app.services.payroll_tax import TaxBracket, TaxInput, TaxLedgerState, TaxResult, TaxRuleError, compute_tax
 from app.services.payroll_tax_settlement import BALANCES, amount, digest, input_parameters, money_text, policy_parameters
 
@@ -37,6 +38,7 @@ class PayrollReopenTaxCheck:
     reason: str
     ledger_before: TaxLedgerCheckpoint | None = None
     current_ledger: TaxLedgerCheckpoint | None = None
+    generation_entries: tuple[dict, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -263,6 +265,45 @@ async def _sealed_successors_match(db, rows, original, original_period, current)
     return previous.matches(current, period)
 
 
+async def legacy_tax_year_entries(db, employee_id: int, tax_year: int, current: TaxLedgerCheckpoint) -> list[dict]:
+    """以目前的有效工资回溯已封存的个税入账，供需要改正累计的操作核对。"""
+    year_start, year_end = f'{tax_year:04d}-01', f'{tax_year:04d}-12'
+    payrolls = (await db.execute(select(PayrollDetail, PayrollTask.period, PayrollTask.status).join(
+        PayrollTask, PayrollTask.id == PayrollDetail.task_id,
+    ).where(
+        PayrollDetail.employee_id == employee_id, current_payroll_detail(),
+        or_(PayrollDetail.status.in_(_LOCKED_DETAIL), PayrollTask.status == 'locked'),
+        or_(PayrollDetail.period.between(year_start, year_end), PayrollTask.period.between(year_start, year_end)),
+    ).execution_options(populate_existing=True))).all()
+    settlements = []
+    for detail, period, task_status in payrolls:
+        if detail.status not in _LOCKED_DETAIL or task_status != 'locked':
+            raise ValueError('本税年有未正确锁定的工资明细，请先核对。')
+        settlements.append((detail, await _settlement(db, detail, period)))
+    ordered = sorted(settlements, key=lambda entry: (entry[0].period, entry[1].ledger_version))
+
+    entries = []
+    previous = None
+    for detail, settlement in ordered:
+        source = detail.tax_snapshot
+        if previous is not None and (settlement.before is None
+                or settlement.before.id != current.id
+                or not previous.matches(settlement.before, entries[-1]['period'])):
+            raise ValueError('已锁工资的累计个税未能逐笔接续，请先核对。')
+        entries.append(dict(
+            anchor_detail_id=detail.id, effective_detail_id=detail.id, period=detail.period,
+            opening={key: money_text(source['opening'][key]) for key in BALANCES},
+            opening_months_paid=source['opening']['months_paid'],
+            after={key: money_text(value) for key, value in settlement.after.items()},
+            tax=money_text(detail.tax), source_ref=digest(source), input_id=settlement.input_id,
+        ))
+        previous = settlement
+
+    if previous is None or not previous.matches(current, entries[-1]['period']):
+        raise ValueError('已锁工资与本税年当前累计不一致，请先核对。')
+    return entries
+
+
 async def check_payroll_reopen_tax(db: AsyncSession, detail_id: int) -> PayrollReopenTaxCheck:
     """持有员工事务锁核对。调用方如需考勤来源或工资任务锁，应先取得。"""
     employee_id = await db.scalar(select(PayrollDetail.employee_id).where(PayrollDetail.id == detail_id))
@@ -271,7 +312,7 @@ async def check_payroll_reopen_tax(db: AsyncSession, detail_id: int) -> PayrollR
 
     payroll_rows = select(PayrollDetail, PayrollTask.period, PayrollTask.status).join(
         PayrollTask, PayrollTask.id == PayrollDetail.task_id,
-    ).where(PayrollDetail.employee_id == employee_id).execution_options(populate_existing=True)
+    ).where(PayrollDetail.employee_id == employee_id, current_payroll_detail()).execution_options(populate_existing=True)
     original = (await db.execute(payroll_rows.where(
         PayrollDetail.id == detail_id, PayrollTask.status == 'locked',
         PayrollDetail.status.in_(_LOCKED_DETAIL),
@@ -282,7 +323,6 @@ async def check_payroll_reopen_tax(db: AsyncSession, detail_id: int) -> PayrollR
 
     try:
         tax_year = _month(period).year
-        settlement = await _settlement(db, detail, period)
         ledger = await db.scalar(select(TaxLedger).where(
             TaxLedger.employee_id == employee_id, TaxLedger.tax_year == tax_year,
         ).execution_options(populate_existing=True))
@@ -299,6 +339,17 @@ async def check_payroll_reopen_tax(db: AsyncSession, detail_id: int) -> PayrollR
         current_period = current.basis['period']
         if _month(current_period).year != tax_year:
             raise ValueError('台账依据的税年不一致')
+        from app.services.payroll_tax_generation_store import current_tax_generation
+        generation = await current_tax_generation(db, ledger)
+        if generation is not None:
+            from app.services.payroll_tax_generation_replay import verified_entries
+            entries = await verified_entries(db, ledger, generation)
+            index = [e['effective_detail_id'] for e in entries].index(detail.id)
+            later = index + 1 < len(entries)
+            return PayrollReopenTaxCheck('replay_required' if later else 'direct',
+                '已核对本年个税记录，后续月份将按顺序重新核对。' if later else '本期工资与当前累计个税一致。',
+                current_ledger=current, generation_entries=tuple(entries))
+        settlement = await _settlement(db, detail, period)
     except _INVALID_EVIDENCE:
         return PayrollReopenTaxCheck('manual_review', '请核对封存个税明细与当前台账，部分资料缺失或不一致。')
 

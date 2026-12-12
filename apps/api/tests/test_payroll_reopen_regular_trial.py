@@ -83,7 +83,8 @@ async def test_reject_other_employee_wrong_period_and_unproven_annual_inputs(pay
 
 
 @pytest.mark.asyncio
-async def test_replay_confirmed_absence_deduction_exactly_once(wage_closed):
+@pytest.mark.parametrize('sample', ['no_history', 'unverified_history'], indirect=True)
+async def test_replay_confirmed_absence_deduction_exactly_once(wage_closed, sample):
     s = wage_closed
     await configure_absence(s, 'deduction')
     task_id = good(await s.calc())['task_id']
@@ -102,6 +103,16 @@ async def test_replay_confirmed_absence_deduction_exactly_once(wage_closed):
         attendance_snapshot=row.attendance_snapshot, annual_context=None)
     with pytest.raises(RegularTrialError):
         await trial_regular_payroll_reopen(s.db, **(arguments | {'restored_fields': None}))
+    if sample.details:
+        # 有同年旧工资却没有当时的个税依据时，不得忽略旧账继续重算。
+        assert any(d.employee_id == s.eid and not d.tax_snapshot for d in sample.details)
+        with pytest.raises(RegularTrialError) as error:
+            await trial_regular_payroll_reopen(s.db, **arguments)
+        assert error.value.status == 'manual_review'
+        await s.db.refresh(row)
+        assert {col.key: getattr(row, col.key) for col in row.__table__.columns} == original
+        assert (await s.db.execute(ledger_query)).all() == ledger_before
+        return
     result = await trial_regular_payroll_reopen(s.db, **arguments)
     assert result.draft.absence_payroll_basis == proof
     assert result.draft.tax_snapshot == row.tax_snapshot
@@ -158,7 +169,10 @@ async def test_reopen_trial_endpoint_reads_current_salary_and_leaves_original_pa
             '核对应发工资': Decimal('110000'), '个人社保公积金': Decimal('600'),
         }
         again = await s.b.post(trial_url, json=selected)
-        assert again.status_code == 200 and again.json() == result
+        assert result['original_evidence']['bank_export_count'] is None
+        assert again.status_code == 200 and again.json() == {
+            **result, 'original_evidence': {**result['original_evidence'], 'bank_export_count': 0},
+        }
         assert await protected_rows(s) == protected
         assert (await s.retrial(0)).status_code == 404
 
@@ -267,4 +281,67 @@ async def test_save_trial_rechecks_current_salary_and_retains_review_history(pay
         async with s.factory.begin() as db:
             revision_rows = select(PayrollReopenRevision.id).where(PayrollReopenRevision.original_detail_id == original.id)
             await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revision_rows)))
+            await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.original_detail_id == original.id))
+
+
+@pytest.mark.asyncio
+async def test_trial_snapshot_keeps_original_issue_and_adjustment_outside_calculation(payroll_transactions):
+    s = payroll_transactions
+    original = await _lock(s, s.tids[0])
+    base = f'/api/v1/payroll/tasks/{s.tids[0]}/reopen/revisions'
+    selected = {'employee_id': s.eid}
+    try:
+        registered = await s.a.post(base, json={**selected, 'request_key': 'original-records', 'reason': '核对工资依据'})
+        assert registered.status_code == 201, registered.text
+        revision_id = registered.json()['id']
+        preview_url = f'{base}/{revision_id}/trial'
+        first = await s.a.post(preview_url, json=selected)
+        assert first.status_code == 200, first.text
+        first_ref = first.json()['calculation_ref']
+
+        detail_url = f'/api/v1/payroll/details/{original.id}'
+        issued = await s.a.post(detail_url + '/payslip')
+        assert issued.status_code == 201, issued.text
+        adjustment = await s.a.post(detail_url + '/adjustments', json={
+            'adjust_type': 'supplement', 'amount': '125.50', 'reason': '原工资的合成调整',
+        })
+        assert adjustment.status_code == 201, adjustment.text
+        after_original_operations = await protected_rows(s)
+        stale = await s.a.post(preview_url + '/save', json={**selected,
+            'calculation_ref': first_ref, 'request_key': 'stale-after-adjustment'})
+        assert stale.status_code == 409 and stale.json()['code'] == 'PAYROLL_REOPEN_TRIAL_CHANGED'
+        assert (await s.b.get(preview_url + '/saved', params=selected)).json() is None
+
+        revised = await s.a.post(preview_url, json=selected)
+        assert revised.status_code == 200, revised.text
+        view = revised.json()
+        assert view['calculation_ref'] != first_ref and 'original_records' not in view
+        assert view['original_evidence'] == dict(adjustment_count=1, payslip_issued=True,
+            payslip_acknowledged=False, bank_export_count=0, payment_status='unconfirmed')
+        assert Decimal(view['net_difference']) == 0
+        assert Decimal(view['original']['net_pay']) == Decimal(view['proposed']['net_pay']) == original.net_pay
+        saved = await s.a.post(preview_url + '/save', json={**selected,
+            'calculation_ref': view['calculation_ref'], 'request_key': 'checked-after-adjustment'})
+        assert saved.status_code == 201, saved.text
+        async with s.factory() as db:
+            snapshot = (await db.get(PayrollReopenTrial, saved.json()['saved_trial']['id'])).snapshot
+        records = snapshot['original_records']
+        assert snapshot['insurance_basis'] == original.insurance_basis
+        assert snapshot['attendance_period_basis'] == original.attendance_period_basis
+        assert snapshot['salary_rate_basis'] == original.salary_rate_basis
+        assert [row['id'] for row in records['payslip_issues']] == [issued.json()['payslip_id']]
+        [before] = records['adjustments']
+        assert (before['id'], Decimal(before['amount'])) == (adjustment.json()['id'], Decimal('125.50'))
+        assert records['bank_export_lines'] == [] and records['payment_confirmation'] is None
+        assert (await s.b.get(preview_url + '/saved', params=selected)).json() == saved.json()
+        reader = await role_login(s, ['payroll:read', 'payroll:reopen', 'payroll:calculate'],
+                                  {'payroll:view_amount': {'payroll': 'visible'}})
+        independently_read = await reader.get(preview_url + '/saved', params=selected)
+        assert independently_read.status_code == 200, independently_read.text
+        assert independently_read.json()['original_evidence'] == {**view['original_evidence'], 'bank_export_count': None}
+        assert await protected_rows(s) == after_original_operations
+    finally:
+        async with s.factory.begin() as db:
+            revisions = select(PayrollReopenRevision.id).where(PayrollReopenRevision.original_detail_id == original.id)
+            await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revisions)))
             await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.original_detail_id == original.id))

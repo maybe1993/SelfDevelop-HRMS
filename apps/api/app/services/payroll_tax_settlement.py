@@ -141,7 +141,13 @@ async def basis(db,employee,period):
     prior={'id':ledger.id,'version':ledger.version,'values':{k:str(getattr(ledger,k)) for k in BALANCES},
            'months_paid':ledger.months_paid,'basis':ledger.tax_basis} if ledger else None
     trusted=bool(ledger and isinstance(ledger.tax_basis,dict) and ledger.tax_basis.get('version')==1 and ledger.cumulative_tax_free is not None)
-    if trusted:
+    from app.services.payroll_tax_generation_store import current_tax_generation
+    generation = await current_tax_generation(db, ledger) if ledger else None
+    if generation is not None:
+        from app.services.payroll_tax_generation_replay import generation_opening, verified_entries
+        await verified_entries(db, ledger, generation)
+        opening = generation_opening(generation, period)
+    elif trusted:
         opening={k:str(getattr(ledger,k)) for k in BALANCES};opening['months_paid']=ledger.months_paid
     else:
         opening=inputs['opening']
@@ -216,6 +222,17 @@ async def accumulate(db,task,details):
         snap=detail.tax_snapshot
         if not isinstance(snap,dict) or snap.get('version')!=1 or Decimal(snap['month_tax'])!=detail.tax:
             raise TaxSettlementError('工资单个税与计算依据无法核对，请重新试算')
+        from app.services.payroll_tax_generation_store import current_tax_generation
+        ledger = await db.scalar(select(TaxLedger).where(TaxLedger.employee_id == detail.employee_id,
+            TaxLedger.tax_year == int(task.period[:4])).with_for_update().execution_options(populate_existing=True))
+        generation = await current_tax_generation(db, ledger) if ledger else None
+        if generation is not None:
+            from app.services.payroll_tax_generation_replay import apply_tax_generation, replay_tax_at_position
+            if (snap['ledger_before']['id'], snap['ledger_before']['version']) != (ledger.id, ledger.version):
+                raise TaxSettlementError('个税累计已变化，请重新试算。')
+            entries = await replay_tax_at_position(db, generation.snapshot['entries'], detail)
+            await apply_tax_generation(db, ledger, entries, cause_detail_id=detail.id)
+            continue
         values={k:Decimal(snap['after'][k]) for k in BALANCES}
         stmt=insert(TaxLedger).values(employee_id=detail.employee_id,tax_year=int(task.period[:4]),**values,
             months_paid=int(task.period[5:7]),tax_basis=dict(version=1,period=task.period,input_id=snap['input_id']))

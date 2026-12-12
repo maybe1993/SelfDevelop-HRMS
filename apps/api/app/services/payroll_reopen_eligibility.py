@@ -13,6 +13,7 @@ from app.models.payroll import PayrollDetail, PayrollTask
 from app.models.system import Employee
 from app.services.employee_access import employee_access
 from app.services.field_visibility import require_visible
+from app.services.payroll_current_detail import current_payroll_detail
 from app.services.payroll_month_start import employees_with_started_next_payroll_month
 from app.services.payroll_state import DETAIL_ADJUSTED, DETAIL_LOCKED, TASK_LOCKED
 from app.services.permissions import Principal
@@ -24,6 +25,7 @@ class PayrollReopenEligibility:
     employee_id: int
     detail_id: int
     status: Literal['eligible', 'next_month_started', 'period_needs_review']
+    revision_no: int
 
     @property
     def eligible(self) -> bool:
@@ -36,13 +38,14 @@ async def _accessible_locked_details(db: AsyncSession, principal: Principal, tas
     require_visible(principal, 'payroll:view_amount', 'payroll')
     access = await employee_access(db, principal)
     stmt = (
-        select(PayrollDetail.employee_id, PayrollDetail.id, PayrollTask.period)
+        select(PayrollDetail.employee_id, PayrollDetail.id, PayrollTask.period, PayrollDetail.revision_no)
         .select_from(PayrollDetail)
         .join(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
         .where(
             PayrollTask.id == task_id,
             PayrollTask.status == TASK_LOCKED,
             PayrollDetail.status.in_((DETAIL_LOCKED, DETAIL_ADJUSTED)),
+            current_payroll_detail(),
             PayrollDetail.period == PayrollTask.period,
             PayrollDetail.employee_id.in_(access.employee_ids()),
         )
@@ -89,14 +92,14 @@ async def preview_payroll_reopen(
     try:
         date.fromisoformat(f'{period}-01')
     except ValueError:
-        return [PayrollReopenEligibility(employee_id, detail_id, 'period_needs_review')
-                for employee_id, detail_id, _ in rows]
+        return [PayrollReopenEligibility(row.employee_id, row.id, 'period_needs_review', row.revision_no)
+                for row in rows]
 
     started = await employees_with_started_next_payroll_month(
-        db, period, [employee_id for employee_id, _, _ in rows],
+        db, period, [row.employee_id for row in rows],
     )
     return [
-        PayrollReopenEligibility(employee_id, detail_id,
-                                 'next_month_started' if employee_id in started else 'eligible')
-        for employee_id, detail_id, _ in rows
+        PayrollReopenEligibility(row.employee_id, row.id,
+                                 'next_month_started' if row.employee_id in started else 'eligible', row.revision_no)
+        for row in rows
     ]

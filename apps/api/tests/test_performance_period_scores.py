@@ -6,9 +6,12 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import delete, select
 
+from app.api import performance
+from app.models.hr import LifecycleEvent, TransferRecord
 from app.models.system import Employee
 from app.models.training import PlanExamPaper
 from app.models.training_performance import PerformanceOtherScore, PerformancePeriod
+from app.services.personnel_approval_effects import shanghai_today
 from tests.rbac_client import patch_role
 from tests.test_training_learning import accounts, learning, ok
 from tests.test_training_write_access import login_role, training_writer  # noqa: F401
@@ -64,7 +67,7 @@ async def test_results_follow_assignments_scope_and_atomic_score_batch(learning)
 
 
 @pytest.mark.asyncio
-async def test_performance_period_and_department_scores_follow_normal_roles(training_writer):
+async def test_performance_period_and_department_scores_follow_normal_roles(training_writer, monkeypatch):
     s = training_writer
     base = '/api/v1/performance/periods'
     today = date.today().isoformat()
@@ -125,7 +128,16 @@ async def test_performance_period_and_department_scores_follow_normal_roles(trai
         scorer = await login_role(s, ['performance:read', 'performance:score'], 'dept')
         assert ok(await scorer.get('/api/v1/auth/me'))['is_super'] is False
         assert await sample_periods(scorer) == [created]
+        employee_locks = []
+        lock_employees = performance.lock_employees
+
+        async def record_employee_locks(db, employee_ids, *, no_key=False):
+            employee_locks.append(set(employee_ids))
+            return await lock_employees(db, employee_ids, no_key=no_key)
+
+        monkeypatch.setattr(performance, 'lock_employees', record_employee_locks)
         assert ok(await scorer.post(scores_url, json={'rows': [local_score]})) == {'saved': 1}
+        assert employee_locks == [{s.people[0], s.people[1]}]
         [saved] = ok(await scorer.get(results_url, params={'q': colleague}))['items']
         assert saved['version'] == 1 and Decimal(str(saved['other_score'])) == 86
         assert ok(await scorer.get(results_url, params={'q': outside})) == {'total': 0, 'items': []}
@@ -154,3 +166,55 @@ async def test_performance_period_and_department_scores_follow_normal_roles(trai
             periods = select(PerformancePeriod.id).where(PerformancePeriod.name.in_(names))
             await db.execute(delete(PerformanceOtherScore).where(PerformanceOtherScore.period_id.in_(periods)))
             await db.execute(delete(PerformancePeriod).where(PerformancePeriod.name.in_(names)))
+
+
+@pytest.mark.asyncio
+async def test_department_score_entry_uses_current_department_after_transfer(training_writer):
+    s = training_writer
+    base = '/api/v1/performance/periods'
+    today = shanghai_today().isoformat()
+    case = '绩效负责人调动核对-' + uuid4().hex
+    actor, colleague, outside = s.people
+    async with s.factory() as db:
+        numbers = dict((await db.execute(select(Employee.id, Employee.employee_no).where(
+            Employee.id.in_(s.people)))).all())
+    period = ok(await s.admin.post(base, json={
+        'name': case, 'start_date': today, 'end_date': today, 'training': 20,
+        'completion': 50, 'exams': 30, 'hours': 20,
+    }), 201)['id']
+    results = f'{base}/{period}/results'
+    scores = f'{base}/{period}/scores'
+    sample = {'q': numbers[actor][:-1]}
+    first_score = {'employee_no': numbers[colleague], 'score': '86'}
+    try:
+        scorer = await login_role(s, ['performance:read', 'performance:score'], 'dept')
+        assert ok(await scorer.post(scores, json={'rows': [first_score]})) == {'saved': 1}
+        before = ok(await s.admin.get(results, params=sample))
+        assert before['total'] == 3
+        assert {item['employee_no'] for item in ok(await scorer.get(results, params=sample))['items']} == {
+            numbers[actor], numbers[colleague],
+        }
+        ok(await s.admin.post(f'/api/v1/hr/employees/{actor}/lifecycle', json={
+            'action': 'transfer', 'effective_date': today, 'department_id': s.departments[1], 'reason': case,
+        }))
+        assert {item['employee_no'] for item in ok(await scorer.get(results, params=sample))['items']} == {
+            numbers[actor], numbers[outside],
+        }
+        refused = await scorer.post(scores, json={'rows': [{**first_score, 'score': '90', 'expected_version': 1}]})
+        assert refused.status_code == 404, refused.text
+        observer, response = await s.login(is_admin=True)
+        ok(response)
+        assert ok(await observer.get(results, params=sample)) == before
+        assert ok(await scorer.post(scores, json={'rows': [
+            {'employee_no': numbers[outside], 'score': '92'},
+        ]})) == {'saved': 1}
+        after = {row['employee_no']: row for row in ok(await observer.get(results, params=sample))['items']}
+        assert after[numbers[colleague]] == next(row for row in before['items'] if row['employee_no'] == numbers[colleague])
+        assert after[numbers[outside]]['version'] == 1
+        assert Decimal(str(after[numbers[outside]]['other_score'])) == 92
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(PerformanceOtherScore).where(PerformanceOtherScore.period_id == period))
+            await db.execute(delete(PerformancePeriod).where(PerformancePeriod.id == period))
+            for model in (LifecycleEvent, TransferRecord):
+                await db.execute(delete(model).where(model.employee_id == actor, model.reason == case))

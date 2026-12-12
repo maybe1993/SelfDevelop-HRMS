@@ -157,9 +157,11 @@ async def locked_task(db, principal, task_id):
 
 @router.post('/tasks/{task_id}/bank-exports')
 async def export_payroll(task_id: int, request: Request, db: DbSession, principal: CurrentPrincipal):
+    from app.services.payroll_current_detail import current_payroll_detail
+
     authorize(principal, EXPORT)
     await locked_task(db, principal, task_id)
-    by_task = select(PayrollDetail).where(PayrollDetail.task_id == task_id)
+    by_task = select(PayrollDetail).where(PayrollDetail.task_id == task_id, current_payroll_detail())
     ids = (await db.scalars(by_task.with_only_columns(PayrollDetail.employee_id))).all()
     people = await protect_employees(db, principal, ids)
     await db.scalar(select(PayrollTask).where(PayrollTask.id == task_id).with_for_update()
@@ -171,6 +173,8 @@ async def export_payroll(task_id: int, request: Request, db: DbSession, principa
         raise ApiError('BANK_PAYROLL_EMPTY', '这批工资没有员工明细。', 409)
     if {d.employee_id for d in details} != set(ids) or any(d.status not in ('locked', 'adjusted') for d in details):
         raise ApiError('BANK_PAYROLL_CHANGED', '工资明细发生变化，请刷新后核对这批工资。', 409)
+    if any(detail.revision_no > 1 for detail in details):
+        raise ApiError('BANK_PAYROLL_REVISED_TASK', '这批工资已有修订，请先按员工核对原付款和差额。', 409)
     emp_numbers = {person.id: person.employee_no for person in people}
     A = PayrollBankAccount
     latest = select(func.max(A.id)).where(A.employee_id.in_(ids)).group_by(A.employee_id)

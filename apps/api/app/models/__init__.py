@@ -21,6 +21,7 @@ from app.models.attendance import (  # noqa: F401
 )
 from app.models.payroll import (  # noqa: F401
     PayrollAdjustment,
+    PayrollCurrentDetail,
     PayrollDetail,
     PayrollDetailItem,
     PayrollMonthStart,
@@ -97,6 +98,7 @@ from .training_performance import PerformancePeriod, PerformanceOtherScore
 from .payroll_bank import PayrollBankAccount, PayrollBankExport, PayrollBankExportLine
 from .payroll_reopen import PayrollReopenRevision
 from .payroll_reopen_trial import PayrollReopenTrial
+from .payroll_tax_generation import PayrollTaxGeneration
 from .payroll_source_document import PayrollSourceBlob, PayrollSourceDocument
 from .legacy_payroll_document import LegacyPayrollDocumentLink, LegacyPayrollDocumentCell
 from .personnel_effect import PersonnelApprovalEffect

@@ -32,7 +32,7 @@ PERMISSIONS = frozenset({'employee:read', 'employee:write', 'salary:write', 'pay
 
 
 @pytest_asyncio.fixture
-async def sample(monkeypatch):
+async def sample(monkeypatch, request):
     from redis.asyncio import Redis
     from sqlalchemy.engine import make_url
     settings = get_settings()
@@ -64,7 +64,11 @@ async def sample(monkeypatch):
         contracts.append(c); db.add(c)
         db.add(SalaryProfile(employee_id=emp.id, effective_from=date(2025, 1, 1), monthly_salary=Decimal('10000'), status='active'))
     tasks, details = [], []
-    for month, indices in [('01', [0, 1, 2, 3, 4]), ('02', [0, 1]), ('03', [3])]:
+    # 范围检查的历史工资没有计税依据。完整算薪正例可从没有历史工资的员工开始。
+    history = [('01', [0, 1, 2, 3, 4]), ('02', [0, 1]), ('03', [3])]
+    if getattr(request, 'param', None) == 'no_history':
+        history = []
+    for month, indices in history:
         t = PayrollTask(period='2026-'+month, scheme_id=scheme.id, status='locked', rule_version='v1',
                         idempotency_key=idempotency_key(scheme.id, '2026-'+month, 'v1'),
                         created_by=people[0].id, employee_count=len(indices),

@@ -9,13 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.payroll import PayrollDetail, PayrollMonthStart, PayrollTask
 from app.models.payroll_reopen import PayrollReopenRevision
+from app.services.payroll_current_detail import current_payroll_detail
 from app.services.payroll_inputs import period_bounds
 from app.services.payroll_state import DETAIL_ADJUSTED, DETAIL_LOCKED, TASK_LOCKED
 
 
 async def record_payroll_month_starts(db: AsyncSession, task_id: int) -> None:
     """调用方持有员工行锁，与本任务的已计算工资明细一起提交。"""
-    details = select(PayrollDetail.employee_id, PayrollDetail.period).where(PayrollDetail.task_id == task_id)
+    details = select(PayrollDetail.employee_id, PayrollDetail.period).where(
+        PayrollDetail.task_id == task_id, current_payroll_detail(),
+    )
     stmt = insert(PayrollMonthStart).from_select(['employee_id', 'period'], details)
     await db.execute(stmt.on_conflict_do_nothing(index_elements=[
         PayrollMonthStart.employee_id, PayrollMonthStart.period,
@@ -40,7 +43,7 @@ async def employees_with_started_next_payroll_month(
 
 
 async def employees_with_previous_payroll_reopen(
-    db: AsyncSession, period_start: date, employee_ids: Collection[int], *, review_status: str,
+    db: AsyncSession, period_start: date, employee_ids: Collection[int], *, review_status: str | tuple[str, ...],
 ) -> set[int]:
     """上一个自然工资月指定重开状态的员工。调用方须持有这些员工的行锁。"""
     if not employee_ids or period_start == date.min:
@@ -57,7 +60,8 @@ async def employees_with_previous_payroll_reopen(
             PayrollTask.period == previous_period,
             PayrollTask.status == TASK_LOCKED,
             PayrollDetail.status.in_((DETAIL_LOCKED, DETAIL_ADJUSTED)),
-            PayrollReopenRevision.review_status == review_status,
+            PayrollReopenRevision.review_status.in_(
+                (review_status,) if isinstance(review_status, str) else review_status),
         )
     )
     return set((await db.scalars(stmt)).all())

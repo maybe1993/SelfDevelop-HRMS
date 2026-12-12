@@ -14,6 +14,7 @@ from app.models.payroll import PayrollDetail, PayrollTask
 from app.models.payroll_reopen import PayrollReopenRevision
 from app.services.attendance_freshness import lock_employees, lock_payroll_key, lock_sources
 from app.services.payroll_reopen_eligibility import preview_payroll_reopen
+from app.services.payroll_reopen_original_records import lock_payroll_reopen_original_records
 from app.services.permissions import Principal
 
 
@@ -22,7 +23,7 @@ MISSING_PAYROLL = '没有找到可查看的原锁定工资。'
 REQUEST_CONFLICT = '本次请求编号已用于其他内容，请重新打开后核对。'
 
 
-async def _locked_target(db, request, principal, task_id, employee_id):
+async def _locked_target(db, request, principal, task_id, employee_id, *, original_records=False):
     if not principal.has_permission(REOPEN_PERMISSION):
         raise Forbidden(REOPEN_PERMISSION)
     rows = await preview_payroll_reopen(db, principal, task_id, [employee_id])
@@ -36,6 +37,10 @@ async def _locked_target(db, request, principal, task_id, employee_id):
     await lock_payroll_key(db, task_key)
     people = {value for value in (employee_id, principal.employee_id) if value is not None}
     await lock_employees(db, people, no_key=True)
+    if original_records and not await lock_payroll_reopen_original_records(
+        db, detail_id=rows[0].detail_id, employee_id=employee_id, task_id=task_id,
+    ):
+        raise NotFound(MISSING_PAYROLL)
     session, _ = await current_login(request, db, lock=True)
     if session['user_id'] != principal.user_id:
         raise Unauthenticated()
@@ -65,7 +70,10 @@ async def register_payroll_reopen_revision(
     )
     existing = await db.scalar(request_match)
     if existing:
-        if existing.original_detail_id == target.detail_id and existing.reason == reason:
+        original = await db.get(PayrollDetail, existing.original_detail_id)
+        if original is not None and (original.task_id, original.employee_id, existing.reason) == (
+            task_id, employee_id, reason,
+        ):
             return existing
         raise ApiError('PAYROLL_REOPEN_REQUEST_CONFLICT', REQUEST_CONFLICT, 409)
     if not target.eligible:
@@ -73,10 +81,9 @@ async def register_payroll_reopen_revision(
             raise ApiError('PAYROLL_REOPEN_NEXT_MONTH_STARTED', '该员工下月工资已经试算，本期不能重开。', 409)
         raise ApiError('PAYROLL_REOPEN_PERIOD_NEEDS_REVIEW', '原工资月份需要核对，本次未登记重开。', 409)
 
-    # 0108 的原明细均为第 1 版。后续开放替代明细时再从链头接续。
     stmt = insert(PayrollReopenRevision).values(
         original_detail_id=target.detail_id,
-        revision_no=2,
+        revision_no=target.revision_no + 1,
         actor_user_id=principal.user_id,
         actor_login=principal.username,
         request_key=request_key,
@@ -118,8 +125,11 @@ async def cancel_payroll_reopen_revision(
 
 
 async def locked_reopen_trial_target(db: AsyncSession, request: Request, principal: Principal, *,
-                                     task_id: int, employee_id: int, revision_id: int):
-    principal, target = await _locked_target(db, request, principal, task_id, employee_id)
+                                     task_id: int, employee_id: int, revision_id: int, original_records=False):
+    if not principal.has_permission('payroll:calculate'):
+        raise Forbidden('payroll:calculate')
+    principal, target = await _locked_target(db, request, principal, task_id, employee_id,
+                                             original_records=original_records)
     if not principal.has_permission('payroll:calculate'):
         raise Forbidden('payroll:calculate')
     if not target.eligible:
