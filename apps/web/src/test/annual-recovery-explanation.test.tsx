@@ -1,6 +1,6 @@
 import { App, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
-import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import PortalPage from '../pages/PortalPage'
@@ -145,7 +145,12 @@ it('员工本人打开已发工资条时，新增扣回公式显示中文且不�
   fireEvent.click(await screen.findByRole('tab', { name: '工资条' }))
   fireEvent.click(await screen.findByRole('button', { name: /明\s*细/ }))
   await screen.findByText('年度款剩余待收')
-  expect(within(screen.getByRole('region', { name: '原任期公司垫付' })).getByText('531.25')).toBeVisible()
+  // 明细内容先放入弹窗，等弹窗展开后再核对员工实际能看到的金额。
+  await waitFor(() => {
+    const advances = within(screen.getByRole('region', { name: '原任期公司垫付' }))
+    expect(advances.getByText('531.25')).toBeVisible()
+    expect(advances.getByText('175.50')).toBeVisible()
+  }, { timeout: 8000 })
   expect(screen.getAllByText('年度多发款本期扣回').length).toBeGreaterThanOrEqual(2)
   expect(screen.queryByText('annual_overpayment_repayment')).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
