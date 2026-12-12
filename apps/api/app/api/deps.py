@@ -49,6 +49,29 @@ class NotFound(Exception):
         self.message = message
 
 
+async def _department_read_scope(db: AsyncSession, principal: Principal):
+    """部门调动不会让登录失效。使用当前部门和员工编号核对本次读取范围。"""
+    from app.services.permissions import (
+        SCOPE_COMPANY, SCOPE_DEPT, SCOPE_DEPT_AND_CHILDREN, SCOPE_DEPT_CUSTOM, visible_department_ids,
+    )
+
+    scopes = principal.scope_map()
+    if (principal.is_super or SCOPE_COMPANY in scopes
+            or not scopes.keys() & {SCOPE_DEPT, SCOPE_DEPT_AND_CHILDREN, SCOPE_DEPT_CUSTOM}):
+        return None
+    # 直接读列，避免用到查询期间已载入的员工对象。
+    own = None
+    if principal.employee_id is not None and (SCOPE_DEPT in scopes or SCOPE_DEPT_AND_CHILDREN in scopes):
+        own = await db.scalar(select(Employee.department_id).where(Employee.id == principal.employee_id))
+    subtree = (await load_subtree_department_ids(db, own)
+               if SCOPE_DEPT_AND_CHILDREN in scopes else frozenset())
+    departments = visible_department_ids(principal, own, subtree)
+    members = frozenset(await db.scalars(
+        select(Employee.id).where(Employee.department_id.in_(departments))
+    )) if departments else frozenset()
+    return departments, members
+
+
 async def _principal_session(
     request: Request, db: AsyncSession = Depends(get_session),
 ) -> AsyncIterator[AsyncSession]:
@@ -57,7 +80,14 @@ async def _principal_session(
     if request.method in {"GET", "HEAD"}:
         # 改权会更新账号版本，退出只清除登录。两者都要核对，且不能在等待时锁住账号。
         from app.core.login_access import current_login
+        before = getattr(request.state, "department_read_scope", None)
+        if before is not None:
+            principal, original = before
+            latest = await _department_read_scope(db, principal)
         await current_login(request, db)
+        if before is not None and latest != original:
+            # 查询可能已拼入旧明细。整次作废，让用户按变更后的人员范围重查。
+            raise NotFound("负责的人员范围已变化，请刷新后重新查询。")
 
 
 async def get_current_principal(request: Request, db: AsyncSession = Depends(_principal_session)) -> Principal:
@@ -69,7 +99,7 @@ async def get_current_principal(request: Request, db: AsyncSession = Depends(_pr
     sess, _ = await current_login(request, db)
     from app.services.field_visibility import policy_pairs
 
-    return Principal(
+    principal = Principal(
         user_id=sess["user_id"],
         username=sess.get("username", ""),
         employee_id=sess.get("employee_id"),
@@ -82,6 +112,11 @@ async def get_current_principal(request: Request, db: AsyncSession = Depends(_pr
         field_visibility=policy_pairs(sess.get('field_visibility', {})),
         session_version=sess['session_version'],
     )
+    if request.method in {"GET", "HEAD"} and not hasattr(request.state, "department_read_scope"):
+        original = await _department_read_scope(db, principal)
+        if original is not None:
+            request.state.department_read_scope = (principal, original)
+    return principal
 
 
 CurrentPrincipal = Annotated[Principal, Depends(get_current_principal)]
