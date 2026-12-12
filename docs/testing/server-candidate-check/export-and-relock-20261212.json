@@ -1,0 +1,282 @@
+{
+  "scope": "服务器分版专项，演示资料。未合并计数，未作整套验收。",
+  "runs": [
+    {
+      "job": "declaration-dept-1842c8cc-api-r1",
+      "revision": "1842c8cc83dfcd04e8c6aa6c00dbbceceaf2428b",
+      "source_manifest_sha256": "7230b77487bca935e31c68efe3b1464f3fca29b014605d4b5ab8af86800909b5",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "4690e969a3e316d248d323b5a9e8b883697e768e3c76223d332356cecd94ce4b",
+      "audit_sha256": "695a8e9f81ef7fab5c422d7a1b006887ee522c59d148fd0ba18fbbe6f07d261d",
+      "report_sha256": "2538b2d3d1fd9c19238b82676e5e1c933234c90f393662c5237dda35120f241a",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:d0a42a7fa2333a9961cd5272b60dc45b2201a7b4a8b249045475fdc8ef25ce1a",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        4,
+        4
+      ],
+      "files": [
+        "test_declaration_exports.py"
+      ],
+      "empty_database_upgrade_0115_to_0116_and_back_then_head": true,
+      "source_files": 1247,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "annual-paid-apart-33bc8c79-api-r1",
+      "revision": "33bc8c79b21cecee5cefdd8f33b22f7633723770",
+      "source_manifest_sha256": "cdc9ebc16015c4d6710c9788fd0c2ceb243ba46723469b1a4f54d91fc87b3de3",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "f584ae46d62809d51134046630df33be820d69d2bc7b9133fa0d6aca70ffa9ad",
+      "audit_sha256": "33687ccb3c639f8e6aa5f299ac62c2820c0d351b1774485829333e19f3f8cf69",
+      "report_sha256": "9b72ad5d08b47c673ad82cdd5bd137b1f3395eb0ec4d92cd768f44fe54a88373",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:d4e09c9fd3e0567ce3a6efcdba859046544b3b99850273229cbdde28db32f4c9",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        22,
+        22
+      ],
+      "files": [
+        "test_annual_payroll_api.py"
+      ],
+      "empty_database_upgrade_0115_to_0116_and_back_then_head": true,
+      "source_files": 1247,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "settings-and-receipts-aeec9bd1-web-r1",
+      "revision": "aeec9bd1055f22039f4661dce33e751dcc07c023",
+      "source_manifest_sha256": "91fac4bb35f21d13c90dce16f297fd04749f840cc9f94deadfd2cb2856dec010",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "301be206b6b0df9e83a2e868eddc2a1b634b1c4b531fb4c433f275422d1749ac",
+      "audit_sha256": "39aeac1b352efc634720e44221ef21c59d7ff530b096905d39e7546a6ad15720",
+      "report_sha256": "228611cd2845acac949ae6ec35fad51039406522d5fa821ab5d043880a4a3329",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/settings-write-permission.test.tsx": 33,
+        "src/test/declaration-export.test.tsx": 6,
+        "src/test/insurance-display.test.tsx": 4,
+        "src/test/payroll-bank-export.test.tsx": 3
+      },
+      "total_tests": 46,
+      "builder_image": "sha256:f190aca5766114a6ab423afc3b3d32bef852ab9fa57ad096323272ce93fa63ed",
+      "runtime_image": "sha256:8983abeed50ab5fbbf8dd04c0a8f92cf8e93a3d6be0b0ae26013769c3b62b190",
+      "source_files": 1247,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "prior-review-1b2fc224-web-r1",
+      "revision": "1b2fc224cbb44f55754d921e316ed576490eb32e",
+      "source_manifest_sha256": "526cf54d3102f8b0cfdd9259f4cbdb18d9ad3a633ed346a22941fa65b0264e19",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "90b29ba49b02621404e42c9288eb44333702609c251f65e3c5c39fbb62cadba9",
+      "audit_sha256": "097510636cce1555c69fe364233beaef64c98f053d8051dac32952c04393f03d",
+      "report_sha256": "b51010bf270c7a65c5685f6f485bdc5651debb9789d1e7a80a394e5cd7fedee9",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/annual-payment-plans.test.tsx": 11,
+        "src/test/declaration-export.test.tsx": 6
+      },
+      "total_tests": 17,
+      "builder_image": "sha256:443384f35479f64e850e0c8881e980bcfb86139d49f25b7f35ba41d86968ab00",
+      "runtime_image": "sha256:ff493a8c5a1df0c0ebe9a30b70c9b03970ce17ed5c52d2659488407cbdb36829",
+      "source_files": 1248,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "export-relock-8af99226-api-r1",
+      "revision": "8af9922606ce1d5939d781cdf6fbdd5ea36e3aee",
+      "source_manifest_sha256": "6b11a2ceffa3c0231516d2a17fda6efceeafcdd87defe44f71db9c47a72a20f4",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "4cd8e56db7effd7dd9af9ade4b6d975d031221c392361a35f9c07f4e9afc568b",
+      "audit_sha256": "9017e9ff2381b9b7cc1929ea417974c34421027033d929f599f3f549394b3ea8",
+      "report_sha256": "00051cc2245d9702195ea60c46e4f36f359c2c56b993a85c5c13f0d917721c7f",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:ba7879be8601c29d91877da987af3406d51bbeb138c63ee6631f47547196db97",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        5,
+        5
+      ],
+      "files": [
+        "test_declaration_exports.py"
+      ],
+      "empty_database_upgrade_0116_to_0117_and_back_then_head": true,
+      "source_files": 1248,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    }
+  ],
+  "route_summary": [
+    {
+      "job": "declaration-dept-1842c8cc-api-r1",
+      "route_count": 455,
+      "same_both_modes": true,
+      "requested": [
+        {
+          "method": "GET",
+          "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
+          "outcomes": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/payroll/declarations/{kind}/{period}",
+          "outcomes": [
+            [
+              "role",
+              "accepted"
+            ],
+            [
+              "role",
+              "forbidden"
+            ],
+            [
+              "super",
+              "accepted"
+            ]
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
+          "outcomes": []
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/payroll/declarations/{kind}/{period}",
+          "outcomes": [
+            [
+              "role",
+              "accepted"
+            ],
+            [
+              "role",
+              "conflict"
+            ],
+            [
+              "role",
+              "forbidden"
+            ],
+            [
+              "role",
+              "unauthenticated"
+            ],
+            [
+              "super",
+              "accepted"
+            ]
+          ]
+        }
+      ],
+      "role_accepted": 2
+    },
+    {
+      "job": "export-relock-8af99226-api-r1",
+      "route_count": 455,
+      "same_both_modes": true,
+      "requested": [
+        {
+          "method": "GET",
+          "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
+          "outcomes": []
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/payroll/declarations/{kind}/{period}",
+          "outcomes": [
+            [
+              "role",
+              "accepted"
+            ],
+            [
+              "role",
+              "forbidden"
+            ],
+            [
+              "super",
+              "accepted"
+            ]
+          ]
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/hr/employees/{employee_id}/annual-payment-plans",
+          "outcomes": []
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/payroll/declarations/{kind}/{period}",
+          "outcomes": [
+            [
+              "role",
+              "accepted"
+            ],
+            [
+              "role",
+              "conflict"
+            ],
+            [
+              "role",
+              "forbidden"
+            ],
+            [
+              "role",
+              "unauthenticated"
+            ],
+            [
+              "super",
+              "accepted"
+            ]
+          ]
+        }
+      ],
+      "role_accepted": 2
+    }
+  ],
+  "queue": {
+    "active_at_check": "combined-46cd9d3c-r1",
+    "next_at_check": "combined-8af99226-r1",
+    "at": "2026-12-12T14:13:19Z",
+    "source_manifest_sha256": "6b11a2ceffa3c0231516d2a17fda6efceeafcdd87defe44f71db9c47a72a20f4",
+    "verified_same_source": true,
+    "removed_before_full_start": [
+      "combined-6deffd8f-r1",
+      "combined-e7e53506-r1",
+      "combined-100c91bf-r1",
+      "combined-f3458c41-r1",
+      "combined-aeaf03f6-r1"
+    ],
+    "older_results_retained": true
+  }
+}
