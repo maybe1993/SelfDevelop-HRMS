@@ -69,7 +69,10 @@ def assert_original(response, original):
 
 
 @pytest.mark.asyncio
-async def test_pending_leave_proof_download_follows_actual_approver_after_transfer(proof_roles, concurrent_requests):
+@pytest.mark.parametrize('manager_moved', [False, True], ids=['normal-transfer', 'manager-changed-department'])
+async def test_pending_leave_proof_download_follows_actual_approver_after_transfer(
+    proof_roles, concurrent_requests, manager_moved,
+):
     roles, sample = proof_roles, concurrent_requests
     applicant, logged = await sample.login()
     assert logged.status_code == 200, logged.text
@@ -92,6 +95,8 @@ async def test_pending_leave_proof_download_follows_actual_approver_after_transf
         replacement_row = await db.get(Employee, roles.people['other'])
         assert applicant_row.employee_no.startswith('REQ-') and applicant_row.id == employee['employee_id']
         assert reviewer_row.employee_no.startswith('lpr_') and replacement_row.employee_no.startswith('lpr_')
+        other_department = replacement_row.department_id
+        assert other_department != reviewer_row.department_id
         applicant_row.department_id = replacement_row.department_id = reviewer_row.department_id
         version = await db.scalar(select(FlowTemplateVersion).join(
             FlowTemplate, FlowTemplate.id == FlowTemplateVersion.template_id,
@@ -151,9 +156,25 @@ async def test_pending_leave_proof_download_follows_actual_approver_after_transf
         assert 'proof' not in managed
         choices = body(await manager.get(path + '/assignees'))
         [target] = [person for person in choices['items'] if person['id'] == roles.ids['other']]
-        change = body(await manager.post(f"{path}/tasks/{managed['id']}/act", json={
-            'action': 'transfer', 'target_user_id': target['id'], 'reason': '演示请假证明由接任审批人继续核对',
-        }))
+        operation = f"{path}/tasks/{managed['id']}/act"
+        decision = {'action': 'transfer', 'target_user_id': target['id'], 'reason': '演示请假证明由接任审批人继续核对'}
+        if manager_moved:
+            # 调动在办理前已完成。管理员仍然可以登录，但已不负责这个部门。
+            async with sample.factory.begin() as db:
+                person = await db.get(Employee, roles.people['manager'])
+                assert person.employee_no.startswith('lpr_') and person.department_id != other_department
+                person.department_id = other_department
+            assert body(await manager.get('/api/v1/auth/me'))['user_id'] == roles.ids['manager']
+            assert (await manager.get(path)).status_code == 404
+            denied = await manager.post(operation, json=decision)
+            assert denied.status_code == 404 and 'proof' not in denied.json()
+            reader = await login_as(sample, approver_a_profile['username'])
+            assert reader.cookies['session_id'] != approver_a_cookie
+            assert await todos(reader, iid) == [old_task]
+            assert await todos(await login_as(sample, approver_b_name), iid) == []
+            assert await source_state(sample, iid, proof_id) == a_read
+            return
+        change = body(await manager.post(operation, json=decision))
         assert (change['instance_id'], change['status']) == (iid, 'pending')
         after_transfer = await source_state(sample, iid, proof_id)
         assert after_transfer['proof'] == initial['proof'] and after_transfer['downloads'] == [a_download]
