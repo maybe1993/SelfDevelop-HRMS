@@ -104,10 +104,14 @@ async def relock(db, request, principal, task_id, revision_id, payload, calculat
             or not compare_digest(signed(latest.snapshot), latest.calculation_ref)):
         raise changed()
     task = await db.get(PayrollTask, task_id, populate_existing=True)
+    from app.services.payroll_reopen_adjustments import carry_adjustments, stored_choices
+    choices = stored_choices(latest.snapshot)
+    if (latest.snapshot.get('original_records') or {}).get('adjustments') and not choices:
+        raise changed('请由薪资专员逐笔确认原工资的补发和扣回，再保存草稿并重新锁定。')
     assessed = latest.snapshot['calculation'].get('sick_leave')
     submitted = assessed['submitted'] if assessed else None
     snapshot, result = await calculate(revision_id, task, original, request, db, principal,
-                                       with_result=True, submitted=submitted)
+                                       with_result=True, submitted=submitted, choices=choices)
     if not compare_digest(signed(snapshot), latest.calculation_ref):
         raise changed()
     draft = result.draft
@@ -125,6 +129,7 @@ async def relock(db, request, principal, task_id, revision_id, payload, calculat
         await db.flush()
         from app.services.payroll_reopen_sick_leave import adopt
         await adopt(db, result, latest)
+        carry_adjustments(db, draft, snapshot)
         db.add_all([PayrollDetailItem(detail_id=draft.id, item_code=item.code, item_name=item.name,
             amount=item.amount, item_type=item.item_type, formula_used=item.formula, rule_version=scheme.version)
             for item in result.summary.items])
