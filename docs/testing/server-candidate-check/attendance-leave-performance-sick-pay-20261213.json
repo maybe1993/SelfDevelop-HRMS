@@ -1,0 +1,2329 @@
+{
+  "scope": "服务器分版专项，演示资料。未合并计数，未作整套验收。",
+  "runs": [
+    {
+      "job": "attendance-access-89382b10-api-r1",
+      "revision": "89382b10571652587831aead3fbd8d177bd1aa28",
+      "source_manifest_sha256": "5637a4f1ccce363cfe4865e9565d3dfd39ba710cc88de73a268fab430907dc51",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "01820897af688d7d41f9a37c72d0f63640af732a0116f9cbb73bf616013cd7ed",
+      "audit_sha256": "44295e1a6ab8522039f66ac8a46c60df5ff55ff61319907725f11e9d8cb145f6",
+      "report_sha256": "0a0d2e32df20f7ee96853524935492467395cc62e4cb6bf9246ac11f371caa15",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:9b2bce45963cc044c0bc22992fa329a8c9be3c19db6390d93cbb905d5ae5a3cc",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        140,
+        140
+      ],
+      "files": [
+        "test_payroll_formula_publication.py",
+        "test_sick_leave_payroll_flow.py",
+        "test_sick_leave_payroll_role_scope.py",
+        "test_sick_leave_payroll_review.py",
+        "test_overtime_calendar_limits.py",
+        "test_overtime_duration.py",
+        "test_overtime_execution.py",
+        "test_attendance_cancellation_waiting_access.py",
+        "test_trusted_attendance_cancellations.py",
+        "test_public_outing_completion.py",
+        "test_public_outing_transactions.py",
+        "test_overtime_completion.py",
+        "test_makeup_completion.py"
+      ],
+      "empty_database_upgrade_0117_to_0118_and_back_then_head": true,
+      "source_files": 1257,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "attendance-access-89382b10-web-r1",
+      "revision": "89382b10571652587831aead3fbd8d177bd1aa28",
+      "source_manifest_sha256": "5637a4f1ccce363cfe4865e9565d3dfd39ba710cc88de73a268fab430907dc51",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "4329091113392171f98201b941e5e185cc266220ee10040932b8ff813c3b85ba",
+      "audit_sha256": "5eb1d16c76ea31b4c25eaff99df680e63d0e1cba7a5958817c76972b90012b4c",
+      "status": "NEEDS-FIX",
+      "failures": [
+        " FAIL  src/test/overtime-rule-management.test.tsx > 设置规则时按所选计时方式提示审批、打卡和适用日期",
+        " FAIL  src/test/sick-leave-payroll-review.test.tsx > 缺病假当天有效核定时显示具体原因，请薪资专员补齐后重新试算",
+        " FAIL  src/test/sick-leave-payroll-review.test.tsx > 锁定后可回看实际采用的核对说明，无法重新保存"
+      ],
+      "files_passed": 11,
+      "tests_passed": 137
+    },
+    {
+      "job": "daily-leave-ae6d26fa-api-r1",
+      "revision": "ae6d26fad3dc3a96ee2609d8e19d8cfcf2b5af00",
+      "source_manifest_sha256": "4a6c5bcb6f0f8bd7b552daf1768190b43cb5e13dfc8e61590000355117558f8a",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "9cbb70325937ef50bc9a7f6b45ab445e10b8b0c8f734709025e51dd5e945a0d5",
+      "audit_sha256": "5d789efdb36290176acb179e160611ddcf26608483aa26db3fdfaa6a23eb76ee",
+      "report_sha256": "f35faacddd2124b25ced99590dcac78f508d30b3a80aede4e13442ffadfdcba9",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:18790ca21eeaf0e8eb5802cf8f4175d7f60ab1f32c96a282bdbd0c7f68995374",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        149,
+        149
+      ],
+      "files": [
+        "test_attendance_core_read_roles.py",
+        "test_leave_work_minutes.py",
+        "test_permissions.py",
+        "test_role_system.py",
+        "test_payroll_formula_publication.py",
+        "test_sick_leave_payroll_role_scope.py",
+        "test_attendance_cancellation_waiting_access.py",
+        "test_sick_leave_payroll_flow.py"
+      ],
+      "empty_database_upgrade_0117_to_0118_and_back_then_head": true,
+      "source_files": 1257,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "daily-leave-ae6d26fa-web-r1",
+      "revision": "ae6d26fad3dc3a96ee2609d8e19d8cfcf2b5af00",
+      "source_manifest_sha256": "4a6c5bcb6f0f8bd7b552daf1768190b43cb5e13dfc8e61590000355117558f8a",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "67b450255913d1afb2280df3b4cd58237829ddd7b507391b483720a5ce694217",
+      "audit_sha256": "d2da7dbda7c835db9faff9176e52964bdc272ef01fddd30bfb62ce48bc207b9b",
+      "report_sha256": "1c16ddb6977886c113687659bb43acf94ea617147fb60053a1d6bdbda7cca69a",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/attendance-records-pagination.test.tsx": 36,
+        "src/test/schedule-write-permission.test.tsx": 33,
+        "src/test/overtime-rule-management.test.tsx": 14,
+        "src/test/sick-leave-payroll-review.test.tsx": 9,
+        "src/test/hr-leave-employee-options.test.tsx": 6,
+        "src/test/schedule-employee-candidates.test.tsx": 7,
+        "src/test/payroll-taxable-item.test.tsx": 7,
+        "src/test/schedule-export-download.test.tsx": 5,
+        "src/test/leave-create-permission.test.tsx": 13,
+        "src/test/public-outing-source.test.tsx": 6,
+        "src/test/leave-record-actions.test.tsx": 7,
+        "src/test/overtime-source.test.tsx": 4
+      },
+      "total_tests": 147,
+      "builder_image": "sha256:091e4df7637f0ab467925a28b20520293f53c63ca264756122ae27751c6f59b2",
+      "runtime_image": "sha256:dbc83b64456bf263ec437c872d9a72f080af6a816842627293c98bee3927e638",
+      "source_files": 1257,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "role-confirm-67d83fc3-api-r1",
+      "revision": "67d83fc3382da4ee1f08bf35eddb2ab9d5e7db7d",
+      "source_manifest_sha256": "379dcf059edf35cc4954df60abbb65a85584340754e298019f2b93dae602c28d",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "a75e8bf086e7381cdb3b190464f10896dafdd50b1a053b12ff69a0ad9426cdaf",
+      "audit_sha256": "4c0cb0034dfcc162a88e51ea56f362688e3fecb2a550458e568411efca7b5edc",
+      "report_sha256": "290b8d58a242ab76cb2d1bbf47735113925335d5f2f1c8cab56da384eb89890a",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:7d1555ee8325e0315a154057dd2b6a9cd4a5450a31596d157e7af92dd4e30da7",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        65,
+        65
+      ],
+      "files": [
+        "test_login_user_waiting_logout.py",
+        "test_salary_actor_department_waiting_access.py",
+        "test_attendance_reader_recheck.py",
+        "test_attendance_core_read_roles.py",
+        "test_leave_work_minutes.py",
+        "test_payroll_formula_publication.py",
+        "test_sick_leave_payroll_role_scope.py",
+        "test_attendance_cancellation_waiting_access.py"
+      ],
+      "empty_database_upgrade_0117_to_0118_and_back_then_head": true,
+      "source_files": 1258,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "role-confirm-67d83fc3-web-r1",
+      "revision": "67d83fc3382da4ee1f08bf35eddb2ab9d5e7db7d",
+      "source_manifest_sha256": "379dcf059edf35cc4954df60abbb65a85584340754e298019f2b93dae602c28d",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "85843d7dc250388835aea9694d375a4f50e7cba633afe9f4d25e819cbf0fa497",
+      "audit_sha256": "93f8afd5501f51d67b7df73f208fd2ebc1b41832457ad753be2c634df40328da",
+      "report_sha256": "bfc7cf9d46e0cdfbff02b11f5daf05f9ca4e005dee97e3ee894e0169202933f3",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/attendance-records-pagination.test.tsx": 36,
+        "src/test/overtime-rule-management.test.tsx": 14,
+        "src/test/sick-leave-payroll-review.test.tsx": 9,
+        "src/test/payroll-taxable-item.test.tsx": 7,
+        "src/test/leave-create-permission.test.tsx": 13,
+        "src/test/leave-record-actions.test.tsx": 7
+      },
+      "total_tests": 86,
+      "builder_image": "sha256:091e4df7637f0ab467925a28b20520293f53c63ca264756122ae27751c6f59b2",
+      "runtime_image": "sha256:a83e49ea688ad3fa871a085196d2cad3a98a50a8a11280e96472f023eadc7eee",
+      "source_files": 1258,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "perf-roles-889afe6b-api-r1",
+      "revision": "889afe6b7fbe486f6aca76b0967d06509ab54f53",
+      "source_manifest_sha256": "e56d116dfa968d54201423e3ed3aa7409d69492a870f4b156d9f31db23729891",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "d03121cdbc4f07c57f2c81b14e5ea6eaa9f19ac3ea00fc04536d9132d12bb9bc",
+      "audit_sha256": "2b59793932a8d8af8e9f341e0b35f699169941b0e1290b4471bd5044152d1367",
+      "status": "NEEDS-FIX",
+      "failures": [
+        "FAILED tests/test_performance_role_changes.py::test_performance_permission_changed_while_saving[read-configure]",
+        "FAILED tests/test_performance_role_changes.py::test_performance_permission_changed_while_saving[write-configure]"
+      ],
+      "tests_passed": 8,
+      "manual_cleanup": "模拟占用考核期时引用了办理撤权的管理员。两个用例超时，逐一核对后仅释放各自在隔离库逾时仍阻塞的连接。原失败保留。复验改用另一账号占用，超时先释放占用并等待请求结束。"
+    },
+    {
+      "job": "performance-9636c9cf-web-r1",
+      "revision": "9636c9cffa456619324876f7505ab4d56e4da217",
+      "source_manifest_sha256": "1b1dc2031376702035f9171516d27cc75d4c7ba0ba725ddb20c55eabf4bcd185",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "884c3ca3051c6f42530ca86e07e74c0fecaa107d19a7ca6acc017a9507b12abb",
+      "audit_sha256": "0855d0c1a7893668eb1705768ddf2a3358882804cbebc0747a71ad1b09643ed6",
+      "report_sha256": "0fb7b064bf76ee0ac0dd713401ec65cf398257bd95c891905fa1215c53530258",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/attendance-records-pagination.test.tsx": 36,
+        "src/test/performance-page.test.tsx": 12,
+        "src/test/sick-leave-payroll-review.test.tsx": 9,
+        "src/test/leave-record-actions.test.tsx": 7
+      },
+      "total_tests": 64,
+      "builder_image": "sha256:0fb9831fb5e2b69cefaefc26c0049a881947e89329f2729ba0a66daa49d73bfc",
+      "runtime_image": "sha256:2e68644f94209ca49e80b26af203b40f5dac12da6a17b9528357ce63f4fce742",
+      "source_files": 1259,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "performance-f7124bdc-api-r1",
+      "revision": "f7124bdc91cbffe23eaf4800ec0adc95124946fa",
+      "source_manifest_sha256": "e82407e4ba12b0d1523d423f442adc22f6e43bad400985f7508af3bb31094198",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "3632fac3b9e35f7b65be6b20063ad3d6537a61f65ef9bec95f534038ab942fe2",
+      "audit_sha256": "65c47d7a7b5d4e88474eac0384443e17da91fe28108804eb02aa264e950bfec2",
+      "report_sha256": "0b13d991d0c03f00ff12c9129cfe128fface25dd48a0a59541cfccd5627a5fa4",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:bb6910c1c2fab3d05dccb69bf396b25955b53ace532080069dedc73c277f20a9",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        55,
+        55
+      ],
+      "files": [
+        "test_performance_role_changes.py",
+        "test_performance_period_scores.py",
+        "test_sick_leave_payroll_flow.py",
+        "test_attendance_core_read_roles.py",
+        "test_attendance_reader_recheck.py",
+        "test_payroll_formula_publication.py",
+        "test_salary_actor_department_waiting_access.py"
+      ],
+      "empty_database_upgrade_0117_to_0118_and_back_then_head": true,
+      "source_files": 1259,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "performance-f7124bdc-web-r1",
+      "revision": "f7124bdc91cbffe23eaf4800ec0adc95124946fa",
+      "source_manifest_sha256": "e82407e4ba12b0d1523d423f442adc22f6e43bad400985f7508af3bb31094198",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "8021d91b4f1277aa9ee93e8b2f0e9b70a590292244fa132f0a14fcf0c7e38723",
+      "audit_sha256": "f06709bf29fd7006c9b9a399c210461e4520f6ced946e9f6a7de76e62d1eb094",
+      "report_sha256": "ec76e46766dbede83d562fc33f43bbc3e24ecd235a49e9e8d2ef6f57335d09a9",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/attendance-records-pagination.test.tsx": 36,
+        "src/test/performance-page.test.tsx": 12,
+        "src/test/payroll-taxable-item.test.tsx": 7,
+        "src/test/leave-record-actions.test.tsx": 7
+      },
+      "total_tests": 62,
+      "builder_image": "sha256:0fb9831fb5e2b69cefaefc26c0049a881947e89329f2729ba0a66daa49d73bfc",
+      "runtime_image": "sha256:029c58260d5c3c8d10d850b6ec415c7309304187ce7800feb3e2e3e6c167046b",
+      "source_files": 1259,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    }
+  ],
+  "roleEvidence": [
+    {
+      "job": "attendance-access-89382b10-api-r1",
+      "revision": "89382b10571652587831aead3fbd8d177bd1aa28",
+      "log_sha256": "01820897af688d7d41f9a37c72d0f63640af732a0116f9cbb73bf616013cd7ed",
+      "source_manifest_sha256": "5637a4f1ccce363cfe4865e9565d3dfd39ba710cc88de73a268fab430907dc51",
+      "tests_each_mode": [
+        140,
+        140
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 13,
+          "forbidden": 2,
+          "both": 2,
+          "missing_success": 442,
+          "unobserved": 420
+        },
+        "production": {
+          "accepted": 13,
+          "forbidden": 2,
+          "both": 2,
+          "missing_success": 442,
+          "unobserved": 420
+        }
+      },
+      "both_modes_identical": true,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/attendance/overtime-records/{record_id}/source": [
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "GET /api/v1/attendance/public-outing-records/{record_id}/source": [
+          "unconfirmed accepted"
+        ],
+        "GET /api/v1/attendance/records/{record_id}/detail": [
+          "unconfirmed accepted"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes/{scheme_id}/items": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "role accepted",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/roles": [
+          "super accepted"
+        ],
+        "PATCH /api/v1/rbac/roles/{role_id}": [
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/overtime-records/{record_id}/cancel": [
+          "role accepted",
+          "role unauthenticated",
+          "unconfirmed accepted",
+          "unconfirmed forbidden",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/public-outing-records/{record_id}/cancel": [
+          "role accepted",
+          "role unauthenticated",
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed conflict"
+        ],
+        "POST /api/v1/attendance/punch-records/{record_id}/revoke-makeup": [
+          "role accepted",
+          "role unauthenticated",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/rule-versions": [
+          "unconfirmed accepted"
+        ],
+        "POST /api/v1/attendance/rule-versions/{version_id}/execution/{action}": [
+          "unconfirmed accepted",
+          "unconfirmed forbidden",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/settings/day-policies": [
+          "unconfirmed accepted"
+        ],
+        "POST /api/v1/attendance/settings/day-policies/{version_id}/{kind}": [
+          "unconfirmed accepted"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted",
+          "super conflict",
+          "unconfirmed accepted",
+          "unconfirmed conflict",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/sick-leave-review": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/validate": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/sick-leave/rules": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "role accepted",
+          "role forbidden",
+          "super accepted",
+          "super conflict",
+          "unconfirmed accepted"
+        ],
+        "PUT /api/v1/payroll/schemes/{scheme_id}/items/{item_id}": [
+          "role accepted",
+          "role not_found"
+        ]
+      },
+      "production": {
+        "GET /api/v1/attendance/overtime-records/{record_id}/source": [
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "GET /api/v1/attendance/public-outing-records/{record_id}/source": [
+          "unconfirmed accepted"
+        ],
+        "GET /api/v1/attendance/records/{record_id}/detail": [
+          "unconfirmed accepted"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes/{scheme_id}/items": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "role accepted",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/roles": [
+          "super accepted"
+        ],
+        "PATCH /api/v1/rbac/roles/{role_id}": [
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/overtime-records/{record_id}/cancel": [
+          "role accepted",
+          "role unauthenticated",
+          "unconfirmed accepted",
+          "unconfirmed forbidden",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/public-outing-records/{record_id}/cancel": [
+          "role accepted",
+          "role unauthenticated",
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed conflict"
+        ],
+        "POST /api/v1/attendance/punch-records/{record_id}/revoke-makeup": [
+          "role accepted",
+          "role unauthenticated",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/rule-versions": [
+          "unconfirmed accepted"
+        ],
+        "POST /api/v1/attendance/rule-versions/{version_id}/execution/{action}": [
+          "unconfirmed accepted",
+          "unconfirmed forbidden",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/settings/day-policies": [
+          "unconfirmed accepted"
+        ],
+        "POST /api/v1/attendance/settings/day-policies/{version_id}/{kind}": [
+          "unconfirmed accepted"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted",
+          "super conflict",
+          "unconfirmed accepted",
+          "unconfirmed conflict",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/sick-leave-review": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/validate": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/sick-leave/rules": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "role accepted",
+          "role forbidden",
+          "super accepted",
+          "super conflict",
+          "unconfirmed accepted"
+        ],
+        "PUT /api/v1/payroll/schemes/{scheme_id}/items/{item_id}": [
+          "role accepted",
+          "role not_found"
+        ]
+      }
+    },
+    {
+      "job": "daily-leave-ae6d26fa-api-r1",
+      "revision": "ae6d26fad3dc3a96ee2609d8e19d8cfcf2b5af00",
+      "log_sha256": "9cbb70325937ef50bc9a7f6b45ab445e10b8b0c8f734709025e51dd5e945a0d5",
+      "source_manifest_sha256": "4a6c5bcb6f0f8bd7b552daf1768190b43cb5e13dfc8e61590000355117558f8a",
+      "tests_each_mode": [
+        149,
+        149
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 27,
+          "forbidden": 18,
+          "both": 16,
+          "missing_success": 428,
+          "unobserved": 392
+        },
+        "production": {
+          "accepted": 27,
+          "forbidden": 18,
+          "both": 16,
+          "missing_success": 428,
+          "unobserved": 392
+        }
+      },
+      "both_modes_identical": true,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/attendance/daily": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas/{quota_id}/review": [
+          "role accepted",
+          "role forbidden",
+          "role not_found"
+        ],
+        "GET /api/v1/attendance/leaves": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/monthly-report": [
+          "role accepted",
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/overtime-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found"
+        ],
+        "GET /api/v1/attendance/public-outing-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found"
+        ],
+        "GET /api/v1/attendance/recalculation-status": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/reconciliation/{work_date}": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records/{record_id}/detail": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "unconfirmed accepted"
+        ],
+        "GET /api/v1/attendance/schedule": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/special-records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes/{scheme_id}/items": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "role accepted",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/departments": [
+          "unconfirmed accepted",
+          "unconfirmed forbidden"
+        ],
+        "GET /api/v1/rbac/employees": [
+          "unconfirmed accepted",
+          "unconfirmed forbidden"
+        ],
+        "GET /api/v1/rbac/permissions": [
+          "unconfirmed forbidden"
+        ],
+        "GET /api/v1/rbac/roles": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed forbidden"
+        ],
+        "GET /api/v1/rbac/users": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed forbidden"
+        ],
+        "PATCH /api/v1/rbac/roles/{role_id}": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "PATCH /api/v1/rbac/users/{user_id}": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/leaves": [
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/overtime-records/{record_id}/cancel": [
+          "role accepted",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/public-outing-records/{record_id}/cancel": [
+          "role accepted",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/punch-records/{record_id}/revoke-makeup": [
+          "role accepted",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/shifts": [
+          "unconfirmed accepted"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted",
+          "super conflict",
+          "unconfirmed forbidden"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/payslip": [
+          "unconfirmed forbidden"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/sick-leave-review": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/validate": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/sick-leave/rules": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "role accepted",
+          "role forbidden",
+          "super accepted",
+          "super conflict",
+          "unconfirmed forbidden"
+        ],
+        "POST /api/v1/rbac/roles": [
+          "unconfirmed accepted",
+          "unconfirmed forbidden"
+        ],
+        "POST /api/v1/rbac/users": [
+          "unconfirmed accepted",
+          "unconfirmed forbidden",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/rbac/users/match-employees": [
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "PUT /api/v1/payroll/schemes/{scheme_id}/items/{item_id}": [
+          "role accepted",
+          "role not_found"
+        ]
+      },
+      "production": {
+        "GET /api/v1/attendance/daily": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas/{quota_id}/review": [
+          "role accepted",
+          "role forbidden",
+          "role not_found"
+        ],
+        "GET /api/v1/attendance/leaves": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/monthly-report": [
+          "role accepted",
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/overtime-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found"
+        ],
+        "GET /api/v1/attendance/public-outing-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found"
+        ],
+        "GET /api/v1/attendance/recalculation-status": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/reconciliation/{work_date}": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records/{record_id}/detail": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "unconfirmed accepted"
+        ],
+        "GET /api/v1/attendance/schedule": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/special-records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes/{scheme_id}/items": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "role accepted",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/departments": [
+          "unconfirmed accepted",
+          "unconfirmed forbidden"
+        ],
+        "GET /api/v1/rbac/employees": [
+          "unconfirmed accepted",
+          "unconfirmed forbidden"
+        ],
+        "GET /api/v1/rbac/permissions": [
+          "unconfirmed forbidden"
+        ],
+        "GET /api/v1/rbac/roles": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed forbidden"
+        ],
+        "GET /api/v1/rbac/users": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed forbidden"
+        ],
+        "PATCH /api/v1/rbac/roles/{role_id}": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "PATCH /api/v1/rbac/users/{user_id}": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/leaves": [
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/overtime-records/{record_id}/cancel": [
+          "role accepted",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/public-outing-records/{record_id}/cancel": [
+          "role accepted",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/punch-records/{record_id}/revoke-makeup": [
+          "role accepted",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/shifts": [
+          "unconfirmed accepted"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted",
+          "super conflict",
+          "unconfirmed forbidden"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/payslip": [
+          "unconfirmed forbidden"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/sick-leave-review": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/validate": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/sick-leave/rules": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "role accepted",
+          "role forbidden",
+          "super accepted",
+          "super conflict",
+          "unconfirmed forbidden"
+        ],
+        "POST /api/v1/rbac/roles": [
+          "unconfirmed accepted",
+          "unconfirmed forbidden"
+        ],
+        "POST /api/v1/rbac/users": [
+          "unconfirmed accepted",
+          "unconfirmed forbidden",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/rbac/users/match-employees": [
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "PUT /api/v1/payroll/schemes/{scheme_id}/items/{item_id}": [
+          "role accepted",
+          "role not_found"
+        ]
+      }
+    },
+    {
+      "job": "role-confirm-67d83fc3-api-r1",
+      "revision": "67d83fc3382da4ee1f08bf35eddb2ab9d5e7db7d",
+      "log_sha256": "a75e8bf086e7381cdb3b190464f10896dafdd50b1a053b12ff69a0ad9426cdaf",
+      "source_manifest_sha256": "379dcf059edf35cc4954df60abbb65a85584340754e298019f2b93dae602c28d",
+      "tests_each_mode": [
+        65,
+        65
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 30,
+          "forbidden": 17,
+          "both": 17,
+          "missing_success": 425,
+          "unobserved": 411
+        },
+        "production": {
+          "accepted": 30,
+          "forbidden": 17,
+          "both": 17,
+          "missing_success": 425,
+          "unobserved": 411
+        }
+      },
+      "both_modes_identical": true,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/attendance/daily": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas/{quota_id}/review": [
+          "role accepted",
+          "role forbidden",
+          "role not_found"
+        ],
+        "GET /api/v1/attendance/leaves": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/monthly-report": [
+          "role accepted",
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/overtime-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/public-outing-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/recalculation-status": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/reconciliation/{work_date}": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records/{record_id}/detail": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "unconfirmed accepted"
+        ],
+        "GET /api/v1/attendance/schedule": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/special-records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-payment-plans": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/salary-profiles": [
+          "role accepted",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes/{scheme_id}/items": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "role accepted",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/roles": [
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/users": [
+          "super accepted"
+        ],
+        "PATCH /api/v1/rbac/roles/{role_id}": [
+          "super accepted"
+        ],
+        "PATCH /api/v1/rbac/users/{user_id}": [
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/leaves": [
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/overtime-records/{record_id}/cancel": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/public-outing-records/{record_id}/cancel": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/punch-records/{record_id}/revoke-makeup": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/shifts": [
+          "unconfirmed accepted"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-payment-plans": [
+          "role accepted",
+          "role not_found",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/sick-leave-review": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/validate": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "PUT /api/v1/hr/employees/{employee_id}/salary-profile": [
+          "role accepted",
+          "role not_found",
+          "role unauthenticated"
+        ],
+        "PUT /api/v1/payroll/schemes/{scheme_id}/items/{item_id}": [
+          "role accepted",
+          "role not_found"
+        ]
+      },
+      "production": {
+        "GET /api/v1/attendance/daily": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas/{quota_id}/review": [
+          "role accepted",
+          "role forbidden",
+          "role not_found"
+        ],
+        "GET /api/v1/attendance/leaves": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/monthly-report": [
+          "role accepted",
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/overtime-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/public-outing-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/recalculation-status": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/reconciliation/{work_date}": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records/{record_id}/detail": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "unconfirmed accepted"
+        ],
+        "GET /api/v1/attendance/schedule": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/special-records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-payment-plans": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/salary-profiles": [
+          "role accepted",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes/{scheme_id}/items": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "role accepted",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/roles": [
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/users": [
+          "super accepted"
+        ],
+        "PATCH /api/v1/rbac/roles/{role_id}": [
+          "super accepted"
+        ],
+        "PATCH /api/v1/rbac/users/{user_id}": [
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted",
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/leaves": [
+          "unconfirmed accepted",
+          "unconfirmed not_found"
+        ],
+        "POST /api/v1/attendance/overtime-records/{record_id}/cancel": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/public-outing-records/{record_id}/cancel": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/punch-records/{record_id}/revoke-makeup": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/attendance/shifts": [
+          "unconfirmed accepted"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-payment-plans": [
+          "role accepted",
+          "role not_found",
+          "role unauthenticated"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/sick-leave-review": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/validate": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "PUT /api/v1/hr/employees/{employee_id}/salary-profile": [
+          "role accepted",
+          "role not_found",
+          "role unauthenticated"
+        ],
+        "PUT /api/v1/payroll/schemes/{scheme_id}/items/{item_id}": [
+          "role accepted",
+          "role not_found"
+        ]
+      }
+    },
+    {
+      "job": "performance-f7124bdc-api-r1",
+      "revision": "f7124bdc91cbffe23eaf4800ec0adc95124946fa",
+      "log_sha256": "3632fac3b9e35f7b65be6b20063ad3d6537a61f65ef9bec95f534038ab942fe2",
+      "source_manifest_sha256": "e82407e4ba12b0d1523d423f442adc22f6e43bad400985f7508af3bb31094198",
+      "tests_each_mode": [
+        55,
+        55
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 30,
+          "forbidden": 21,
+          "both": 18,
+          "missing_success": 425,
+          "unobserved": 408
+        },
+        "production": {
+          "accepted": 30,
+          "forbidden": 21,
+          "both": 18,
+          "missing_success": 425,
+          "unobserved": 408
+        }
+      },
+      "both_modes_identical": true,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/attendance/daily": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas/{quota_id}/review": [
+          "role accepted",
+          "role forbidden",
+          "role not_found"
+        ],
+        "GET /api/v1/attendance/leaves": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/monthly-report": [
+          "role accepted",
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/overtime-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/public-outing-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/recalculation-status": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/reconciliation/{work_date}": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records/{record_id}/detail": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/schedule": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/special-records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-payment-plans": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/salary-profiles": [
+          "role accepted",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes/{scheme_id}/items": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/performance/periods": [
+          "role accepted",
+          "role forbidden",
+          "super accepted",
+          "unconfirmed unauthenticated"
+        ],
+        "GET /api/v1/performance/periods/{period_id}/results": [
+          "role accepted",
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/roles": [
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/users": [
+          "super accepted"
+        ],
+        "PATCH /api/v1/rbac/roles/{role_id}": [
+          "super accepted"
+        ],
+        "PATCH /api/v1/rbac/users/{user_id}": [
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/overtime-records/{record_id}/cancel": [
+          "role forbidden",
+          "role not_found"
+        ],
+        "POST /api/v1/attendance/public-outing-records/{record_id}/cancel": [
+          "role forbidden",
+          "role not_found"
+        ],
+        "POST /api/v1/attendance/punch-records/{record_id}/revoke-makeup": [
+          "role forbidden",
+          "role not_found"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-payment-plans": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/sick-leave-review": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/validate": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/sick-leave/rules": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/performance/periods": [
+          "role accepted",
+          "role forbidden",
+          "role unauthenticated",
+          "super accepted"
+        ],
+        "POST /api/v1/performance/periods/{period_id}/scores": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted"
+        ],
+        "PUT /api/v1/hr/employees/{employee_id}/salary-profile": [
+          "role accepted",
+          "role not_found"
+        ],
+        "PUT /api/v1/payroll/schemes/{scheme_id}/items/{item_id}": [
+          "role accepted",
+          "role not_found"
+        ]
+      },
+      "production": {
+        "GET /api/v1/attendance/daily": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/leave-quotas/{quota_id}/review": [
+          "role accepted",
+          "role forbidden",
+          "role not_found"
+        ],
+        "GET /api/v1/attendance/leaves": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/monthly-report": [
+          "role accepted",
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/overtime-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/public-outing-records/{record_id}/source": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/recalculation-status": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/reconciliation/{work_date}": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/records/{record_id}/detail": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/attendance/schedule": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/attendance/special-records": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-payment-plans": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/salary-profiles": [
+          "role accepted",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/schemes/{scheme_id}/items": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/performance/periods": [
+          "role accepted",
+          "role forbidden",
+          "super accepted",
+          "unconfirmed unauthenticated"
+        ],
+        "GET /api/v1/performance/periods/{period_id}/results": [
+          "role accepted",
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/roles": [
+          "super accepted"
+        ],
+        "GET /api/v1/rbac/users": [
+          "super accepted"
+        ],
+        "PATCH /api/v1/rbac/roles/{role_id}": [
+          "super accepted"
+        ],
+        "PATCH /api/v1/rbac/users/{user_id}": [
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/overtime-records/{record_id}/cancel": [
+          "role forbidden",
+          "role not_found"
+        ],
+        "POST /api/v1/attendance/public-outing-records/{record_id}/cancel": [
+          "role forbidden",
+          "role not_found"
+        ],
+        "POST /api/v1/attendance/punch-records/{record_id}/revoke-makeup": [
+          "role forbidden",
+          "role not_found"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-payment-plans": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/sick-leave-review": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/validate": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/sick-leave/rules": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/performance/periods": [
+          "role accepted",
+          "role forbidden",
+          "role unauthenticated",
+          "super accepted"
+        ],
+        "POST /api/v1/performance/periods/{period_id}/scores": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted"
+        ],
+        "PUT /api/v1/hr/employees/{employee_id}/salary-profile": [
+          "role accepted",
+          "role not_found"
+        ],
+        "PUT /api/v1/payroll/schemes/{scheme_id}/items/{item_id}": [
+          "role accepted",
+          "role not_found"
+        ]
+      }
+    }
+  ],
+  "independent": {
+    "cancellation": {
+      "checks": [
+        {
+          "proof": "ATTENDANCE_READER_RECHECK",
+          "kind": "makeup",
+          "readonly": 403,
+          "outside": 404,
+          "fresh_logins": 2,
+          "approvals_and_records_unchanged": true
+        },
+        {
+          "proof": "ATTENDANCE_READER_RECHECK",
+          "kind": "overtime",
+          "readonly": 403,
+          "outside": 404,
+          "fresh_logins": 2,
+          "approvals_and_records_unchanged": true
+        },
+        {
+          "proof": "ATTENDANCE_READER_RECHECK",
+          "kind": "outing",
+          "readonly": 403,
+          "outside": 404,
+          "fresh_logins": 2,
+          "approvals_and_records_unchanged": true
+        },
+        {
+          "proof": "ATTENDANCE_READER_RECHECK",
+          "kind": "business_trip",
+          "readonly": 403,
+          "outside": 404,
+          "fresh_logins": 2,
+          "approvals_and_records_unchanged": true
+        },
+        {
+          "proof": "ATTENDANCE_READER_RECHECK",
+          "kind": "makeup",
+          "readonly": 403,
+          "outside": 404,
+          "fresh_logins": 2,
+          "approvals_and_records_unchanged": true
+        },
+        {
+          "proof": "ATTENDANCE_READER_RECHECK",
+          "kind": "overtime",
+          "readonly": 403,
+          "outside": 404,
+          "fresh_logins": 2,
+          "approvals_and_records_unchanged": true
+        },
+        {
+          "proof": "ATTENDANCE_READER_RECHECK",
+          "kind": "outing",
+          "readonly": 403,
+          "outside": 404,
+          "fresh_logins": 2,
+          "approvals_and_records_unchanged": true
+        },
+        {
+          "proof": "ATTENDANCE_READER_RECHECK",
+          "kind": "business_trip",
+          "readonly": 403,
+          "outside": 404,
+          "fresh_logins": 2,
+          "approvals_and_records_unchanged": true
+        }
+      ],
+      "status": "PASS",
+      "job": "reader-recheck-89382b10-r1",
+      "revision": "89382b10571652587831aead3fbd8d177bd1aa28",
+      "source_manifest_sha256": "5637a4f1ccce363cfe4865e9565d3dfd39ba710cc88de73a268fab430907dc51",
+      "api_image": "sha256:9b2bce45963cc044c0bc22992fa329a8c9be3c19db6390d93cbb905d5ae5a3cc",
+      "test_sha256": "b6275b8c55d0d30bff9c544367db2597d6e7c2aa348a77ff227abe023860f5b0",
+      "log_sha256": "1813abd409b2a04e8cd61f7413d652b365bf6d7305a04b60da233cc41ad8de23",
+      "supplemental": true,
+      "files_preserved": true,
+      "script_sha256": "5f6540f539d93b4a3c87b9d5831b40faf9359d05e86d64a334a6b9c7da9c12b1",
+      "report_sha256": "5110e8ad218962e4338f37de2c5a62af0b22e07fb7a540f1c7dec1c0348c3430",
+      "tests_each_mode": [
+        4,
+        4
+      ],
+      "temporary_resources_cleaned": true,
+      "runner_exit": 0,
+      "runner_sha256": "ed356555defb84a1df149788f73340c81f87c22f109806ed62ee862913e269c2",
+      "modes": [
+        "development",
+        "production"
+      ]
+    },
+    "login": {
+      "helper_sha256": "b5c2fb9451a6b2bd577d31de647d0562b11b95f45ad974e1ddc409071167d468",
+      "status": "PASS",
+      "job": "salary-login-f831c88a-r2",
+      "revision": "f831c88acbd98cef4db2858622d80933f8644857",
+      "source_manifest_sha256": "edeb21e010f68901b299662bba524590059b510b00825c45cb320f59ed4f8c16",
+      "api_image": "sha256:b71e6e4b5853b83d66cdc0967b3a5592eca9300d90b10991aed3d8cf99e6e8a7",
+      "test_sha256": "4006a5683c4246f017d4b581408e616b121232060d301a6276113cda23894665",
+      "log_sha256": "3767d617655a5f475842bf7c9df3c1ea40b8a1388b1b1b24daa46f91b15d0a10",
+      "supplemental": true,
+      "files_preserved": true,
+      "script_sha256": "4ce9fa5aa566f48600d05f1890246bb643f3792dc50d3fddebb34a226c442016",
+      "report_sha256": "265d7a307de69be497a249e5878c08d354c5c7623f1609e248a1e8823c926061",
+      "tests_each_mode": [
+        8,
+        8
+      ],
+      "temporary_resources_cleaned": true,
+      "runner_sha256": "51619a95920089dfe0d6d6d9f91eb71c1aa22fac6490a2316e9542daee59fe76",
+      "status_by_mode": {
+        "development": [
+          {
+            "operation": "profile",
+            "change": "none",
+            "status": 200,
+            "all_sources_unchanged": false,
+            "all_users_unchanged": true
+          },
+          {
+            "operation": "profile",
+            "change": "logout",
+            "status": 401,
+            "all_sources_unchanged": true,
+            "all_users_unchanged": true
+          },
+          {
+            "operation": "annual_plan",
+            "change": "none",
+            "status": 201,
+            "all_sources_unchanged": false,
+            "all_users_unchanged": true
+          },
+          {
+            "operation": "annual_plan",
+            "change": "logout",
+            "status": 401,
+            "all_sources_unchanged": true,
+            "all_users_unchanged": true
+          }
+        ],
+        "production": [
+          {
+            "operation": "profile",
+            "change": "none",
+            "status": 200,
+            "all_sources_unchanged": false,
+            "all_users_unchanged": true
+          },
+          {
+            "operation": "profile",
+            "change": "logout",
+            "status": 401,
+            "all_sources_unchanged": true,
+            "all_users_unchanged": true
+          },
+          {
+            "operation": "annual_plan",
+            "change": "none",
+            "status": 201,
+            "all_sources_unchanged": false,
+            "all_users_unchanged": true
+          },
+          {
+            "operation": "annual_plan",
+            "change": "logout",
+            "status": 401,
+            "all_sources_unchanged": true,
+            "all_users_unchanged": true
+          }
+        ]
+      },
+      "original": {
+        "job": "salary-login-f831c88a-r1",
+        "runner_exit": 1,
+        "passed": 3,
+        "failed": 1,
+        "second_mode": "NOT_RUN",
+        "log_sha256": "a120611c01efee5391a7f73cd4ee5544df64bc970ac53198f4c72c58ddfefb92",
+        "script_sha256": "680747c9cfc3cf9fc8e9d578a2dd0684edb71fce95dde3db85991c0b94e498c2",
+        "reason": "原检查漏核原任期确认记录为空。"
+      }
+    }
+  },
+  "targetedFiles": {
+    "attendance-access-89382b10-api-r1": [
+      "test_payroll_formula_publication.py",
+      "test_sick_leave_payroll_flow.py",
+      "test_sick_leave_payroll_role_scope.py",
+      "test_sick_leave_payroll_review.py",
+      "test_overtime_calendar_limits.py",
+      "test_overtime_duration.py",
+      "test_overtime_execution.py",
+      "test_attendance_cancellation_waiting_access.py",
+      "test_trusted_attendance_cancellations.py",
+      "test_public_outing_completion.py",
+      "test_public_outing_transactions.py",
+      "test_overtime_completion.py",
+      "test_makeup_completion.py"
+    ],
+    "attendance-access-89382b10-web-r1": [
+      "src/test/attendance-records-pagination.test.tsx",
+      "src/test/overtime-rule-management.test.tsx",
+      "src/test/overtime-source.test.tsx",
+      "src/test/payroll-taxable-item.test.tsx",
+      "src/test/portal-outing-attendance.test.tsx",
+      "src/test/portal-trip-attendance.test.tsx",
+      "src/test/public-outing-source.test.tsx",
+      "src/test/rule-versions.test.tsx",
+      "src/test/sick-leave-pay-settings.test.tsx",
+      "src/test/sick-leave-payroll-review.test.tsx",
+      "src/test/attendance-access.test.tsx",
+      "src/test/attendance-access-current-user.test.tsx",
+      "src/test/payroll-reopen-sick-leave.test.tsx"
+    ],
+    "daily-leave-ae6d26fa-api-r1": [
+      "test_attendance_core_read_roles.py",
+      "test_leave_work_minutes.py",
+      "test_permissions.py",
+      "test_role_system.py",
+      "test_payroll_formula_publication.py",
+      "test_sick_leave_payroll_role_scope.py",
+      "test_attendance_cancellation_waiting_access.py",
+      "test_sick_leave_payroll_flow.py"
+    ],
+    "daily-leave-ae6d26fa-web-r1": [
+      "src/test/attendance-records-pagination.test.tsx",
+      "src/test/overtime-rule-management.test.tsx",
+      "src/test/sick-leave-payroll-review.test.tsx",
+      "src/test/payroll-taxable-item.test.tsx",
+      "src/test/schedule-write-permission.test.tsx",
+      "src/test/schedule-export-download.test.tsx",
+      "src/test/schedule-employee-candidates.test.tsx",
+      "src/test/hr-leave-employee-options.test.tsx",
+      "src/test/leave-create-permission.test.tsx",
+      "src/test/leave-record-actions.test.tsx",
+      "src/test/overtime-source.test.tsx",
+      "src/test/public-outing-source.test.tsx"
+    ],
+    "role-confirm-67d83fc3-api-r1": [
+      "test_login_user_waiting_logout.py",
+      "test_salary_actor_department_waiting_access.py",
+      "test_attendance_reader_recheck.py",
+      "test_attendance_core_read_roles.py",
+      "test_leave_work_minutes.py",
+      "test_payroll_formula_publication.py",
+      "test_sick_leave_payroll_role_scope.py",
+      "test_attendance_cancellation_waiting_access.py"
+    ],
+    "role-confirm-67d83fc3-web-r1": [
+      "src/test/attendance-records-pagination.test.tsx",
+      "src/test/leave-record-actions.test.tsx",
+      "src/test/leave-create-permission.test.tsx",
+      "src/test/sick-leave-payroll-review.test.tsx",
+      "src/test/payroll-taxable-item.test.tsx",
+      "src/test/overtime-rule-management.test.tsx"
+    ],
+    "perf-roles-889afe6b-api-r1": [
+      "test_performance_role_changes.py",
+      "test_performance_period_scores.py"
+    ],
+    "performance-9636c9cf-web-r1": [
+      "src/test/performance-page.test.tsx",
+      "src/test/attendance-records-pagination.test.tsx",
+      "src/test/leave-record-actions.test.tsx",
+      "src/test/sick-leave-payroll-review.test.tsx"
+    ],
+    "performance-f7124bdc-api-r1": [
+      "test_performance_role_changes.py",
+      "test_performance_period_scores.py",
+      "test_sick_leave_payroll_flow.py",
+      "test_attendance_core_read_roles.py",
+      "test_attendance_reader_recheck.py",
+      "test_payroll_formula_publication.py",
+      "test_salary_actor_department_waiting_access.py"
+    ],
+    "performance-f7124bdc-web-r1": [
+      "src/test/performance-page.test.tsx",
+      "src/test/attendance-records-pagination.test.tsx",
+      "src/test/leave-record-actions.test.tsx",
+      "src/test/payroll-taxable-item.test.tsx"
+    ]
+  },
+  "note": [
+    "89382b10 的独立补验检查了四种撤销操作，已加入 67d83fc3 的测试文件。",
+    "f831c88a 的 4 项原专项中 1 项失败。另一次在相同应用中只补上原任期核对资料为空的逐项检查，登录和调部门等待的 8 项用例在两种运行设置中各通过一次。原整套检查单列。",
+    "工资、税费、考勤及权限均以演示资料核对，未作为真实对账、Safari 或上线凭据。",
+    "绩效网页用演示文件，模拟提交和重新读取。后台另用真实登录和隔离数据库验证，未代替 Safari 操作。",
+    "89382b10 网页有两项在弹窗显示前检查可见性，一项超过原来的 20 秒。本次保留可见性要求及原断言，改为等待实际显示，延长连续切换四种加班方式的等待时间。",
+    "889afe6b 演示库原两个考核期保存权限检查因占用了调权管理员而超时。复核服务器后该次临时容器和网络均为零。新检查保留原有判定，改由另一账号占用同名考核期。"
+  ],
+  "upgrades": [
+    {
+      "migration-0116-0118-verification": {
+        "status": "PASS",
+        "databases": {
+          "restorecheck": {
+            "schemes_with_preserved_default": 1,
+            "hours_column_and_guard_checked": true,
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0118_scheme_daily_hours",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 697,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 0,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 0
+          },
+          "restorecheck_history": {
+            "schemes_with_preserved_default": 1,
+            "hours_column_and_guard_checked": true,
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0118_scheme_daily_hours",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 709,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 1,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 2
+          }
+        }
+      },
+      "cleanup": {
+        "status": "PASS",
+        "temporary_resources_cleaned": true,
+        "temporary_secret_files_removed": true,
+        "formal_state_unchanged": true,
+        "only_rehearsal_labelled_resources_removed": true
+      },
+      "terminal": {
+        "status": "PASS",
+        "failure_type": null,
+        "migration_verified": true,
+        "expected_final_schema": "0118_scheme_daily_hours",
+        "retained_source_backup": true,
+        "source_backup_verification_sha256": "43626003e90acae099910d1331ae1e6589ffd835e62a0ed8a2c780f31b789020",
+        "migration_runner_sha256": "d0910510ab3985d729ea5182512a77ebd9c1644fe28da6d2b3d794042815a196",
+        "no_formal_release": true,
+        "migration_only": true
+      },
+      "synthetic-annual-plan-0117-verification": {
+        "committed_synthetic_plans": 1,
+        "non_signature_marker_confirmed": true,
+        "synthetic_actor_disabled_and_has_no_roles": true,
+        "existing_annual_plan_rows": 0,
+        "annual_plan_rows_before_0116": 1,
+        "existing_rows_and_sequences_unchanged": true,
+        "base_database_rows_unchanged": true,
+        "status": "PASS",
+        "target_schema": "0118_scheme_daily_hours",
+        "synthetic_plan_old_columns_preserved": true,
+        "synthetic_plan_prior_reviews_sql_null": true,
+        "existing_plans_and_payroll_rows_preserved": true
+      },
+      "job": "isolated-0091-to-0118-67d83fc3-r2",
+      "runner_exit": 0,
+      "revision": "67d83fc3382da4ee1f08bf35eddb2ab9d5e7db7d",
+      "source_manifest_sha256": "379dcf059edf35cc4954df60abbb65a85584340754e298019f2b93dae602c28d",
+      "reports": {
+        "bank-key-verification.json": "d1fd102f4b006ab1a1c5053f80b6444e11ae8d93baf76699a1dbfe802b87ea4b",
+        "candidate-readback.json": "d0833c01bf4e3de70646125918e80e5e3a198af98e35cd41f9faa6f74cbe8f97",
+        "cleanup.json": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+        "migration-0116-0118-verification.json": "878647298c25e58876ab3cd95a1f10f4b92607b7843da650cc2882e49c7c30dc",
+        "migration-head-0115.json": "8e2308360315bc892f341f22384f4c5962e8fd33fe19cc53d2a36e02997f85a7",
+        "migration-head.json": "290b4d954ed19eacfd6297e0cd7b961566baf96b02d79942ddc3d5ca391ae064",
+        "migration-verification-0115.json": "a5b95cf85030dbefc5f7fb2a5fa6ea28b271559d5170714d4da98660720d125e",
+        "migration-verification.json": "bf70fb3b2f285795d090d2f5685328da8f8f45d69cf8e31527b77ee8b4d4cded",
+        "payroll-detail-baseline-counts.json": "37df5d8886b2dbf6b8c12a30a79771020667dc78d798911c0075a186bfd74f07",
+        "payroll-relock-isolated-probe.json": "d629afd6019505e476332b33ef3b2c3a2abbf0c3b5804c52ab341274bbe7a123",
+        "payroll-revision-isolated-probe.json": "2a0ccafc912afeca5ad946581c13670f54aaca5d73819f031286c95e48e29c22",
+        "phase.json": "9e94e807683ccdc1dfacdf034e057ba47840c41e021e50b77dd3e2e16950e541",
+        "populated-tax-history-0114-baseline.json": "ae7db20a1c8f4a1a112a9d9dc5ab437293beead69aaca63063107ff40c458c4a",
+        "populated-tax-history-0115-migration.json": "0beab4c3d1bf0f93fb6ce7209feeee6af4189c42cf941ae498d46aabdd8182b4",
+        "populated-tax-history-0115-verification.json": "05958a40048cad4d49888276bf13c30fa22e77e54f63b095ea450113884e82ac",
+        "synthetic-annual-plan-0115-baseline.json": "78ef6e52cb28fe14a3e1bcebb2b75a42d23291409d1cef52517791019cd673cb",
+        "synthetic-annual-plan-0117-verification.json": "1f5261deed277d9ffee48ed5af8e832dc10c7b5a93d5aeff4540904533a22e27",
+        "terminal.json": "7c1e9c51178d73c9996a61f049d594b5846325604f146c69e1f65b2b6e5680c3"
+      }
+    },
+    {
+      "migration-0116-0118-verification": {
+        "status": "PASS",
+        "databases": {
+          "restorecheck": {
+            "schemes_with_preserved_default": 1,
+            "hours_column_and_guard_checked": true,
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0118_scheme_daily_hours",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 697,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 0,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 0
+          },
+          "restorecheck_history": {
+            "schemes_with_preserved_default": 1,
+            "hours_column_and_guard_checked": true,
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0118_scheme_daily_hours",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 709,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 1,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 2
+          }
+        }
+      },
+      "cleanup": {
+        "status": "PASS",
+        "temporary_resources_cleaned": true,
+        "temporary_secret_files_removed": true,
+        "formal_state_unchanged": true,
+        "only_rehearsal_labelled_resources_removed": true
+      },
+      "terminal": {
+        "status": "PASS",
+        "failure_type": null,
+        "migration_verified": true,
+        "expected_final_schema": "0118_scheme_daily_hours",
+        "retained_source_backup": true,
+        "source_backup_verification_sha256": "43626003e90acae099910d1331ae1e6589ffd835e62a0ed8a2c780f31b789020",
+        "migration_runner_sha256": "04a4b1dee631e2fa756f5a07eefd0ac835c39f032b82ad49f87a23737dc551cb",
+        "no_formal_release": true,
+        "migration_only": true
+      },
+      "synthetic-annual-plan-0117-verification": {
+        "committed_synthetic_plans": 1,
+        "non_signature_marker_confirmed": true,
+        "synthetic_actor_disabled_and_has_no_roles": true,
+        "existing_annual_plan_rows": 0,
+        "annual_plan_rows_before_0116": 1,
+        "existing_rows_and_sequences_unchanged": true,
+        "base_database_rows_unchanged": true,
+        "status": "PASS",
+        "target_schema": "0118_scheme_daily_hours",
+        "synthetic_plan_old_columns_preserved": true,
+        "synthetic_plan_prior_reviews_sql_null": true,
+        "existing_plans_and_payroll_rows_preserved": true
+      },
+      "job": "isolated-0091-to-0118-f7124bdc-r2",
+      "runner_exit": 0,
+      "revision": "f7124bdc91cbffe23eaf4800ec0adc95124946fa",
+      "source_manifest_sha256": "e82407e4ba12b0d1523d423f442adc22f6e43bad400985f7508af3bb31094198",
+      "reports": {
+        "bank-key-verification.json": "d1fd102f4b006ab1a1c5053f80b6444e11ae8d93baf76699a1dbfe802b87ea4b",
+        "candidate-readback.json": "abe0e4fdb881fd13b1d5853b928ca6908aba8d8c0a7d9c9ab61fbc323dc00dee",
+        "cleanup.json": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+        "migration-0116-0118-verification.json": "878647298c25e58876ab3cd95a1f10f4b92607b7843da650cc2882e49c7c30dc",
+        "migration-head-0115.json": "8e2308360315bc892f341f22384f4c5962e8fd33fe19cc53d2a36e02997f85a7",
+        "migration-head.json": "290b4d954ed19eacfd6297e0cd7b961566baf96b02d79942ddc3d5ca391ae064",
+        "migration-verification-0115.json": "21d01219712bbccfae44a2dcd3fec416f74c489da5f99f56caf65a7bb7490630",
+        "migration-verification.json": "c4e0cdbbb1af8962c54f3eae6f4bfbedf16a6e35d5b19d69ce485e8119dc89d1",
+        "payroll-detail-baseline-counts.json": "37df5d8886b2dbf6b8c12a30a79771020667dc78d798911c0075a186bfd74f07",
+        "payroll-relock-isolated-probe.json": "d629afd6019505e476332b33ef3b2c3a2abbf0c3b5804c52ab341274bbe7a123",
+        "payroll-revision-isolated-probe.json": "2a0ccafc912afeca5ad946581c13670f54aaca5d73819f031286c95e48e29c22",
+        "phase.json": "a7ff1260055fd42266b106511f7eee3fdd27c5625f7ce433807953123acc2a0e",
+        "populated-tax-history-0114-baseline.json": "ae7db20a1c8f4a1a112a9d9dc5ab437293beead69aaca63063107ff40c458c4a",
+        "populated-tax-history-0115-migration.json": "0beab4c3d1bf0f93fb6ce7209feeee6af4189c42cf941ae498d46aabdd8182b4",
+        "populated-tax-history-0115-verification.json": "05958a40048cad4d49888276bf13c30fa22e77e54f63b095ea450113884e82ac",
+        "synthetic-annual-plan-0115-baseline.json": "78ef6e52cb28fe14a3e1bcebb2b75a42d23291409d1cef52517791019cd673cb",
+        "synthetic-annual-plan-0117-verification.json": "1f5261deed277d9ffee48ed5af8e832dc10c7b5a93d5aeff4540904533a22e27",
+        "terminal.json": "c7af9b76316b5a984366cc7cb9ac24e3a824fc084e7139817958210c345fb68a"
+      }
+    }
+  ],
+  "performanceRecheck": {
+    "job": "performance-f7124bdc-api-r1",
+    "log_sha256": "3632fac3b9e35f7b65be6b20063ad3d6537a61f65ef9bec95f534038ab942fe2",
+    "identical_in_both_modes": true,
+    "each_mode": [
+      {
+        "remove": "None",
+        "operation": "configure",
+        "requests": [
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "POST performance/periods 201",
+          "POST auth/login 200",
+          "GET performance/periods 200"
+        ],
+        "result": "PASSED"
+      },
+      {
+        "remove": "None",
+        "operation": "score",
+        "requests": [
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "POST performance/periods 201",
+          "POST performance/periods/{id}/scores 200",
+          "GET performance/periods/{id}/results 200",
+          "POST performance/periods/{id}/scores 200",
+          "POST auth/login 200",
+          "GET performance/periods 200",
+          "GET performance/periods/{id}/results 200"
+        ],
+        "result": "PASSED"
+      },
+      {
+        "remove": "read",
+        "operation": "configure",
+        "requests": [
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST performance/periods 401",
+          "GET performance/periods 401",
+          "POST auth/login 200",
+          "GET performance/periods 403",
+          "POST performance/periods 403",
+          "POST auth/login 200",
+          "GET performance/periods 200"
+        ],
+        "result": "PASSED"
+      },
+      {
+        "remove": "read",
+        "operation": "score",
+        "requests": [
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "POST performance/periods 201",
+          "POST performance/periods/{id}/scores 200",
+          "GET performance/periods/{id}/results 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST performance/periods/{id}/scores 401",
+          "GET performance/periods 401",
+          "POST auth/login 200",
+          "GET performance/periods 403",
+          "POST performance/periods/{id}/scores 403",
+          "POST auth/login 200",
+          "GET performance/periods 200",
+          "GET performance/periods/{id}/results 200"
+        ],
+        "result": "PASSED"
+      },
+      {
+        "remove": "write",
+        "operation": "configure",
+        "requests": [
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST performance/periods 401",
+          "GET performance/periods 401",
+          "POST auth/login 200",
+          "GET performance/periods 200",
+          "POST performance/periods 403",
+          "POST auth/login 200",
+          "GET performance/periods 200"
+        ],
+        "result": "PASSED"
+      },
+      {
+        "remove": "write",
+        "operation": "score",
+        "requests": [
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST auth/login 200",
+          "POST performance/periods 201",
+          "POST performance/periods/{id}/scores 200",
+          "GET performance/periods/{id}/results 200",
+          "PATCH rbac/roles/{id} 200",
+          "POST performance/periods/{id}/scores 401",
+          "GET performance/periods 401",
+          "POST auth/login 200",
+          "GET performance/periods 200",
+          "POST performance/periods/{id}/scores 403",
+          "POST auth/login 200",
+          "GET performance/periods 200",
+          "GET performance/periods/{id}/results 200"
+        ],
+        "result": "PASSED"
+      }
+    ]
+  },
+  "testOnlyChange": "9636c9cf 至 f7124bdc 仅调整 test_performance_role_changes.py。67d83fc3 至 f7124bdc 后台业务代码相同，新增绩效测试和网页修复及检查。",
+  "full_queue": {
+    "older_running": {
+      "job": "combined-f831c88a-r1",
+      "runner_pid": 686802,
+      "manifest": "edeb21e010f68901b299662bba524590059b510b00825c45cb320f59ed4f8c16",
+      "exit": false,
+      "started": true,
+      "percent": 65,
+      "failedMarkers": 1,
+      "errorMarkers": 0
+    },
+    "removed_before_start": {
+      "status": "REMOVED_BEFORE_FULL_START",
+      "replacement": "combined-f7124bdc-r1",
+      "retained": true,
+      "utc": "2026-12-12T18:27:21Z"
+    },
+    "removed": "combined-eab8f6dc-r1",
+    "waiting": {
+      "job": "combined-f7124bdc-r1",
+      "runner_pid": 1641836,
+      "manifest": "e82407e4ba12b0d1523d423f442adc22f6e43bad400985f7508af3bb31094198",
+      "exit": false,
+      "started": false
+    },
+    "queue_sha256": "f0042df00fdb0b1aa069a944b91e2e0e39976dcef424f02f469dc16e4379ef86",
+    "package_sha256": "477dcab0e5514af59bed6b66d5e84d7a9db8a522e1b02cd25d0d277803368ce2"
+  },
+  "independentReview": {
+    "model": "GPT-6.3 Astra Medium",
+    "scope": "eab8f6dc..f7124bdc",
+    "status": "NEEDS-FIX",
+    "evidence_sha256": "981dfdf1333a808a6ee24358984457c35075bee864d74ea0b2e4b07c1d93fb0c",
+    "conclusion": "独立复核发现，f7124bdc 仍可从公出、豁免、锁定或跨时区依据读取请假时段，月报还会给出假别明细。后台实际返回范围仍需修正，SEC-01 不关闭。病假示例、绩效及四类撤销的专项证据核对一致。升级示例验证原任期核对资料为空，未验证非空旧确认资料。不能据此发布。",
+    "division": "GPT-6.2 Sol High 分别处理网页和指南，主代理核对业务和服务器记录，GPT-6.3 Astra Medium 独立复核。首次复核发现遗漏，继续修正。整项尚未验收，未取得可核对的订阅额度消耗。"
+  }
+}
