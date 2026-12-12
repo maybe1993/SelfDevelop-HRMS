@@ -162,7 +162,12 @@ it.each([
   await screen.findByText('旧月报假别: 1')
   fireEvent.click(screen.getByText('假期额度'))
   fireEvent.click(await screen.findByRole('button', { name: '查看转入记录' }))
-  expect(await screen.findByText('旧转入规则')).toBeVisible()
+  // 表格节点先插入，弹窗打开后才可见。先确认原资料确实展示，再切换账号或撤权。
+  await waitFor(() => {
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toBeVisible()
+    expect(within(dialog).getByText('旧转入规则')).toBeVisible()
+  })
 
   view.rerender(reportPage(user))
   await screen.findByText('当前月报员工')
