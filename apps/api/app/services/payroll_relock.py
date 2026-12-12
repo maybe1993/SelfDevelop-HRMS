@@ -27,8 +27,15 @@ def changed(message='工资资料或最新草稿已变化，请重新试算并�
     return ApiError('PAYROLL_RELOCK_CHANGED', message, 409)
 
 
+RELOCK_PERMISSIONS = ('payroll:calculate', 'payroll:lock', 'payroll:reopen')
+
+
+def can_relock(principal):
+    return all(principal.has_permission(permission) for permission in RELOCK_PERMISSIONS)
+
+
 def require_relock(principal):
-    for permission in ('payroll:calculate', 'payroll:lock', 'payroll:reopen'):
+    for permission in RELOCK_PERMISSIONS:
         if not principal.has_permission(permission):
             raise Forbidden(permission)
 

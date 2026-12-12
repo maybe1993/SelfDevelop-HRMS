@@ -26,6 +26,7 @@ async def test_region_rule_needs_company_scope_and_same_day_changes_keep_version
     async with case.factory.begin() as db:
         db.add(SiPolicy(code=code, name='演示参保地', effective_from=date(2026, 1, 1)))
     url = f'{ROOT}/rules'
+    regions_url = f'{ROOT}/regions'
     payload = dict(policy_code=code, effective_from='2026-11-01', duration_mode='continuous',
                    bands=[dict(service_from_months=0, duration_to_days='5', pay_percent='50'),
                           dict(service_from_months=0, duration_from_days='5', pay_percent='72.125')],
@@ -33,11 +34,18 @@ async def test_region_rule_needs_company_scope_and_same_day_changes_keep_version
     try:
         assert (await patch_role(case.a, case.rid, {'data_scope_type': 'dept'})).status_code == 200
         department = await role_login(case, ['payroll:read', RULES], {})
-        assert (await department.get(f'{ROOT}/regions')).status_code == 403
+        assert (await department.get(regions_url)).status_code == 403
         assert (await department.post(url, json=payload)).status_code == 403
-
         assert (await patch_role(case.a, case.rid, {'data_scope_type': 'company'})).status_code == 200
         role = await role_login(case, ['payroll:read', RULES], {})
+        profile = await role.get('/api/v1/auth/me')
+        assert profile.status_code == 200, profile.text
+        me = profile.json()
+        assert me['data_scope_unrestricted'] and me['field_visibility'] == {}
+        region_params = {'limit': 200}
+        regions = await role.get(regions_url, params=region_params)
+        assert regions.status_code == 200, regions.text
+        assert {'code': code, 'name': '演示参保地'} in regions.json()['items']
         params = {'policy_code': code}
         assert (await role.get(url, params=params)).json()['items'] == []
         saved = await role.post(url, json=payload)
@@ -51,6 +59,40 @@ async def test_region_rule_needs_company_scope_and_same_day_changes_keep_version
         assert denied_stale.status_code == 409
         corrected = payload | dict(expected_version_id=original['id'], duration_mode='none',
             bands=[dict(service_from_months=0, pay_percent='60')], reason='更正为不分时长档')
+
+        for scope, permissions, missing in (
+            ('company', [RULES], 'payroll:read'),
+            ('company', ['payroll:read'], RULES),
+            ('dept', ['payroll:read', RULES], RULES),
+        ):
+            changed = await patch_role(case.a, case.rid, {'data_scope_type': scope})
+            assert changed.status_code == 200, changed.text
+            restricted = await role_login(case, permissions, VISIBLE)
+            profile = await restricted.get('/api/v1/auth/me')
+            assert profile.status_code == 200, profile.text
+            me = profile.json()
+            assert me['user_id'] == case.uid and not me['is_super']
+            assert set(me['permissions']) == set(permissions)
+            assert me['data_scope_unrestricted'] == (scope == 'company')
+            assert me['field_visibility'] == VISIBLE
+            for method, path, options in (
+                ('GET', regions_url, {'params': region_params}),
+                ('GET', url, {'params': params}),
+                ('POST', url, {'json': corrected}),
+            ):
+                denied = await restricted.request(method, path, **options)
+                assert denied.status_code == 403, (scope, permissions, method, path, denied.text)
+                assert (denied.json()['code'], denied.json()['permission']) == ('FORBIDDEN', missing)
+
+            independent, login = await case.login(is_admin=True)
+            assert login.status_code == 200, login.text
+            assert independent.cookies['session_id'] != restricted.cookies['session_id']
+            recovered = await independent.get(url, params=params)
+            assert recovered.status_code == 200, recovered.text
+            assert recovered.json() == {'items': [original], 'has_more': False}
+
+        assert (await patch_role(case.a, case.rid, {'data_scope_type': 'company'})).status_code == 200
+        role = await role_login(case, ['payroll:read', RULES], {})
         second = await role.post(url, json=corrected)
         assert second.status_code == 201, second.text
         assert second.json()['version'] == 2
@@ -64,7 +106,7 @@ async def test_region_rule_needs_company_scope_and_same_day_changes_keep_version
         assert first_page == {'items': [second.json()], 'has_more': True}
         next_page = (await independently.get(url, params=params | {'limit': 1, 'offset': 1})).json()
         assert next_page == {'items': [original], 'has_more': False}
-        regions = await independently.get(f'{ROOT}/regions')
+        regions = await independently.get(regions_url, params=region_params)
         assert regions.status_code == 200
         assert any(item == {'code': code, 'name': '演示参保地'} for item in regions.json()['items'])
     finally:

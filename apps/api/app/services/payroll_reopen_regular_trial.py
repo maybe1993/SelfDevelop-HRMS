@@ -13,6 +13,8 @@ from app.services.attendance_freshness import lock_employees
 from app.services.payroll_calc import PayrollRuleError, PayrollSummary, SalaryItem, run_payroll
 from app.services.payroll_reopen_tax_projection import PayrollTaxProjection, project_payroll_reopen_tax
 from app.services.payroll_tax_settlement import BALANCES, money_text
+from app.services.sick_leave_pay import SickLeavePayConfigError
+from app.services.sick_leave_payroll_flow import needs_original_sick_review
 
 
 class RegularTrialError(ValueError):
@@ -51,11 +53,16 @@ async def trial_regular_payroll_reopen(
         ).execution_options(populate_existing=True))
         if original is None:
             raise RegularTrialError('请核对原锁定工资的员工、月份及明细。')
+        try:
+            if await needs_original_sick_review(db, original):
+                raise RegularTrialError('原工资采用过病假记录，请先由薪资专员核对病假工资。')
+        except SickLeavePayConfigError as exc:
+            raise RegularTrialError(str(exc)) from None
         special_fields = ('annual_payment', 'annual_prior_repayment', 'annual_overpayment_repayment',
                           'annual_recovery_refund', 'annual_monthly_basis', 'sick_leave_adjustment',
                           'piecework_pay', 'comprehensive_overtime_minutes')
         if (annual_context is not None or original.annual_payroll_basis is not None
-                or original.sick_leave_pay_basis is not None or original.piecework_payroll_basis is not None
+                or original.piecework_payroll_basis is not None
                 or original.comprehensive_hours_basis is not None
                 or any(Decimal(str(fields.get(key, 0))) != 0 for key in special_fields)):
             raise RegularTrialError('本次工资需单独核对年度款、病假、计件或综合工时来源。')

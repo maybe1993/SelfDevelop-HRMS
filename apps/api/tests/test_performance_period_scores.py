@@ -1,10 +1,11 @@
 """实际登录、分数登记和培训事实合并。"""
+import asyncio
 from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from app.api import performance
 from app.models.hr import LifecycleEvent, TransferRecord
@@ -218,3 +219,101 @@ async def test_department_score_entry_uses_current_department_after_transfer(tra
             await db.execute(delete(PerformancePeriod).where(PerformancePeriod.id == period))
             for model in (LifecycleEvent, TransferRecord):
                 await db.execute(delete(model).where(model.employee_id == actor, model.reason == case))
+
+
+@pytest.mark.asyncio
+async def test_department_score_save_waits_for_transfer_and_preserves_history(training_writer):
+    s = training_writer
+    base = '/api/v1/performance/periods'
+    today = shanghai_today().isoformat()
+    case = '绩效负责人调动并行核对-' + uuid4().hex
+    actor, colleague, _ = s.people
+    assert actor < colleague, '合成员工编号需保证先锁绩效负责人，再锁成绩所属员工'
+    async with s.factory() as db:
+        employee_no = await db.scalar(select(Employee.employee_no).where(Employee.id == colleague))
+    period = ok(await s.admin.post(base, json={
+        'name': case, 'start_date': today, 'end_date': today, 'training': 20,
+        'completion': 50, 'exams': 30, 'hours': 20,
+    }), 201)['id']
+    scores = f'{base}/{period}/scores'
+    results = f'{base}/{period}/results'
+    search = {'q': employee_no}
+    jobs = []
+
+    async def score_history():
+        async with s.factory() as db:
+            return (await db.execute(select(PerformanceOtherScore.__table__)
+                .where(PerformanceOtherScore.period_id == period).order_by(PerformanceOtherScore.id))).all()
+
+    async def wait_for_employee_lock(task, lock_clause, *blockers):
+        for _ in range(600):
+            assert not task.done(), f'{lock_clause} 请求在观察到数据库等待前已结束'
+            async with s.factory() as db:
+                waiting = (await db.scalars(text(
+                    "SELECT pid FROM pg_stat_activity WHERE datname = current_database() "
+                    "AND wait_event_type = 'Lock' AND lower(query) LIKE :statement "
+                    "AND pg_blocking_pids(pid) && CAST(:blockers AS integer[])"
+                ), {'statement': f'%from employee%{lock_clause}%', 'blockers': list(blockers)})).all()
+            if waiting:
+                assert len(waiting) == 1 and not task.done(), '须观察到指定请求的独立数据库连接'
+                return waiting[0]
+            await asyncio.sleep(.025)
+        pytest.fail(f'未观察到 {lock_clause} 请求等待指定的员工行锁')
+
+    try:
+        scorer = await login_role(s, ['performance:read', 'performance:score'], 'dept')
+        identity = ok(await scorer.get('/api/v1/auth/me'))
+        assert identity['user_id'] == s.uid and not identity['is_super']
+        original = {'employee_no': employee_no, 'score': '86'}
+        assert ok(await scorer.post(scores, json={'rows': [original]})) == {'saved': 1}
+        before = ok(await s.admin.get(results, params=search))
+        [row] = before['items']
+        assert row['version'] == 1 and Decimal(str(row['other_score'])) == 86
+        history = await score_history()
+        assert len(history) == 1
+
+        async with s.factory() as transfer_gate, s.factory() as score_gate:
+            await transfer_gate.execute(select(Employee.id).where(Employee.id == actor).with_for_update())
+            transfer_gate_pid = await transfer_gate.scalar(text('SELECT pg_backend_pid()'))
+            await score_gate.execute(select(Employee.id).where(Employee.id == colleague).with_for_update())
+            score_gate_pid = await score_gate.scalar(text('SELECT pg_backend_pid()'))
+            transfer = asyncio.create_task(s.admin.post(f'/api/v1/hr/employees/{actor}/lifecycle', json={
+                'action': 'transfer', 'effective_date': today, 'department_id': s.departments[1], 'reason': case,
+            }))
+            jobs.append(transfer)
+            transfer_pid = await wait_for_employee_lock(transfer, 'for update', transfer_gate_pid)
+
+            submit = asyncio.create_task(scorer.post(scores, json={'rows': [
+                {**original, 'score': '90', 'expected_version': 1},
+            ]}))
+            jobs.append(submit)
+            submit_pid = await wait_for_employee_lock(submit, 'for no key update', transfer_gate_pid, transfer_pid)
+            assert transfer_pid != submit_pid and not transfer.done()
+
+            await transfer_gate.rollback()
+            moved = ok(await asyncio.wait_for(transfer, 30))
+            assert moved['employee_id'] == actor
+            # 调动已完成时，成绩提交仍在同一连接等待目标员工的行锁。
+            assert await wait_for_employee_lock(submit, 'for no key update', score_gate_pid) == submit_pid
+            async with s.factory() as db:
+                department = await db.scalar(select(Employee.department_id).where(Employee.id == actor))
+                assert department == s.departments[1]
+            await score_gate.rollback()
+
+        refused = await asyncio.wait_for(submit, 30)
+        assert refused.status_code == 404, refused.text
+        assert ok(await scorer.get(results, params=search)) == {'total': 0, 'items': []}
+        observer, response = await s.login(is_admin=True)
+        ok(response)
+        assert ok(await observer.get(results, params=search)) == before
+        assert await score_history() == history
+    finally:
+        try:
+            if jobs:
+                await asyncio.wait_for(asyncio.gather(*jobs, return_exceptions=True), 30)
+        finally:
+            async with s.factory.begin() as db:
+                await db.execute(delete(PerformanceOtherScore).where(PerformanceOtherScore.period_id == period))
+                await db.execute(delete(PerformancePeriod).where(PerformancePeriod.id == period))
+                for model in (LifecycleEvent, TransferRecord):
+                    await db.execute(delete(model).where(model.employee_id == actor, model.reason == case))

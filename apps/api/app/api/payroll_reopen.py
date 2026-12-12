@@ -79,10 +79,11 @@ async def preview(task_id: int, payload: ReopenSelection, db: DbSession, princip
     histories = {row.detail_id: [] for row in targets}
     for revision in revisions:
         histories[revision.original_detail_id].append(_revision_view(revision))
-    from app.services.payroll_relock import histories as read_histories
-    previous = await read_histories(db, task_id, targets)
+    from app.services.payroll_relock import can_relock, histories as read_histories
+    # 预览与单独读取锁定回执使用相同权限。仅登记重开的人仍可查看办理进度。
+    previous = await read_histories(db, task_id, targets) if can_relock(principal) else {}
     return {'items': [dict(employee_id=row.employee_id, detail_id=row.detail_id, status=row.status,
-        previous_locks=previous[row.employee_id],
+        previous_locks=previous.get(row.employee_id, []),
         can_register=row.eligible and not any(r['status'] == 'pending_review' for r in histories[row.detail_id]),
         revisions=histories[row.detail_id]) for row in targets]}
 

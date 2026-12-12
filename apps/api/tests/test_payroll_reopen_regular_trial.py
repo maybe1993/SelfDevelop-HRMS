@@ -15,6 +15,7 @@ from tests.rbac_client import patch_role
 from tests.test_absence_payroll_api import basis, expanded, final_lock, good, locks, sample, wage_closed
 from tests.test_absence_payroll_api import configure as configure_absence
 from tests.test_insurance_piecework_visibility import role_login
+from tests.test_payroll_reopen_requests import VISIBLE, read_reopen_state
 from tests.test_payroll_reopen_tax import _lock, _trial_period
 from tests.test_payroll_reopen_tax_projection import protected_rows
 from tests.test_payroll_transactions import accounts, payroll_transactions
@@ -26,6 +27,13 @@ def basic_sources(original):
                SalaryItem('SIHF', '个人社保公积金', 'si_employee + hf_employee', item_type='deduction')],
         fields={'base_salary': Decimal('110000'), 'si_employee': Decimal('300'), 'hf_employee': Decimal('100')},
         attendance_snapshot=deepcopy(original.attendance_snapshot), restored_fields=None, annual_context=None)
+
+
+async def _read_reopen_trial_state(sample, acting_client, base, saved_url, employee_id):
+    reader, revision_and_wages = await read_reopen_state(sample, acting_client, base, {'employee_ids': [employee_id]})
+    draft = await reader.get(saved_url, params={'employee_id': employee_id})
+    assert draft.status_code == 200, draft.text
+    return revision_and_wages, draft.json()
 
 
 @pytest.mark.asyncio
@@ -281,6 +289,59 @@ async def test_save_trial_rechecks_current_salary_and_retains_review_history(pay
         async with s.factory.begin() as db:
             revision_rows = select(PayrollReopenRevision.id).where(PayrollReopenRevision.original_detail_id == original.id)
             await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revision_rows)))
+            await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.original_detail_id == original.id))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('missing_permission', ['payroll:reopen', 'payroll:read', 'payroll:calculate', 'payroll:view_amount'])
+async def test_reopen_trial_and_saved_draft_keep_original_state_after_permission_change(
+    payroll_transactions, missing_permission,
+):
+    sample = payroll_transactions
+    original = await _lock(sample, sample.tids[0])
+    base = f'/api/v1/payroll/tasks/{original.task_id}/reopen'
+    selected = {'employee_id': original.employee_id}
+    grants = ['payroll:read', 'payroll:reopen', 'payroll:calculate']
+    try:
+        clerk = await role_login(sample, grants, VISIBLE)
+        registered = await clerk.post(base + '/revisions', json={
+            **selected, 'request_key': 'trial-before-permission-change', 'reason': '核对月薪标准',
+        })
+        assert registered.status_code == 201, registered.text
+        trial_url = f'{base}/revisions/{registered.json()["id"]}/trial'
+        save_url, saved_url = trial_url + '/save', trial_url + '/saved'
+        trial = await clerk.post(trial_url, json=selected)
+        assert trial.status_code == 200, trial.text
+        save_request = {**selected, 'calculation_ref': trial.json()['calculation_ref'], 'request_key': 'authorized-draft'}
+        saved = await clerk.post(save_url, json=save_request)
+        assert saved.status_code == 201, saved.text
+        receipt_params = {**selected, 'request_key': save_request['request_key']}
+        authorized = await clerk.get(saved_url, params=receipt_params)
+        assert authorized.status_code == 200 and authorized.json() == saved.json()
+        before = await _read_reopen_trial_state(sample, clerk, base, saved_url, original.employee_id)
+        assert before[1]['saved_trial']['id'] == saved.json()['saved_trial']['id']
+        original_rows = await protected_rows(sample)
+
+        restricted = await role_login(sample, [code for code in grants if code != missing_permission],
+                                      {} if missing_permission == 'payroll:view_amount' else VISIBLE)
+        requests = (
+            ('POST', trial_url, {'json': selected}),
+            ('POST', save_url, {'json': save_request | {'request_key': 'denied-draft'}}),
+            ('GET', saved_url, {'params': selected}),
+            ('GET', saved_url, {'params': receipt_params}),
+        )
+        for client, status, permission in ((clerk, 401, None), (restricted, 403, missing_permission)):
+            for method, url, params in requests:
+                denied = await client.request(method, url, **params)
+                assert denied.status_code == status, denied.text
+                assert denied.json().get('permission') == permission
+                recovered = await _read_reopen_trial_state(sample, client, base, saved_url, original.employee_id)
+                assert recovered == before
+        assert await protected_rows(sample) == original_rows
+    finally:
+        async with sample.factory.begin() as db:
+            revisions = select(PayrollReopenRevision.id).where(PayrollReopenRevision.original_detail_id == original.id)
+            await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revisions)))
             await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.original_detail_id == original.id))
 
 

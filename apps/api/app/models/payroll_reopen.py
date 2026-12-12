@@ -36,7 +36,8 @@ class PayrollReopenRevision(Base):
         CheckConstraint("btrim(reason) <> '' AND btrim(request_key) <> ''", name='nonempty_request'),
     )
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    # 重新锁定时 id 也参与草稿归属校验，新增修订仍由数据库生成编号。
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement='ignore_fk')
     original_detail_id: Mapped[int] = mapped_column(
         ForeignKey('payroll_detail.id', name='fk_payroll_reopen_original_detail', ondelete='RESTRICT'),
     )

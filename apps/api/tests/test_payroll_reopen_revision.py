@@ -107,6 +107,25 @@ async def test_revision_registration_preserves_original_wages_and_readback(origi
 
 
 @pytest.mark.asyncio
+async def test_new_revision_gets_database_id_before_a_trial_exists(original_batch):
+    sample = original_batch
+    async with sample.factory() as db:
+        original = await db.scalar(select(PayrollDetail).where(
+            PayrollDetail.task_id == sample.task_id, PayrollDetail.employee_id == sample.cd_people[0],
+        ))
+        revision = PayrollReopenRevision(
+            original_detail_id=original.id, revision_no=2, request_key=uuid4().hex,
+            actor_user_id=sample.aid, actor_login='payroll-test', reason='登记新的工资修订',
+        )
+        db.add(revision)
+        await db.flush()
+        assert revision.id > 0 and revision.saved_trial_id is None
+        await db.refresh(revision)
+        assert revision.review_status == 'pending_review'
+        await db.rollback()
+
+
+@pytest.mark.asyncio
 async def test_revision_competitors_share_one_original_registration(original_batch):
     sample = original_batch
 

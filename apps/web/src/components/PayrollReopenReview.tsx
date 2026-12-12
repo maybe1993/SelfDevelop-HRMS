@@ -508,7 +508,7 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
         <Button disabled={actionBusy} onClick={() => void read()}>{readAgain}</Button>
       </Space>}
       {target?.status && target.status !== 'eligible' && <Alert type="warning" message={blockedText[target.status]} showIcon />}
-      {!!target?.previous_locks?.length && <section aria-label="历次重新锁定记录">
+      {hasLockAccess && !!target?.previous_locks?.length && <section aria-label="历次重新锁定记录">
         <Typography.Title level={5}>历次重新锁定记录</Typography.Title>
         {target.previous_locks.map(record => <div key={record.revision_id}>
           <div>操作人（重新锁定）　{record.locked_by} · {time.format(new Date(record.locked_at))}</div>

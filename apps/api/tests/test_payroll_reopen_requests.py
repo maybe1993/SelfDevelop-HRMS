@@ -21,6 +21,17 @@ VISIBLE = {'payroll:view_amount': {'payroll': 'visible'}}
 GRANTS = ['payroll:read', 'payroll:reopen']
 
 
+async def read_reopen_state(sample, acting_client, base, selection):
+    reader, logged = await sample.login(is_admin=True)
+    assert logged.status_code == 200, logged.text
+    assert reader.cookies['session_id'] != acting_client.cookies['session_id']
+    preview = await reader.post(base + '/preview', json=selection)
+    assert preview.status_code == 200, preview.text
+    wages = await reader.get(base.removesuffix('/reopen') + '/details')
+    assert wages.status_code == 200, wages.text
+    return reader, (preview.json(), wages.json())
+
+
 async def _protected_amounts(sample, detail_id):
     async with sample.factory() as db:
         tax = await db.execute(select(TaxLedger.__table__).where(
@@ -88,8 +99,11 @@ async def test_regular_department_role_reopens_only_own_staff_and_can_cancel_and
     assert selected.status_code == 200
     [employee] = selected.json()['items']
     assert employee['employee_id'] == own and employee['status'] == 'eligible' and employee['can_register']
+    _, before_outside_registration = await read_reopen_state(sample, clerk, base, selection)
     denied = await clerk.post(base + '/revisions', json=request | {'employee_id': outside})
     assert denied.status_code == 404
+    _, after_outside_registration = await read_reopen_state(sample, clerk, base, selection)
+    assert after_outside_registration == before_outside_registration
 
     response = await clerk.post(base + '/revisions', json=request)
     assert response.status_code == 201, response.text
@@ -104,8 +118,18 @@ async def test_regular_department_role_reopens_only_own_staff_and_can_cancel_and
 
     cancel_url = f'{base}/revisions/{first["id"]}/cancel'
     cancellation = {'employee_id': own, 'reason': '原工资已核对无误'}
-    wrong = await clerk.post(cancel_url, json=cancellation | {'employee_id': outside})
-    assert wrong.status_code == 404
+    outside_revision = await sample.a.post(base + '/revisions', json={
+        **request, 'employee_id': outside, 'request_key': 'other-department-reopen',
+    })
+    assert outside_revision.status_code == 201, outside_revision.text
+    outside_cancel = f'{base}/revisions/{outside_revision.json()["id"]}/cancel'
+    _, before_outside_cancel = await read_reopen_state(sample, clerk, base, selection)
+    for url in (cancel_url, outside_cancel):
+        denied = await clerk.post(url, json=cancellation | {'employee_id': outside})
+        assert denied.status_code == 404, denied.text
+        _, after_outside_cancel = await read_reopen_state(sample, clerk, base, selection)
+        assert after_outside_cancel == before_outside_cancel
+
     cancelled = await clerk.post(cancel_url, json=cancellation)
     assert cancelled.status_code == 200, cancelled.text
     record = cancelled.json()
@@ -130,6 +154,46 @@ async def test_regular_department_role_reopens_only_own_staff_and_can_cancel_and
     assert employee_readback.cookies['session_id'] != portal.cookies['session_id']
     unchanged_payslip = await employee_readback.get(payslip)
     assert unchanged_payslip.status_code == 200 and unchanged_payslip.json() == original_payslip.json()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('missing_permission', ['payroll:reopen', 'payroll:read', 'payroll:view_amount'])
+async def test_reopen_registration_and_cancel_keep_original_state_after_permission_change(
+    original_batch, missing_permission,
+):
+    sample = original_batch
+    own, colleague = sample.cd_people
+    base = f'/api/v1/payroll/tasks/{sample.task_id}/reopen'
+    selection = {'employee_ids': [own, colleague]}
+    clerk = await role_login(sample, GRANTS, VISIBLE)
+    registered = await clerk.post(base + '/revisions', json={
+        'employee_id': own, 'request_key': 'pending-before-permission-change', 'reason': '核对原工资',
+    })
+    assert registered.status_code == 201, registered.text
+    revision = registered.json()
+    assert revision['status'] == 'pending_review'
+    _, before = await read_reopen_state(sample, clerk, base, selection)
+    targets = {row['employee_id']: row for row in before[0]['items']}
+    assert targets[own]['revisions'][0]['id'] == revision['id']
+    assert targets[colleague]['revisions'] == [] and targets[colleague]['can_register']
+    original = await original_rows(sample)
+
+    restricted = await role_login(sample, [code for code in GRANTS if code != missing_permission],
+                                  {} if missing_permission == 'payroll:view_amount' else VISIBLE)
+    requests = (
+        (base + '/revisions', {
+            'employee_id': colleague, 'request_key': 'denied-registration', 'reason': '继续核对另一名员工',
+        }),
+        (f'{base}/revisions/{revision["id"]}/cancel', {'employee_id': own, 'reason': '取消本次核对'}),
+    )
+    for client, status, permission in ((clerk, 401, None), (restricted, 403, missing_permission)):
+        for url, payload in requests:
+            denied = await client.post(url, json=payload)
+            assert denied.status_code == status, denied.text
+            assert denied.json().get('permission') == permission
+            _, recovered = await read_reopen_state(sample, client, base, selection)
+            assert recovered == before
+    assert await original_rows(sample) == original
 
 
 @pytest.mark.asyncio

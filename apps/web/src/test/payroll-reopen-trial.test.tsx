@@ -364,7 +364,13 @@ it('同一试算凭据在另一份草稿之后明确保存时生成新的请求�
 
 async function confirmLock(ui: ReturnType<typeof within>) {
   fireEvent.click(await ui.findByRole('button', { name: lockButton }))
-  return within(await screen.findByRole('dialog', { name: lockConfirmation }))
+  // 测试环境的多层弹窗共用 test-id，按当前标题定位它所属的确认框。
+  const header = await screen.findByText(lockConfirmation, { selector: '.ant-modal-title' })
+  const dialog = header.closest<HTMLElement>('[role="dialog"]')
+  if (!dialog) throw new Error('缺少重新锁定工资的确认窗口。')
+  expect(dialog).toBeVisible()
+  expect(dialog).toHaveAttribute('aria-labelledby', header.id)
+  return within(dialog)
 }
 
 function lockRequests() {
@@ -491,4 +497,17 @@ it('服务器拒绝旧工资依据后，读回同一草稿还需重新试算', a
   fireEvent.click(ui.getByRole('button', { name: '试算新版工资' }))
   expect(await ui.findByRole('button', { name: lockButton })).toBeInTheDocument()
   expect(lockRequests()).toHaveLength(1)
+})
+
+it('锁定权限收回后立即隐藏原来读到的锁定回执', async () => {
+  finishLock(lockReceipt)
+  const { rerender } = render(page(locker))
+  const ui = await review()
+  await ui.findByRole('region', { name: '历次重新锁定记录' })
+  expect(ui.getByText(/锁定操作人/)).toBeInTheDocument()
+  rerender(page(user))
+  expect(screen.queryByRole('region', { name: '历次重新锁定记录' })).not.toBeInTheDocument()
+  expect(screen.queryByText(/锁定操作人/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/-109\.6001 元/)).not.toBeInTheDocument()
+  expect(lockRequests()).toHaveLength(0)
 })

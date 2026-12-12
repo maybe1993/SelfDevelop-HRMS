@@ -83,15 +83,39 @@ def _locked_attendance_rows(basis, employee_id, scheme_id, period, window):
         raise SickLeavePayConfigError(LOCKED_REVIEW_REQUIRED) from None
 
 
+def _has_sick_adjustment(detail_id):
+    return select(PayrollDetailItem.id).where(
+        PayrollDetailItem.detail_id == detail_id, PayrollDetailItem.amount != 0,
+        func.btrim(PayrollDetailItem.formula_used, ' \t\n\r') == SICK_LEAVE_ADJUSTMENT,
+    ).exists()
+
+
+async def needs_original_sick_review(db, original):
+    """本次没有病假时也要核对原单，避免遗失已采用的病假金额或零差额记录。"""
+    if original.sick_leave_pay_basis is not None:
+        return True
+    raw, has_amount = (await db.execute(select(
+        PayrollTask.rule_snapshot, _has_sick_adjustment(original.id),
+    ).where(PayrollTask.id == original.task_id))).one()
+    if has_amount:
+        return True
+    if not raw:
+        return False
+    try:
+        adopted = json.loads(raw).get(ADOPTED_REVIEWS, {})
+        if not isinstance(adopted, dict):
+            raise ValueError
+        return str(original.id) in adopted
+    except (ValueError, TypeError, AttributeError):
+        raise SickLeavePayConfigError(LOCKED_REVIEW_REQUIRED) from None
+
+
 async def load_unsettled_attendance(db, *, employee_id, start, end, source=None):
     """Under the payroll employee lock, remove the time already adopted by locked statements."""
     attendance = await load_sick_leave_pay_attendance(db, employee_id=employee_id, start=start, end=end, source=source)
     if not attendance.days:
         return attendance
-    has_sick_adjustment = select(PayrollDetailItem.id).where(
-        PayrollDetailItem.detail_id == PayrollDetail.id, PayrollDetailItem.amount != 0,
-        func.btrim(PayrollDetailItem.formula_used, ' \t\n\r') == SICK_LEAVE_ADJUSTMENT,
-    ).exists()
+    has_sick_adjustment = _has_sick_adjustment(PayrollDetail.id)
     has_adoption_list = PayrollTask.rule_snapshot.contains(f'"{ADOPTED_REVIEWS}"', autoescape=True)
     locked = (await db.execute(select(PayrollDetail.id, PayrollDetail.sick_leave_pay_basis,
                                      PayrollTask.scheme_id, PayrollTask.period, PayrollDetail.attendance_period_basis,

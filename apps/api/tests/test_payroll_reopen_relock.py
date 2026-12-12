@@ -351,3 +351,124 @@ async def test_relock_failure_after_tax_persists_nothing_and_same_request_can_re
     retry = await s.a.post(url + '/lock', json=payload)
     assert retry.status_code == 200, retry.text
     assert await read_receipt(s.b, url + '/lock', s.eid) == retry.json()
+
+@pytest.mark.asyncio
+async def test_lock_receipt_and_preview_obey_same_permissions_and_department(relock_case):
+    from uuid import uuid4
+    from app.models.system import Department, Employee
+
+    sample, original, base = relock_case
+    selected = {'employee_id': sample.eid}
+    selection = {'employee_ids': [sample.eid]}
+    grants = [*TRIAL_GRANTS, 'payroll:lock']
+    revision = await register(sample.a, base, sample.eid, 'receipt-scope')
+    trial = f'{base}/revisions/{revision["id"]}/trial'
+    url = trial + '/lock'
+    await change_salary(sample, '110000')
+    saved = await save_trial(sample.a, trial, sample.eid, 'receipt-scope-save')
+    payload = lock_request(saved, 'scope-lock')
+    before = await protected_rows(sample)
+    storage = await relock_storage(sample, original.task_id)
+
+    tag = 'OTHER-' + uuid4().hex[:12]
+    async with sample.factory.begin() as db:
+        department = Department(code=tag, name='工资权限对照部门')
+        db.add(department)
+        await db.flush()
+        outsider = Employee(employee_no=tag, name='对照部门薪资专员', department_id=department.id, status='active')
+        db.add(outsider)
+        await db.flush()
+        person_id, department_id = outsider.id, department.id
+    try:
+        async with another_department_account(sample, employee_id=person_id, permissions=grants) as login:
+            other = await login()
+            assert (await other.post(url, json=payload)).status_code == 404
+            assert (await other.get(url, params=selected)).status_code == 404
+            assert (await other.post(trial, json=selected)).status_code == 404
+            assert (await other.get(trial + '/saved', params=selected)).status_code == 404
+            assert (await other.post(trial + '/save', json={
+                **selected, 'request_key': 'outside', 'calculation_ref': saved['calculation_ref'],
+            })).status_code == 404
+            assert await protected_rows(sample) == before
+            assert await relock_storage(sample, original.task_id) == storage
+            assert await read_receipt(sample.b, url, sample.eid) is None
+
+            writer = await role_login(sample, grants, VISIBLE)
+            result = await writer.post(url, json=payload)
+            assert result.status_code == 200, result.text
+            receipt = result.json()
+            assert await read_receipt(writer, url, sample.eid) == receipt
+            assert Decimal(receipt['net_difference']) == 9000
+            after = await protected_rows(sample)
+            locked = await relock_storage(sample, original.task_id)
+            assert (await other.get(url, params=selected)).status_code == 404
+            assert (await other.post(url, json=payload)).status_code == 404
+            foreign = await other.post(base + '/preview', json=selection)
+            assert foreign.status_code == 200 and foreign.json() == {'items': []}
+
+            for missing in ('payroll:lock', 'payroll:calculate', 'payroll:read', 'payroll:reopen', 'amount'):
+                user = await role_login(sample, [p for p in grants if p != missing],
+                                        {} if missing == 'amount' else VISIBLE)
+                assert (await user.get(url, params=selected)).status_code == 403
+                assert (await user.post(url, json=payload)).status_code == 403
+                preview = await user.post(base + '/preview', json=selection)
+                if missing in ('payroll:calculate', 'payroll:lock'):
+                    assert preview.status_code == 200, preview.text
+                    [target] = preview.json()['items']
+                    assert target['previous_locks'] == [] and target['detail_id'] == receipt['replacement_detail_id']
+                    assert 'net_difference' not in preview.text and 'calculation_ref' not in preview.text
+                else:
+                    assert preview.status_code == 403
+
+            observer, logged = await sample.login(is_admin=True)
+            assert logged.status_code == 200 and observer.cookies['session_id'] != writer.cookies['session_id']
+            assert await read_receipt(observer, url, sample.eid) == receipt
+            reread = await observer.post(base + '/preview', json=selection)
+            assert reread.status_code == 200 and reread.json()['items'][0]['previous_locks'] == [receipt]
+            assert await protected_rows(sample) == after
+            assert await relock_storage(sample, original.task_id) == locked
+    finally:
+        async with sample.factory.begin() as db:
+            await db.execute(delete(Employee).where(Employee.id == person_id))
+            await db.execute(delete(Department).where(Department.id == department_id))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('evidence', ['amount', 'zero', 'other_employee'])
+async def test_reopen_without_current_sick_leave_checks_old_adoption_before_lock(relock_case, evidence):
+    import json
+    from app.models.payroll import PayrollDetailItem, PayrollTask
+    from app.services.sick_leave_payroll_flow import ADOPTED_REVIEWS
+
+    sample, original, base = relock_case
+    selected = {'employee_id': sample.eid}
+    revision = await register(sample.a, base, sample.eid, 'old-sick')
+    trial = f'{base}/revisions/{revision["id"]}/trial'
+    saved = await save_trial(sample.a, trial, sample.eid, 'old-sick-save')
+    async with sample.factory.begin() as db:
+        if evidence == 'amount':
+            db.add(PayrollDetailItem(detail_id=original.id, item_code='SICKPAY', item_name='病假工资差额',
+                                     amount=Decimal('-5'), item_type='income', formula_used=' sick_leave_adjustment '))
+        else:
+            task = await db.get(PayrollTask, original.task_id)
+            snapshot = json.loads(task.rule_snapshot or '{}')
+            detail_id = original.id if evidence == 'zero' else original.id + 500
+            task.rule_snapshot = json.dumps({**snapshot, ADOPTED_REVIEWS: {str(detail_id): 123}})
+    before = await protected_rows(sample)
+    storage = await relock_storage(sample, original.task_id)
+    response = await sample.a.post(trial, json=selected)
+    if evidence == 'other_employee':
+        assert response.status_code == 200, response.text
+    else:
+        refused = await sample.a.post(trial + '/lock', json=lock_request(saved, 'old-sick-lock'))
+        for checked in (response, refused):
+            assert checked.status_code == 409, checked.text
+            assert checked.json()['code'] == 'PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW'
+            assert '病假' in checked.json()['message']
+    observer, login = await sample.login(is_admin=True)
+    assert login.status_code == 200 and observer.cookies['session_id'] != sample.a.cookies['session_id']
+    assert await read_receipt(observer, trial + '/lock', sample.eid) is None
+    current = await observer.get(trial + '/saved', params=selected)
+    assert current.status_code == 200 and current.json() == saved
+    assert await protected_rows(sample) == before
+    assert await relock_storage(sample, original.task_id) == storage
