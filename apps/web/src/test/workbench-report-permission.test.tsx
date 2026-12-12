@@ -39,8 +39,13 @@ it.each([
 it.each([
  ['只读',reader,false,false,false],['无账号',undefined,false,false,false],['仅维护',user(['attendance:write']),false,false,false],['仅重算',calculator,true,false,false],['仅假期写',user(['leave:write']),false,true,false],['假期读写',quotaWriter,false,true,true],['管理员',user([],['system_admin']),true,true,true],
 ] as const)('报表按各自权限开放：%s',async(_,who,monthly,annual,review)=>{
- render(view('report',who));await screen.findByText('合成月报');expect(!!screen.queryByRole('button',{name:/生成\/刷新月报/})).toBe(monthly)
- fireEvent.click(screen.getByText('假期额度'));await screen.findByText('合成额度')
+ render(view('report',who))
+ if(who?.is_super||who?.permissions.includes('attendance:read')) await screen.findByText('合成月报')
+ else {await screen.findByText('当前账号无权查看考勤月报。');expect(schedulingApi.monthlyReport).not.toHaveBeenCalled()}
+ expect(!!screen.queryByRole('button',{name:/生成\/刷新月报/})).toBe(monthly)
+ fireEvent.click(screen.getByText('假期额度'))
+ if(who?.is_super||who?.permissions.includes('leave:read')) await screen.findByText('合成额度')
+ else {await screen.findByText('当前账号无权查看假期额度。');expect(schedulingApi.leaveQuotas).not.toHaveBeenCalled()}
  expect(!!screen.queryByRole('button',{name:/按司龄计算年假额度/})).toBe(annual);expect(!!screen.queryByRole('button',{name:'核对旧账'})).toBe(review)
  expect(schedulingApi.generateMonthlyReport).not.toHaveBeenCalled();expect(schedulingApi.calcAnnualQuota).not.toHaveBeenCalled()
 })
@@ -50,7 +55,7 @@ it.each(['撤去权限','切换账号'] as const)('工作台%s关闭旧重算确
  r.rerender(view('workbench',calculator));await waitFor(()=>expect(recalcButton()).toBeEnabled());expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 it.each(['撤去权限','切换账号'] as const)('报表%s关闭历史额度表单与二次确认',async kind=>{
- const r=render(view('report',quotaWriter));await screen.findByText('合成月报');fireEvent.click(screen.getByText('假期额度'));fireEvent.click(await screen.findByRole('button',{name:'核对旧账'}))
+ const r=render(view('report',quotaWriter));await screen.findByText('当前账号无权查看考勤月报。');fireEvent.click(screen.getByText('假期额度'));fireEvent.click(await screen.findByRole('button',{name:'核对旧账'}))
  fireEvent.change(await screen.findByLabelText('核对后的历史已用天数'),{target:{value:'0'}});fireEvent.change(screen.getByLabelText('核对依据'),{target:{value:'合成核对'}});fireEvent.click(screen.getByRole('checkbox'));fireEvent.click(screen.getByRole('button',{name:'查看确认内容'}));await screen.findByRole('button',{name:'确认保存'})
  r.rerender(view('report',kind==='撤去权限'?reader:{...quotaWriter,user_id:2}));await waitFor(()=>expect(screen.queryAllByRole('dialog')).toHaveLength(0));expect(schedulingApi.confirmQuotaReview).not.toHaveBeenCalled()
 })

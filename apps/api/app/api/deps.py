@@ -5,6 +5,7 @@ INV-041：数据权限不足返回 404（不泄露资源存在性）。
 """
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -48,7 +49,18 @@ class NotFound(Exception):
         self.message = message
 
 
-async def get_current_principal(request: Request, db: AsyncSession = Depends(get_session)) -> Principal:
+async def _principal_session(
+    request: Request, db: AsyncSession = Depends(get_session),
+) -> AsyncIterator[AsyncSession]:
+    """读取可能在查资料时等待。发回结果前复查登录，沿用本次查询的连接。"""
+    yield db
+    if request.method in {"GET", "HEAD"}:
+        # 改权会更新账号版本，退出只清除登录。两者都要核对，且不能在等待时锁住账号。
+        from app.core.login_access import current_login
+        await current_login(request, db)
+
+
+async def get_current_principal(request: Request, db: AsyncSession = Depends(_principal_session)) -> Principal:
     """从会话 Cookie 解析当前主体。
 
     未登录/会话过期/会话数据损坏 → Unauthenticated。

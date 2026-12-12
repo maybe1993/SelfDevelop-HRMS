@@ -1,6 +1,7 @@
 import { AttendanceAccessProvider, AttendanceWriteButton, useAttendanceConfirm } from '../components/AttendanceAccess'
 import { canAccess } from '../utils/role-access'
-import type { CurrentUser } from '../api/client'
+import { ApiError, onUnauthorized, type CurrentUser } from '../api/client'
+import { useCurrentPage } from '../utils/use-current-page'
 import { overtimeCompensationText } from '../utils/overtime-compensation'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 /**
@@ -118,6 +119,8 @@ export default function AttendanceRecordsPage({ user }: { user?: CurrentUser | n
 
 function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave: boolean; canCalculate: boolean }) {
   const { message } = App.useApp()
+  const isCurrentPage = useCurrentPage()
+  const sessionExpired = useRef(false)
   const modal = useAttendanceConfirm()
   const [pending, setPending] = useState<{ pending_count: number; items: { employee_name: string; work_date: string; message: string }[] }>({ pending_count: 0, items: [] })
   const [tab, setTab] = useState<TabKey>('daily')
@@ -141,13 +144,38 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
   const [detail, setDetail] = useState<RecordDetail | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
 
+  const closeDetails = useCallback(() => {
+    detailSequence.current++
+    setDetailOpen(false)
+    setDetail(null)
+    setPublicSourceId(null)
+    setSourceId(null)
+  }, [])
+
+  const expireSession = useCallback(() => {
+    if (!isCurrentPage() || sessionExpired.current) return
+    sessionExpired.current = true
+    requestSequence.current++
+    closeDetails()
+    setRows([])
+    setSpecials([])
+    setPending({ pending_count: 0, items: [] })
+    setTotal(0)
+    setLoadedKey(null)
+    setLoading(false)
+    setError(new ApiError(401, { code: 'UNAUTHENTICATED', message: '登录状态已失效，请重新登录' }))
+  }, [closeDetails, isCurrentPage])
+
+  useEffect(() => onUnauthorized(expireSession), [expireSession])
+
   const queryKey = `${tab}:${range[0].format('YYYY-MM-DD')}:${range[1].format('YYYY-MM-DD')}:${keyword}:${page}`
   const currentQuery = useRef(queryKey)
   currentQuery.current = queryKey
   const load = useCallback(async () => {
-    if (currentQuery.current !== queryKey) return
+    if (!isCurrentPage() || sessionExpired.current || currentQuery.current !== queryKey) return
     const sequence = ++requestSequence.current
-    const isCurrent = () => sequence === requestSequence.current && currentQuery.current === queryKey
+    const isCurrent = () => isCurrentPage() && !sessionExpired.current
+      && sequence === requestSequence.current && currentQuery.current === queryKey
     setLoading(true)
     setError(null)
     setRows([])
@@ -157,9 +185,7 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
     setLoadedKey(null)
     if (previousQuery.current !== queryKey) {
       previousQuery.current = queryKey
-      detailSequence.current++
-      setDetailOpen(false)
-      setDetail(null)
+      closeDetails()
     }
     try {
       const start = range[0].format('YYYY-MM-DD')
@@ -186,11 +212,16 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
       if (freshness) setPending(freshness)
       setLoadedKey(queryKey)
     } catch (e) {
-      if (isCurrent()) setError(e)
+      if (!isCurrent()) return
+      if (e instanceof ApiError && e.status === 401) expireSession()
+      else {
+        if (e instanceof ApiError && e.status === 403) closeDetails()
+        setError(e)
+      }
     } finally {
       if (isCurrent()) setLoading(false)
     }
-  }, [range, keyword, tab, page, queryKey])
+  }, [range, keyword, tab, page, queryKey, closeDetails, expireSession, isCurrentPage])
 
   useEffect(() => {
     void load()
@@ -198,15 +229,23 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
   }, [load])
 
   const openDetail = async (id: number) => {
+    if (!isCurrentPage() || sessionExpired.current) return
     const key = currentQuery.current
     const sequence = ++detailSequence.current
+    const isCurrent = () => isCurrentPage() && !sessionExpired.current
+      && currentQuery.current === key && sequence === detailSequence.current
     try {
       const d = await schedulingApi.recordDetail(id)
-      if (currentQuery.current !== key || sequence !== detailSequence.current) return
+      if (!isCurrent()) return
       setDetail({ ...d, record: attendanceDisplay(d.record) })
       setDetailOpen(true)
     } catch (e) {
-      if (currentQuery.current === key && sequence === detailSequence.current) setError(e)
+      if (!isCurrent()) return
+      if (e instanceof ApiError && e.status === 401) expireSession()
+      else {
+        closeDetails()
+        setError(e)
+      }
     }
   }
 
@@ -228,11 +267,14 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
         }
         try {
           const result = await schedulingApi.revokeMakeup(punch.id, reason.trim())
+          if (!isCurrentPage() || sessionExpired.current) return
           message.success(result.message)
           await openDetail(recordId)
           await load()
         } catch (error) {
-          message.error(error instanceof Error ? error.message : '撤销失败，请核对')
+          if (!isCurrentPage() || sessionExpired.current) return
+          if (error instanceof ApiError && error.status === 401) expireSession()
+          else message.error(error instanceof Error ? error.message : '撤销失败，请核对')
           throw error
         }
       },
@@ -332,6 +374,7 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
     },
   ]
 
+  if (error instanceof ApiError && error.status === 401) return <ErrorState error={error} />
   return (
     <div style={{ padding: 24 }}>
       {publicSourceId != null && <PublicOutingSourceModal recordId={publicSourceId} onClose={() => setPublicSourceId(null)} onChanged={() => void load()} />}
@@ -416,7 +459,7 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
       <Drawer
         title={detail ? `${detail.record.employee_name} · ${detail.record.work_date} 考勤详情` : '考勤详情'}
         open={detailOpen}
-        onClose={() => { detailSequence.current++; setDetailOpen(false) }}
+        onClose={closeDetails}
         width={560}
         destroyOnClose
       >
