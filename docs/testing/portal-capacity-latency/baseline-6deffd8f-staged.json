@@ -1,0 +1,43 @@
+{
+  "status": "STAGED_NOT_RUN",
+  "scope": "SAME_VERSION_NORMAL_CONFIGURATION_REQUEST_LIST_CAPACITY",
+  "revision": "6deffd8ff4a1c7dcc6ff148df7516992c35731d4",
+  "source_manifest_sha256": "db7db10898027094b602b8e497088858742005915aab500cce1dd7ed6bdfd4be",
+  "source_manifest_files": 1206,
+  "requires_runtime_images_from": "combined-6deffd8f-r1",
+  "migration_head": "0115_preserve_tax_history",
+  "package_sha256": "aecf3057f8c1adf0fbe751333ee4a41b9320843f301a3439eb947544e7de0742",
+  "script_manifest_sha256": "8f8228ac4fdd713a2c3c6ae560b483f5d513c7283ea5a01d82babb30c059cbea",
+  "runner_sha256": "0b5cfe6d4ca334b09a136ac0661f7e2c1dfa213e8cb01493bef306e43234783f",
+  "local_static_source_and_package_verified": true,
+  "server_package_verification": {
+    "sha256_matches": true,
+    "jobs_checked": 2,
+    "files_verified_per_job": 6,
+    "measurement_started": false
+  },
+  "same_version_full_candidate_check": null,
+  "server_idle_window_confirmed": null,
+  "candidate_full_api_test_memory": "2g",
+  "performance_test_api_memory_limit": "768m",
+  "runs": [
+    {
+      "server_job": "uat02-6deffd8f-baseline-c20-r1",
+      "concurrency": 20,
+      "planned_reads": 800,
+      "planned_pilot_reads": 2,
+      "server_exit_code": null,
+      "http_p95_ms": null
+    },
+    {
+      "server_job": "uat02-6deffd8f-baseline-c200-r1",
+      "concurrency": 200,
+      "planned_reads": 800,
+      "planned_pilot_reads": 2,
+      "server_exit_code": null,
+      "http_p95_ms": null
+    }
+  ],
+  "exclusive_target_http_p95_ms_each_mode": 500,
+  "uses_same_server_lock_as_full_run": true
+}

@@ -186,5 +186,173 @@
     },
     "scope_limit": "演示工资核对了重新锁定、旧工资条和个税累计，未实际付款。已导出代发文件后重新锁定、等待锁定期间收权另验。"
   },
-  "web_retry_note": "1d055529 和 d9026829 服务器专项均已发现同 6 项在弹窗入场动画时提前检查可见性。保留断言，6deffd8f 等待显示完成后再核对。单项补验首次命令的筛选条件被错误拆分，结果无效，另起第二次核对。"
+  "web_retry_note": "1d055529 和 d9026829 服务器专项均已发现同 6 项在弹窗入场动画时提前检查可见性。保留断言，6deffd8f 等待显示完成后再核对。单项补验首次命令的筛选条件被错误拆分，结果无效，另起第二次核对。",
+  "dialog_verification": {
+    "web_retries": [
+      {
+        "revision": "1d0555295ac0f0427e35d58db5e4b663f01949b4",
+        "job": "verified-receipts-1d055529-web-r1",
+        "source_manifest_sha256": "738f7f395940630f8b060037f6ad856d6022749df918848fb74457c6eda7db08",
+        "web_specific_sha256": "63aa06a6629f92a381a69b9ccdccfee1d1af313fa378fa4d08a6bd2cea2951f8",
+        "runner_exit": 1,
+        "web_build_exit": 0,
+        "web_specific_exit": 1,
+        "passed": 63,
+        "failed": 6
+      },
+      {
+        "revision": "d9026829b363c1987735dc727a55a4ca5b7099a5",
+        "job": "verified-scope-d9026829-web-r1",
+        "source_manifest_sha256": "ac28a0feac9dc842311dd30f312fe1f35ef7acaf65cb94e31fc30035d8629428",
+        "web_specific_sha256": "b6350cf58c136c84372d36309b5586e5fab1d5a61b0d84848084b3976420c908",
+        "runner_exit": 1,
+        "web_build_exit": 0,
+        "web_specific_exit": 1,
+        "passed": 63,
+        "failed": 6
+      }
+    ],
+    "selective_retry": {
+      "job": "relock-dialog-6deffd8f-r2",
+      "revision": "6deffd8ff4a1c7dcc6ff148df7516992c35731d4",
+      "runner_exit": 0,
+      "scope": "D902_BUILDER_WITH_ONE_TEST_READ_ONLY",
+      "builder": "sha256:ec35fb8c80855b3daf3f6415d49e6bfbdd6bdd483cdd0b58324b4f77b9fd34e7",
+      "test_sha256": "1be251f53e45eb7b29aa0419d5a5c663ed1ee871541b7c7ba339db4dd43bb5c2",
+      "log_sha256": "19c29a895c566266fcd55ca58f8fcd83c17e91faf5ef96d49a6ace7c2b80f4df",
+      "passed": 7,
+      "skipped": 19,
+      "seconds": 164.38,
+      "full_suite": false
+    }
+  },
+  "original_bank_export": {
+    "revision": "5e979950eb848b9788c4235c1a99b027734dcc54",
+    "job": "verified-scope-5e979950-api-r1",
+    "source_manifest_sha256": "b98bc93ab66295e098db9ccca9557aaf1180dc969a4916b9324e9d38b4ee1d81",
+    "audit_sha256": "72c4ab4cfee5881d14d711468d1b0ecde74970ac9dcd844b5013c6e8966aa4c3",
+    "report_sha256": "7da60c95eaf456186920bd84ae49ad4ae6d1eac4b05285c39feff04f3b07d37d",
+    "log_sha256": "0cadc9a6999ef46b97911bcf66fe0a517f4197fdfd6642802b13e1a9c96e95fe",
+    "runner_exit": 0,
+    "tests_each_mode": [
+      10,
+      10
+    ],
+    "modes": [
+      "development",
+      "production"
+    ],
+    "temporary_resources_cleaned": true,
+    "source_fingerprints_checked_before_and_after": true,
+    "not_full_regression": true
+  },
+  "preserve_tax_history": {
+    "revision": "479433c66871d09b0851282e76f74a2002f23848",
+    "job": "verified-history-479433c6-api-r1",
+    "source_manifest_sha256": "33d51ce747331cf60c3ebfb69ef67b9a0263b7db33a036b6e7f4b85de3a2d1bb",
+    "audit_sha256": "1e27020dba59966ce60e92784e0d8e614c2297355cdfe7ace4bc8c96142e9f8a",
+    "report_sha256": "e4bea0b16e793303de39e6e1050440ece441b6ab3c1cbf072e5a4b65f1b5973d",
+    "log_sha256": "229d449251dc23c0cc233aa9b718edd83bdff3346c6f43daa6e908b06c6f7ea1",
+    "runner_exit": 0,
+    "tests_each_mode": [
+      21,
+      21
+    ],
+    "modes": [
+      "development",
+      "production"
+    ],
+    "temporary_resources_cleaned": true,
+    "source_fingerprints_checked_before_and_after": true,
+    "not_full_regression": true,
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1206,
+    "api_files_checked": 469,
+    "upgrade": {
+      "job": "isolated-0091-to-0115-479433c6-r1",
+      "runner_exit": 0,
+      "status": "PASS",
+      "terminal_sha256": "a841471a7987f4e71bba417d38f712db01142450f463dedeb635268c53fe0291",
+      "cleanup_sha256": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+      "report_sha256": "687c52eb2d30650a6cc52b69579fec6d984d1769a76261de688236014465017a",
+      "populated_probe_sha256": "05958a40048cad4d49888276bf13c30fa22e77e54f63b095ea450113884e82ac",
+      "old_tables_preserved": 159,
+      "old_business_rows": 678,
+      "automatically_added_role_grants": 0,
+      "old_constraints_preserved": 610,
+      "old_indexes_preserved": 351,
+      "base_copy_tax_generations": 0,
+      "populated_copy": {
+        "tables_unchanged": 180,
+        "tax_entries_before": 2,
+        "update_rejected": true,
+        "delete_rejected": true,
+        "truncate_rejected": true,
+        "append_verified": true,
+        "tax_entries_after_rollback": 2
+      },
+      "no_published_ports": true,
+      "formal_runtime_metadata_unchanged": true,
+      "backup_sha256_unchanged": true,
+      "temporary_resources_cleaned": true,
+      "formal_release": false
+    },
+    "independent_review": {
+      "result": "PASS / LIMITED-SCOPE",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "scope": "工资差额、工资条、银行导出、等待中收回两项权限、个税历史保护与副本升级。未验正式数据库角色及真实工资。"
+    }
+  },
+  "sick_reopen_roles": {
+    "revision": "d9026829b363c1987735dc727a55a4ca5b7099a5",
+    "job": "verified-scope-d9026829-api-r1",
+    "source_manifest_sha256": "ac28a0feac9dc842311dd30f312fe1f35ef7acaf65cb94e31fc30035d8629428",
+    "audit_sha256": "16b7159952f8e0784a12f3d4d80821ee51a51bc2e2fa1385f193e02fc9ad4a20",
+    "report_sha256": "6d1afff4129eb6984a608e07bd532f7a2af45010db207787ebe4bcc3bf8037ef",
+    "runner_exit": 0,
+    "api_files_checked": 468,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      91,
+      91
+    ],
+    "files": [
+      "test_sick_leave_pay_management.py",
+      "test_payroll_reopen_requests.py",
+      "test_payroll_reopen_regular_trial.py",
+      "test_payroll_reopen_relock.py",
+      "test_payroll_reopen_revision.py",
+      "test_performance_period_scores.py",
+      "test_sick_leave_payroll_flow.py",
+      "test_sick_leave_payroll_role_scope.py",
+      "test_payroll_detail_revision.py",
+      "test_payroll_reopen_trial_guard.py",
+      "test_company_password_rules.py",
+      "test_payroll_reopen_tax_projection.py",
+      "test_payroll_bank_exports.py"
+    ],
+    "empty_database_upgrade_0113_to_0114_and_back_then_head": true,
+    "source_files": 1205,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "115b56f8597eaf3684d0c8c3097b35c3265b08f5ae861403ee3be1ddb4b07159"
+  },
+  "combined_6deffd8f": {
+    "job": "combined-6deffd8f-r1",
+    "revision": "6deffd8ff4a1c7dcc6ff148df7516992c35731d4",
+    "source_manifest_sha256": "db7db10898027094b602b8e497088858742005915aab500cce1dd7ed6bdfd4be",
+    "status": "QUEUED",
+    "requires": [
+      "verified-history-6deffd8f-api-r1 PASS",
+      "verified-history-6deffd8f-web-r1 PASS",
+      "combined-46cd9d3c-r1 EXIT"
+    ],
+    "runner_exit": null,
+    "automatic_activation": false
+  }
 }
