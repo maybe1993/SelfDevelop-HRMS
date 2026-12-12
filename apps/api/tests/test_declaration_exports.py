@@ -19,6 +19,9 @@ from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
 from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
+from tests.test_payroll_reopen_relock import (
+    change_salary, lock_request, register, relock_case, relock_storage, save_trial,
+)
 
 
 PERIOD = '2026-11'
@@ -368,3 +371,64 @@ async def test_personal_access_does_not_expand_declaration_scope_and_grants_are_
         assert await saved_state(sample) == before
     finally:
         assert (await patch_user(sample.a, sample.uid, {'clear_employee': True})).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_tax_and_insurance_files_follow_actual_relock_and_preserve_original_history(relock_case):
+    sample, original, base = relock_case
+    async with sample.factory() as db:
+        employee = await db.get(Employee, sample.eid)
+        code = employee.employee_no
+    permissions = [grant for read, export, _, _ in SETTINGS.values() for grant in (read, export)]
+    fields = {name: value for _, _, field, _ in SETTINGS.values() for name, value in field.items()}
+    writer = await role_login(sample, permissions, fields)
+
+    async def collect(client, income, tax, expected_receipts):
+        previews = {}
+        for kind, (_, _, _, title) in SETTINGS.items():
+            path = f'{ROOT}/{kind}/{PERIOD}'
+            preview = await read_preview(client, path, kind, PERIOD)
+            assert len(preview['items']) == expected_receipts
+            response = await client.post(path, json={'token': preview['token']})
+            assert response.status_code == 200, response.text
+            book = load_workbook(BytesIO(response.content), read_only=True)
+            try:
+                [row] = [v for v in book[title].values if v[3] == code]
+                expected = [income, 0, 600, 0, 0, tax] if kind == 'tax' else [10000, 500, 500, 10000, 100, 100]
+                assert list(row[5:-1]) == expected
+            finally:
+                book.close()
+            previews[path] = preview
+        return previews
+
+    try:
+        before = await collect(writer, 100000, 6920, 0)
+        revision = await register(sample.a, base, sample.eid, 'declaration-real-revision')
+        url = f"{base}/revisions/{revision['id']}/trial"
+        await change_salary(sample, '110000')
+        saved = await save_trial(sample.a, url, sample.eid, 'declaration-real-save')
+        locked = await sample.a.post(url + '/lock', json=lock_request(saved, 'declaration-real-lock'))
+        assert locked.status_code == 200, locked.text
+        current_id = locked.json()['replacement_detail_id']
+        assert current_id != original.id
+        protected = await relock_storage(sample, original.task_id)
+        for path, preview in before.items():
+            stale = await writer.post(path, json={'token': preview['token']})
+            assert stale.status_code == 409 and stale.json()['code'] == 'DECLARATION_CHANGED'
+        reader, login = await sample.login()
+        assert login.status_code == 200 and reader.cookies['session_id'] != writer.cookies['session_id']
+        after = await collect(reader, 110000, 7920, 1)
+        assert all(after[path]['token'] != value['token'] for path, value in before.items())
+        assert await relock_storage(sample, original.task_id) == protected
+        async with sample.factory() as db:
+            receipts = (await db.scalars(select(PayrollDeclarationExport).where(
+                PayrollDeclarationExport.created_by == sample.uid).order_by(PayrollDeclarationExport.id))).all()
+            assert [r.kind for r in receipts] == ['tax', 'insurance', 'tax', 'insurance']
+            for index, receipt in enumerate(receipts):
+                assert (original.id in receipt.detail_ids) == (index < 2)
+                assert (current_id in receipt.detail_ids) == (index >= 2)
+            old = await db.get(PayrollDetail, original.id)
+            assert old.tax == Decimal(6920) and old.tax_snapshot == original.tax_snapshot
+    finally:
+        async with sample.factory.begin() as db:
+            await db.execute(delete(PayrollDeclarationExport).where(PayrollDeclarationExport.created_by == sample.uid))
