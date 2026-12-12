@@ -116,9 +116,8 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
     (f) => f.required && !mapping[f.key] && !(f.key === 'punch_minute' && mapping.source_time),
   )
 
-  const handleFile = async (file: File) => {
+  const handleFile = async (file: File, sequence: number) => {
     if (!access.can('import')) return
-    const sequence = ++opening.current
     const text = await file.text()
     if (!active.current || sequence !== opening.current) return
     const result = parseCsv(text)
@@ -317,9 +316,11 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
         <Upload.Dragger
           accept=".csv,text/csv"
           beforeUpload={(f) => {
-            void handleFile(f).catch(e => {
-              if (!active.current) return
-              const detail = e instanceof Error ? e.message : ''
+            const sequence = ++opening.current
+            void handleFile(f, sequence).catch(e => {
+              if (!active.current || sequence !== opening.current) return
+              // 浏览器读文件时也可能返回 DOMException，按实际的提示内容处理。
+              const detail = typeof e?.message === 'string' ? e.message : ''
               toast.error(/[\u4e00-\u9fff]/.test(detail) ? detail : '无法读取此文件。请将文件保存到本机，再重新选择 CSV 文件。')
             })
             return false
