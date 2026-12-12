@@ -319,7 +319,7 @@ it('混合来源按月份核对，同月外部原件跳过，系统工资仍逐�
     { period: skippedNovember.period, amount: '100.25', wage_count: 2 },
   ]) as never)
   const dialog = await openAdoption()
-  expect(screen.getByText('用于补缺的原表须由上传这些原表的同一位薪资专员确认。', { exact: false })).toBeInTheDocument()
+  expect(screen.getByText('薪资专员各自确认本人上传的补缺原表。', { exact: false })).toBeInTheDocument()
   expect(screen.getByText('跳过的原表无需核对上传人。', { exact: false })).toBeInTheDocument()
   const skipped = (await within(dialog).findByText('该月已有系统工资，外部原件已跳过')).closest('tr')
   expect(skipped).not.toBeNull()
@@ -423,5 +423,129 @@ it('打开核对前重新读取到上传人限制时，返回历史并隐藏确�
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(screen.queryByRole('button', { name: '开始核对已发年度款' })).not.toBeInTheDocument()
   expect(vi.mocked(api.get).mock.calls.some(([path]) => path.includes('/native?'))).toBe(false)
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+const externalSeptember: OpeningExternalMonth = { period: `${year}-09`, amount: '50.00', wage_count: 1, source: 'external' }
+const sharedOctober: OpeningExternalMonth = { ...externalOctober, wage_count: 2 }
+const uploaderMonths = [externalSeptember, sharedOctober, skippedNovember]
+const uploaderTotal = '350.75'
+const signedAndWaiting = '你已确认本人上传的原表，请等待其他上传人。'
+const partialSaved = '本人确认已保存，尚待其他上传人确认。'
+const partialHistory = '这次仅保存该上传人确认的原表。'
+const uploaderConsent = '我已核对系统工资和合计金额，并确认本人上传且用于补缺的原表'
+
+function mockUploaderReview(pendingUploaders = 2) {
+  mockAdoption(uploaderMonths, uploaderTotal)
+  const originalGet = vi.mocked(api.get).getMockImplementation()!
+  vi.mocked(api.get).mockImplementation(async path => {
+    const value = await originalGet(path) as OpeningReviewState
+    if (path.includes('/native?')) return value as never
+    const last = saved.at(-1)
+    const waiting = last?.status === 'AWAITING_UPLOADERS'
+    return { ...value, my_periods: [externalOctober.period], pending_uploaders: waiting ? 1 : last?.payroll_integration ? 0 : pendingUploaders,
+      ...(waiting ? { can_save: false, adoption_available: false, configuration_token: null, external_months: [], message: signedAndWaiting } : {}),
+    } as never
+  })
+}
+
+function savedUploaderReview(body: OpeningReviewCreate, awaiting: boolean, idempotent = false) {
+  const item: OpeningReview = { ...row(1, uploaderTotal), request_key: body.request_key, reason: body.reason,
+    months: [
+      { period: externalSeptember.period, amount: externalSeptember.amount, wage_count: 1 },
+      { period: sharedOctober.period, amount: sharedOctober.amount, wage_count: 2 },
+      { period: skippedNovember.period, amount: '100.25', wage_count: 2 },
+    ],
+    status: awaiting ? 'AWAITING_UPLOADERS' : 'CURRENT', payroll_integration: !awaiting,
+    message: awaiting ? partialHistory : '本轮上传人确认齐全。',
+  }
+  saved = [item]
+  return { id: item.id, idempotent, review: item, payroll_integration: !awaiting,
+    message: awaiting ? partialSaved : '已确认用于后续算薪。' }
+}
+
+it('多位上传人均核对系统工资和总金额，同月只确认本人上传的原表，部分签署保留历史', async () => {
+  mockUploaderReview()
+  vi.mocked(api.post).mockImplementation(async (_, body) => savedUploaderReview(body as OpeningReviewCreate, true) as never)
+  const dialog = await openAdoption()
+  await within(dialog).findByText('全体 Excel 或 CSV 原件汇总')
+  expect(screen.getByText(`本人上传的补缺原表涉及${year}年10月。`)).toBeInTheDocument()
+  expect(screen.getByText('还需2位上传人确认（含你）。')).toBeInTheDocument()
+  expect(within(dialog).getByText('可计入的年度款合计350.75元，与计划已发金额一致。')).toBeInTheDocument()
+  expect(within(dialog).getByText('由该月原表上传人确认')).toBeInTheDocument()
+  const ownMonth = within(dialog).getByText('本月只确认本人上传的文件').closest('tr')!
+  expect(within(ownMonth).getByText('2')).toBeInTheDocument()
+  expect(within(dialog).queryByRole('button', { name: adoptionButton })).not.toBeInTheDocument()
+  fill(dialog, '本次核对说明')
+  const submit = within(dialog).getByRole('button', { name: '提交本人确认' })
+  expect(submit).toBeDisabled()
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: uploaderConsent }))
+  fireEvent.click(submit)
+  await screen.findByText(signedAndWaiting)
+  await screen.findByText(partialSaved)
+  expect(screen.getByText('还需1位上传人确认。')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '开始核对已发年度款' })).not.toBeInTheDocument()
+  expect(screen.queryByText('本接续期已确认用于后续算薪。')).not.toBeInTheDocument()
+  expect(screen.getByText('部分原表已确认')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '查看记录501的核对明细' }))
+  await screen.findByText(partialHistory)
+  expect(screen.getByText('此记录仅保存该上传人的确认。表中金额为整轮核对汇总。算薪是否采用请看上方最新状态。')).toBeInTheDocument()
+  expect(api.post).toHaveBeenCalledTimes(1)
+  const body = vi.mocked(api.post).mock.calls[0][1]
+  expect(body).toMatchObject({ adopt_for_payroll: true, confirmations: [
+    { detail_id: 77, item_ids: [79], no_annual_income: false }, { detail_id: 88, item_ids: [], no_annual_income: true },
+  ] })
+  expect(body).not.toHaveProperty('my_periods')
+})
+
+it('部分确认的回执丢失后以原提交编号重试并显示等待其他上传人', async () => {
+  mockUploaderReview()
+  vi.mocked(api.post).mockImplementationOnce(async (_, body) => {
+    savedUploaderReview(body as OpeningReviewCreate, true)
+    throw new ApiError(0, { code: 'NETWORK_UNAVAILABLE', message: '' })
+  }).mockImplementationOnce(async (_, body) => savedUploaderReview(body as OpeningReviewCreate, true, true) as never)
+  const dialog = await openAdoption()
+  await within(dialog).findByText('全体 Excel 或 CSV 原件汇总')
+  fill(dialog, '本次核对说明')
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: uploaderConsent }))
+  fireEvent.click(within(dialog).getByRole('button', { name: '提交本人确认' }))
+  await within(dialog).findByText('暂时无法确认提交结果')
+  fireEvent.click(within(dialog).getByRole('button', { name: '重试本次提交' }))
+  await screen.findByText(signedAndWaiting)
+  expect(api.post).toHaveBeenCalledTimes(2)
+  expect(vi.mocked(api.post).mock.calls[1][1]).toEqual(vi.mocked(api.post).mock.calls[0][1])
+  expect(screen.getByText('部分原表已确认')).toBeInTheDocument()
+})
+
+it('最后一位上传人确认后显示已用于后续算薪，允许开启下一轮', async () => {
+  mockUploaderReview(1)
+  vi.mocked(api.post).mockImplementation(async (_, body) => savedUploaderReview(body as OpeningReviewCreate, false) as never)
+  const dialog = await openAdoption()
+  await within(dialog).findByText('全体 Excel 或 CSV 原件汇总')
+  fill(dialog, '本次核对说明')
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: uploaderConsent }))
+  fireEvent.click(within(dialog).getByRole('button', { name: '提交本人确认' }))
+  await screen.findByText('本接续期已确认用于后续算薪。')
+  expect(screen.getByText('本轮上传人已全部确认。')).toBeInTheDocument()
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  fireEvent.click(screen.getByRole('button', { name: '开始核对已发年度款' }))
+  const next = await screen.findByRole('dialog')
+  await within(next).findByText('本次提交将开启新一轮确认。')
+  expect(within(next).getByRole('checkbox', { name: uploaderConsent })).not.toBeChecked()
+  expect(within(next).getByRole('button', { name: '提交本人确认' })).toBeDisabled()
+})
+
+it.each([
+  { my_periods: [externalOctober.period, externalOctober.period], pending_uploaders: 2 },
+  { my_periods: [externalOctober.period, externalSeptember.period], pending_uploaders: 2 },
+  { my_periods: [skippedNovember.period], pending_uploaders: 2 },
+  { my_periods: [externalOctober.period], pending_uploaders: -1 },
+])('上传人月份或待确认人数无法核对时拒绝开放确认（%j）', async scope => {
+  vi.mocked(api.get).mockResolvedValue({
+    ...state(), adoption_available: true, external_months: uploaderMonths, ...scope,
+  } as never)
+  render(component())
+  await screen.findByText('核对资料未读完整，请重新读取后再处理。')
+  expect(screen.queryByRole('button', { name: '开始核对已发年度款' })).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
 })

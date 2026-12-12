@@ -84,7 +84,10 @@ UPLOADER_NOTICE = '只有上传本次所用原表的薪资专员才能确认。�
 
 
 def _uploader_allowed(value, user_id):
-    return not value.get('uploaders') or value['uploaders'] == {user_id}
+    return not value.get('uploaders') or user_id in value['uploaders'] - value['confirmed']
+
+
+PARTIAL_NOTICE = '本次仅确认本人上传的原表。全部上传人确认后才能用于算薪，请以最新核对结果为准。'
 
 
 async def _state(db, employee_id, year):
@@ -118,12 +121,15 @@ async def _state(db, employee_id, year):
     token = signed(dict(policy=POLICY, employee_id=employee_id, year=year, plan_id=plan.id,
         plan_digest=plan.digest, opening_digest=opening_digest, native_revision=native['revision'],
         external=external, document_links=choice['links'], reviews=[dict(id=row.id, digest=row.digest) for row in reviews]))
-    return dict(plan=plan, opening=opening, opening_digest=opening_digest, reviews=reviews,
+    confirmed = store.carried_confirmations(reviews[-1] if reviews else None, plan.digest, native['revision'], choice)
+    return dict(plan=plan, opening=opening, owners=choice['owners'], confirmed=confirmed, opening_digest=opening_digest, reviews=reviews,
         native=native, external=external, external_months=choice['months'], uploaders=choice['uploaders'], previous=previous, configuration_token=token,
         status=status, message=message)
 
 
 def _review_view(row, *, status, message, current_plan_id, current_opening_digest):
+    if store.awaiting_uploaders(row):
+        status, message = 'AWAITING_UPLOADERS', PARTIAL_NOTICE
     value = row.sources['normalized']
     return dict(id=row.id, year=row.year, version=row.version, plan_id=row.plan_id,
         plan_digest=row.plan_digest, opening_digest=row.opening_digest, digest=row.digest,
@@ -134,12 +140,14 @@ def _review_view(row, *, status, message, current_plan_id, current_opening_diges
                 for month in value['months']], status=status, message=message,
         external_documents_pending=bool(row.sources['external_source_references'] and not row.sources.get('adoption')),
         is_current_plan=row.plan_id == current_plan_id, matches_current_opening=row.opening_digest == current_opening_digest,
-        payroll_integration=bool(row.sources.get('adoption')))
+        payroll_integration=bool(row.sources.get('adoption')) and not store.awaiting_uploaders(row))
 
 
 async def _history_view(db, row, current):
     context = dict(current_plan_id=current['plan'].id if current['plan'] else None,
                    current_opening_digest=current['opening_digest'])
+    if store.awaiting_uploaders(row):
+        return _review_view(row, status='AWAITING_UPLOADERS', message=PARTIAL_NOTICE, **context)
     if row.sources['external_source_references'] and not row.sources.get('adoption'):
         return _review_view(row, status='PENDING_EXTERNAL_DOCUMENTS',
             message='这份记录含外部来源，仍待补齐可取用的原件；摘要不能代替原件核实。', **context)
@@ -218,6 +226,19 @@ async def read_reviews(employee_id: int, request: Request, db: DbSession, princi
         fresh = await _final_access(request, db, principal, employee_id)
         different = value['status'] == 'REVIEW_REQUIRED' and not _uploader_allowed(value, fresh.user_id)
         can_save = fresh.has_permission('salary:write') and value['status'] == 'REVIEW_REQUIRED' and not different
+        progress = {}
+        message = UPLOADER_NOTICE if different else value['message']
+        if (value['status'] == 'REVIEW_REQUIRED' and fresh.has_permission('salary:write')
+                and len(value['uploaders']) > 1 and fresh.user_id in value['uploaders']):
+            progress = dict(my_periods=sorted({item['period'] for item in value['owners']
+                if item['user_id'] == fresh.user_id}), pending_uploaders=0 if current else
+                len(value['uploaders'] - value['confirmed']))
+            if different:
+                message = '你已确认本人上传的原表，请等待其他上传人确认。'
+            elif current:
+                message = '所有原表均已确认。重新发起核对后，须等各位上传人再次确认才能算薪。'
+            else:
+                message = '请核对系统工资和年度款合计，只确认本人上传的补缺原表。'
         return dict(employee_id=employee_id, year=year, plan_id=value['plan'].id if value['plan'] else None,
             plan_version=value['plan'].version if value['plan'] else None, plan_digest=value['plan'].digest if value['plan'] else None,
             opening=dict(through_period=value['opening']['through_period'], paid_annual=value['opening']['paid_annual']) if value['opening'] else None,
@@ -226,7 +247,7 @@ async def read_reviews(employee_id: int, request: Request, db: DbSession, princi
             status=value['status'], can_save=can_save, total=len(latest), items=items,
             external_documents_pending=value['status'] == 'PENDING_EXTERNAL_DOCUMENTS',
             external_months=value.get('external_months', []) if can_save else [],
-            adoption_available=can_save, payroll_integration=current, message=UPLOADER_NOTICE if different else value['message'])
+            adoption_available=can_save, payroll_integration=current, message=message, **progress)
     except DOMAIN_ERRORS as exc:
         # 登录在业务等待中失效时，优先按真实登录失效处理，不伪装成资料错误。
         await current_login(request, db)
@@ -274,10 +295,12 @@ async def create_review(employee_id: int, payload: ReviewCreate, request: Reques
         await db.commit()
         message = ('已确认，本次核对用于后续算薪。原工资和已锁定工资保留。' if payload.adopt_for_payroll
                    else '逐月来源核对已保存，未改写原工资或发薪。')
+        if store.awaiting_uploaders(row):
+            message = PARTIAL_NOTICE
         return dict(id=row.id, idempotent=replay,
             review=_review_view(row, status='SAVED', message=message,
                 current_plan_id=row.plan_id, current_opening_digest=row.opening_digest),
-            payroll_integration=payload.adopt_for_payroll, message=message)
+            payroll_integration=payload.adopt_for_payroll and not store.awaiting_uploaders(row), message=message)
     except DOMAIN_ERRORS as exc:
         # 登录在业务等待中失效时，优先按真实登录失效处理，不伪装成资料错误。
         await current_login(request, db)

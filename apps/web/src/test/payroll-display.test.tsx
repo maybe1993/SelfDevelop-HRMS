@@ -117,7 +117,7 @@ it('工资折算方式沿用旧方案默认值，仅工作日方式要求有效�
   expect(schemeForm?.getFieldValue('day_count_mode')).toBe('fixed_21_75')
   expect(dialog.getByRole('textbox', { name: '方案版本' })).toHaveValue('v1')
   expect(dialog.getByRole('textbox', { name: '每日标准工时' })).toHaveValue('8')
-  expect(dialog.getByText('用于计算时薪和按时薪计发的加班费。已锁定工资保留原计算结果。')).toBeVisible()
+  await waitFor(() => expect(dialog.getByText('用于计算时薪和按时薪计发的加班费。已锁定工资保留原计算结果。')).toBeVisible(), uiWait)
   expect(listCalendars).not.toHaveBeenCalled()
   await choose('工资折算方式', '工作日天数')
   expect(await dialog.findByText('工作日历未能读取。', {}, uiWait)).toBeInTheDocument()

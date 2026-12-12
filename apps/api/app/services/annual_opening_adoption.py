@@ -22,6 +22,7 @@ async def choose(db, native_periods, refs, external):
     months, selected, links = {}, [], []
     pending = False
     uploaders = set()
+    owners = []
     for ref, wage in zip(refs, rows, strict=True):
         period = wage['period']
         skip = period in native_periods
@@ -44,11 +45,13 @@ async def choose(db, native_periods, refs, external):
             pending = True
             continue
         uploaders.add(uploader)
+        owners.append(dict(version_id=ref['version_id'], period=period, user_id=uploader))
         links.append(dict(version_id=ref['version_id'], link_id=link['id'], digest=link['digest']))
         selected.append(wage)
         month['amount'] += sum(Decimal(item['amount']) for item in wage['items'])
     values = [dict(row, amount=format(row['amount'], '.2f')) for _, row in sorted(months.items())]
-    return dict(pending=pending, uploaders=uploaders, months=values, links=sorted(links, key=lambda r:r['version_id']),
+    return dict(pending=pending, uploaders=uploaders, months=values,
+                owners=sorted(owners, key=lambda r:r['version_id']), links=sorted(links, key=lambda r:r['version_id']),
                 bundle=legacy._bundle(selected))
 
 
@@ -98,6 +101,8 @@ async def payroll_review(db, plan, opening):
         if not adopted:
             raise AnnualPaymentError('请薪资专员先逐月核对历史工资，确认后再试算。')
         row = rows[-1]
+        if store.awaiting_uploaders(row):
+            raise AnnualPaymentError('还有原表未确认，请等各位上传人确认本人上传的原表后再试算。')
         if (row.id != adopted[-1].id or row.sources['normalized']['opening_anchor'] != opening
                 or not (await store.source_status(db, row))['sources_current']):
             raise AnnualPaymentError('原工资、原表或接续金额已变化，请薪资专员重新逐月确认。')

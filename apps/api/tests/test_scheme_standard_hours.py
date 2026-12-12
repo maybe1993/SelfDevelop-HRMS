@@ -5,10 +5,14 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
-from app.models.payroll import SalaryScheme
+from app.models.attendance import PunchRecord
+from app.models.payroll import SalaryScheme, TaxLedger
+from tests.rbac_client import patch_user
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
-from tests.test_monthly_salary_rate_segments_flow import rates_case, save_salary  # noqa: F401
+from tests.test_monthly_salary_rate_segments_flow import (  # noqa: F401
+    day, rates_case, rates_rehire_case, recalculate_attendance, save_salary,
+)
 from tests.test_payroll_attendance_period_flow import amounts
 from tests.test_payroll_transactions import payroll_transactions, read_state  # noqa: F401
 
@@ -204,3 +208,117 @@ async def test_changed_scheme_hours_require_a_new_trial_and_preserve_payroll(rat
     assert renewed['rates']['day_count_basis']['daily_work_hours'] == '6.00'
     assert (await wage_view(s, task_id))['attendance_needs_refresh'] is False
     assert await wage_view(s, old_task) == old_wage and await amounts(s, old_task) == old_statement
+
+
+@pytest.mark.asyncio
+async def test_midmonth_raise_pays_each_overtime_day_at_its_own_seven_and_half_hour_rate(rates_case):
+    s = rates_case
+    worker = await specialist(s, CALCULATE)
+    await save_salary(s, 1, '13050')
+    await save_salary(s, 16, '26100')
+    scheme_id = await publish_scheme(s, worker, daily_work_hours='7.50')
+
+    # 两个工资标准的时薪分别为 13050 ÷ 21.75 ÷ 7.5 = 80 和 160。
+    # 分别保留一天加班核对实际金额，恢复两天后按同一个任务重新试算再锁定。
+    task_id = None
+    for overtime_days, amount in (((2,), '120.00'), ((16,), '240.00'), ((2, 16), '360.00')):
+        async with s.factory.begin() as db:
+            for number in (2, 16):
+                punch = await db.scalar(select(PunchRecord).where(PunchRecord.employee_id == s.eid,
+                    PunchRecord.work_date == day(number), PunchRecord.punch_type == 'punch_out'))
+                assert punch is not None
+                punch.punch_minute = 1140 if number in overtime_days else 1080
+        await recalculate_attendance(s)
+        current = await calculate(s, worker, scheme_id)
+        if task_id is None:
+            task_id = current
+        assert current == task_id
+        draft = await amounts(s, task_id)
+        basis = draft['rates']
+        assert basis['day_count_basis']['daily_work_hours'] == '7.50'
+        assert [(row['day'], row['effective_minutes']) for row in basis['overtime_days']] == [
+            (str(day(number)), 60) for number in overtime_days]
+        assert [(row['start'], Decimal(row['reference']), row['workday_ot']) for row in basis['segments']] == [
+            (str(day(1)), Decimal('13050'), 60 if 2 in overtime_days else 0),
+            (str(day(16)), Decimal('26100'), 60 if 16 in overtime_days else 0),
+        ]
+        # 五个排班工作日按调薪前两日、调薪后三日加权。工作日加班按 1.5 倍支付。
+        assert draft['lines']['BASE'] == Decimal('20880.00')
+        assert draft['lines']['WORK_OT'] == Decimal(amount)
+        assert draft['gross'] == Decimal('20880.00') + Decimal(amount)
+
+    result = checked(await worker.post(f'{ROOT}/tasks/{task_id}/lock', json={}))
+    assert result['status'] == 'locked' and result['idempotent'] is False
+    locked = await wage_view(s, task_id)
+    assert locked['status'] == 'locked' and Decimal(locked['gross_pay']) == Decimal('21240.00')
+    lines = {row['code']: Decimal(row['amount']) for row in locked['items']}
+    assert lines['WORK_OT'] == Decimal('360.00')
+    assert (await amounts(s, task_id))['rates'] == basis
+
+
+@pytest.mark.asyncio
+async def test_same_month_rehire_with_seven_and_half_hour_scheme_has_one_payslip_and_tax_entry(rates_rehire_case):
+    s = rates_rehire_case
+    worker = await specialist(s, [*CALCULATE, 'payroll:issue_payslip'])
+    scheme_id = await publish_scheme(s, worker, daily_work_hours='7.50')
+    task_id = await calculate(s, worker, scheme_id)
+    path = f'{ROOT}/tasks/{task_id}'
+    draft = await amounts(s, task_id)
+    basis = draft['rates']
+    assert basis['day_count_basis']['daily_work_hours'] == '7.50'
+    assert [(row['day'], row['effective_minutes']) for row in basis['overtime_days']] == [
+        (str(day(2)), 60), (str(day(16)), 60)]
+    terms = basis['employment_terms']
+    # 原任期月薪 13050 × 20/30，返聘月薪 26100 × 15/30。两天加班各按发生日时薪的 1.5 倍。
+    assert [(row['start'], row['end'], row['gross_base'], row['overtime_pay']) for row in terms] == [
+        (str(day(1)), str(day(20)), '8700.00', '120.00'),
+        (str(day(16)), str(day(30)), '13050.00', '240.00'),
+    ]
+    assert draft['lines']['BASE'] == Decimal('21750.00') and draft['lines']['WORK_OT'] == Decimal('360.00')
+    assert draft['lines']['SIHF'] == Decimal('600.00')
+    assert draft['gross'] == Decimal('22110.00')
+    # 两段任职在同一个纳税月，只减除一次5000元。个税为（22110 - 600 - 5000）× 3%。
+    assert draft['tax_basis']['employment']['months'] == 1
+    assert draft['tax'] == Decimal('495.30') and draft['net'] == Decimal('21014.70')
+    assert (await read_state(s))['ledger'] is None
+
+    first = checked(await worker.post(path + '/lock', json={}))
+    assert first['status'] == 'locked' and first['idempotent'] is False
+    posted = await amounts(s, task_id)
+    assert posted == dict(draft, status='locked')
+    async with s.factory() as db:
+        ledger, = (await db.scalars(select(TaxLedger).where(TaxLedger.employee_id == s.eid))).all()
+        assert (ledger.tax_year, ledger.months_paid, ledger.version) == (2026, 11, 1)
+        assert ledger.cumulative_income == Decimal('22110.00')
+        assert ledger.cumulative_special_deduction == Decimal('600.00')
+        assert ledger.cumulative_tax_paid == Decimal('495.30')
+    locked_state = await read_state(s)
+    repeated = checked(await worker.post(path + '/lock', json={}))
+    assert repeated['idempotent'] is True and await read_state(s) == locked_state
+
+    issue = checked(await worker.post(path + '/issue-payslips', json={}))
+    assert issue['issued'] == 1
+    repeated_issue = checked(await worker.post(path + '/issue-payslips', json={}))
+    assert repeated_issue['issued'] == 0 and repeated_issue['skipped'] == 1
+    managed = await wage_view(s, task_id)
+    detail_id = managed['id']
+    assert checked(await patch_user(s.a, s.uid, {'employee_id': s.eid}))
+    try:
+        employee = await role_login(s, ['portal:access'], {})
+        me = checked(await employee.get('/api/v1/auth/me'))
+        assert me['employee_id'] == s.eid and not me['is_super'] and me['permissions'] == ['portal:access']
+        slip, = checked(await employee.get(f'{ROOT}/my/payslips'))
+        assert (slip['detail_id'], slip['period'], slip['status']) == (detail_id, PERIOD, 'locked')
+        own = checked(await employee.get(f'{ROOT}/my/payslips/{detail_id}'))
+        assert own['salary_rate_explanation']['employment_terms'] == terms == managed['salary_rate_explanation']['employment_terms']
+        assert own['salary_rate_explanation']['day_count']['daily_work_hours'] == '7.50'
+        assert (Decimal(own['gross_pay']), Decimal(own['tax']), Decimal(own['final_net_pay'])) == (
+            Decimal('22110.00'), Decimal('495.30'), Decimal('21014.70'))
+        lines = {row['code']: Decimal(row['amount']) for row in own['items']}
+        assert lines['BASE'] == Decimal('21750.00') and lines['WORK_OT'] == Decimal('360.00')
+        checked(await employee.get(f'{ROOT}/details/{detail_id}'), 403)
+        checked(await employee.get(path + '/details'), 403)
+        checked(await employee.get(f'/api/v1/hr/employees/{s.eid}/salary-profiles'), 403)
+        assert await wage_view(s, task_id) == managed and await read_state(s) == locked_state
+    finally:
+        checked(await patch_user(s.a, s.uid, {'clear_employee': True}))

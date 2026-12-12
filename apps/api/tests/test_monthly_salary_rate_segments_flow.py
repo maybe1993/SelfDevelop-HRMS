@@ -142,6 +142,27 @@ async def rates_case(payroll_transactions):
             await db.commit()
 
 
+@pytest_asyncio.fixture
+async def rates_rehire_case(rates_case):
+    s = rates_case
+    await save_salary(s, 1, '13050')
+    async with s.factory.begin() as db:
+        db.add(LifecycleEvent(employee_id=s.eid, action='hire', status_after='active', effective_date=day(1)))
+    lifecycle = f'{ROOT}/hr/employees/{s.eid}/lifecycle'
+    try:
+        resigned = await s.a.post(lifecycle, json=dict(action='resign', effective_date=str(day(15)),
+            last_pay_date=str(day(20)), reason='合成原任期结束，计薪至20日'))
+        assert resigned.status_code == 200, resigned.text
+        rehired = await s.a.post(lifecycle, json=dict(action='rehire', effective_date=str(day(16)), reason='合成同月返聘'))
+        assert rehired.status_code == 200, rehired.text
+        await save_salary(s, 16, '26100')
+        yield s
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(PayslipIssue).where(PayslipIssue.employee_id == s.eid))
+            await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
+
+
 @pytest.mark.asyncio
 async def test_real_payroll_uses_scheduled_days_for_base_and_each_overtime_date_for_rate(rates_case):
     s = rates_case
