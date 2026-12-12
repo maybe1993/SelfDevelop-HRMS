@@ -115,6 +115,9 @@ async def approve(s, ids, reviewer_id):
 
 
 async def enable_sources(s, outing, trip, overtime):
+    # 按实际保存的规则版本取值，包括数据库规范化后的倍率与时间。
+    for row in (overtime, outing, trip):
+        await s.db.refresh(row)
     await day_plan(s, s.eid, 'makeup', MAKEUP_DAY, MAKEUP_DAY)
     actual_ot = good(await s.client.post('/api/v1/attendance/rule-versions', json={
         'source_id': overtime.id, 'expected_digest': digest(snapshot(overtime)),

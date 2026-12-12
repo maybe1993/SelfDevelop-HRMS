@@ -274,7 +274,9 @@ async def read_native_opening_wages(db, employee_id, year, through_period):
             checked_period(detail['period'])
         except AnnualPaymentError:
             issues.append(_issue('INVALID_ORIGINAL_PERIOD', '原工资月份无效，请补原月份依据'))
-        if not issues and (not detail['period'].startswith(f'{year}-') or detail['period'] > through_period):
+        # 批次或明细任一月份落在核对范围内，必须报告两侧不一致，不能把原工资漏掉。
+        periods = [detail['period']] + ([task['period']] if task else [])
+        if not issues and not any(month.startswith(f'{year}-') and month <= through_period for month in periods):
             continue
         if detail['status'] == 'draft' and task and task['status'] != 'locked':
             excluded.append(dict(detail_id=detail['id'], task_id=detail['task_id'], period=detail['period'],
