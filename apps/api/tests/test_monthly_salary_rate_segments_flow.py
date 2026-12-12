@@ -7,10 +7,17 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select
 
+from app.core.session import invalidate_sessions_for_users
 from app.models.attendance import AttendanceChange, AttendanceShift, DailyAttendance, LeaveRecord, PunchRecord, ShiftSchedule
-from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, SalaryItem, TaxLedger
+from app.models.hr import LifecycleEvent
+from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, PayslipIssue, SalaryItem, TaxLedger
+from app.models.system import Role, RolePermission, User, UserRole
 from tests.test_hs02_sessions import accounts  # noqa: F401
+from tests.test_insurance_piecework_visibility import role_login
 from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
+from tests.test_piecework import ROOT as PIECEWORK
+from tests.test_piecework import approve, payload, piecework_state, set_piecework_price, submit  # noqa: F401
+from tests.test_piecework_prices import detail as piecework_detail, input_row
 
 
 ROOT = '/api/v1'
@@ -205,11 +212,7 @@ async def test_full_month_explicit_rest_with_two_rates_needs_hr_review(rates_cas
 @pytest.mark.parametrize('last_pay,proportional,expected', [(20, False, '14500'), (15, True, '12250')])
 async def test_two_hires_one_slip_independent_salary_once_per_month(rates_case, last_pay, proportional, expected):
     """离职后继续计薪的日期可与新任期重叠。两段加班归实际工作日。"""
-    from app.models.hr import LifecycleEvent
-    from app.models.payroll import PayslipIssue
-    from app.models.system import User
     from sqlalchemy import update
-    from tests.test_insurance_piecework_visibility import role_login
     from tests.rbac_client import patch_user
 
     s = rates_case
@@ -261,5 +264,181 @@ async def test_two_hires_one_slip_independent_salary_once_per_month(rates_case, 
     finally:
         async with s.factory.begin() as db:
             await db.execute(update(User).where(User.id == s.uid, User.employee_id == s.eid).values(employee_id=None))
+            await db.execute(delete(PayslipIssue).where(PayslipIssue.employee_id == s.eid))
+            await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
+
+
+@pytest_asyncio.fixture
+async def rehire_piecework_specialists(payroll_transactions):
+    """两个独立薪资专员账号均用正常登录，员工账号沿用计件夹具。"""
+    s = payroll_transactions
+    role_ids, user_ids, clients = [], [], []
+    role_permissions = (
+        ('录入', ['payroll:piecework_read', 'payroll:piecework_write', 'payroll:piecework_review',
+                 'payroll:calculate', 'payroll:lock', 'payroll:issue_payslip']),
+        ('审核', ['payroll:piecework_read', 'payroll:piecework_review', 'payroll:read']),
+    )
+    try:
+        for label, permissions in role_permissions:
+            username = 'rehire_pw_' + uuid4().hex[:12]
+            role = await s.a.post(f'{ROOT}/rbac/roles', json={
+                'code': username, 'name': f'计件合成薪资专员（{label}）',
+                'data_scope_type': 'company', 'permission_codes': permissions,
+                'field_visibility': {'payroll:view_amount': {'piecework': 'visible', 'payroll': 'visible'}},
+            })
+            assert role.status_code == 201, role.text
+            role_ids.append(role.json()['id'])
+            async with s.factory.begin() as db:
+                password_hash = (await db.get(User, s.uid)).password_hash
+                user = User(username=username, password_hash=password_hash, status='active',
+                            must_change_password=False)
+                db.add(user)
+                await db.flush()
+                user_ids.append(user.id)
+                db.add(UserRole(user_id=user.id, role_id=role_ids[-1]))
+            client = s.client()
+            login = await client.post(f'{ROOT}/auth/login', json={'username': username, 'password': s.password})
+            assert login.status_code == 200, login.text
+            client.headers['X-CSRF-Token'] = client.cookies['csrf_token']
+            identity = await client.get(f'{ROOT}/auth/me')
+            assert identity.status_code == 200, identity.text
+            assert identity.json()['user_id'] == user_ids[-1] and not identity.json()['is_super']
+            clients.append(client)
+        yield tuple(zip(clients, user_ids, strict=True))
+    finally:
+        await invalidate_sessions_for_users(s.redis, user_ids)
+        async with s.factory.begin() as db:
+            await db.execute(delete(UserRole).where(UserRole.user_id.in_(user_ids)))
+            await db.execute(delete(User).where(User.id.in_(user_ids)))
+            await db.execute(delete(RolePermission).where(RolePermission.role_id.in_(role_ids)))
+            await db.execute(delete(Role).where(Role.id.in_(role_ids)))
+
+
+@pytest.mark.asyncio
+async def test_same_department_rehire_piecework_is_reviewed_by_term_and_paid_in_one_slip(
+    rehire_piecework_specialists, piecework_state, rates_case,
+):
+    # 专员夹具先建立，等计件夹具清理提交及审核记录后再删除专员。
+    s = rates_case
+    assert s is piecework_state
+    (writer, writer_id), (reviewer, reviewer_id) = rehire_piecework_specialists
+    period = '2026-11'
+    lifecycle = f'{ROOT}/hr/employees/{s.eid}/lifecycle'
+    trial_input = {'period': period, 'scheme_id': s.schemes[0], 'employee_ids': [s.eid]}
+    project = '同部门两段计件-' + uuid4().hex[:10]
+    price = await set_piecework_price(s, '5', project=project, department_id=s.did)
+    async with s.factory.begin() as db:
+        db.add(LifecycleEvent(employee_id=s.eid, action='hire', status_after='active',
+                              effective_date=day(1), department_after=s.did))
+    try:
+        original_line = input_row(project, '10', department_id=s.did, price_id=price['id'])
+        original_id = await submit(s, payload(s, rows=[original_line]), client=writer)
+        reviewed = await approve(s, original_id, client=reviewer)
+        assert reviewed.status_code == 200, reviewed.text
+        original = await piecework_detail(s, original_id)
+        assert original['created_by'] == writer_id and original['review']['actor_id'] == reviewer_id
+        assert original['status'] == 'approved' and original['amount'] == '50.00'
+        assert 'work_term' not in original['lines'][0]
+        trial = await writer.post(f'{ROOT}/payroll/calculate', json=trial_input)
+        assert trial.status_code == 200, trial.text
+        before = await statement(s)
+        assert before['detail']['piecework_payroll_basis']['version_id'] == original_id
+        assert before['lines']['PIECE']['amount'] == Decimal('50')
+
+        resigned = await s.a.post(lifecycle, json={
+            'action': 'resign', 'effective_date': str(day(15)), 'last_pay_date': str(day(20)),
+            'reason': '原任期结束',
+        })
+        assert resigned.status_code == 200, resigned.text
+        rehired = await s.a.post(lifecycle, json={
+            'action': 'rehire', 'effective_date': str(day(16)), 'reason': '同部门返聘',
+        })
+        assert rehired.status_code == 200, rehired.text
+        await save_salary(s, 16, '17400')
+        refused = await writer.post(f'{ROOT}/payroll/calculate', json=trial_input)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()['code'] == 'PAYROLL_PIECEWORK_REVIEW_REQUIRED'
+        assert await statement(s) == before
+
+        first = input_row(project, '3', department_id=s.did, price_id=price['id'], work_term=str(day(1)))
+        second = input_row(project, '8', department_id=s.did, price_id=price['id'], work_term=str(day(16)))
+        partial = payload(s, rows=[first])
+        partial['entries'][0]['expected_version_id'] = original_id
+        refused = await writer.post(f'{PIECEWORK}/batches', json=partial)
+        assert refused.status_code == 409, refused.text
+        assert refused.json()['code'] == 'PIECEWORK_REVIEW_REQUIRED'
+        assert await piecework_detail(s, original_id, client=reviewer) == original
+
+        version_id = await submit(s, payload(s, rows=[first, second]), client=writer)
+        pending = await piecework_detail(s, version_id, client=reviewer)
+        assert pending['sheet_id'] == original['sheet_id'] and pending['version'] == original['version'] + 1
+        assert pending['created_by'] == writer_id and pending['status'] == 'pending' and pending['review'] is None
+        expected_lines = [(str(day(1)), s.did, '15.00'), (str(day(16)), s.did, '40.00')]
+        assert [(row['work_term'], row['department_id'], row['amount']) for row in pending['lines']] == expected_lines
+        self_review = await approve(s, version_id, client=writer)
+        assert self_review.status_code == 409, self_review.text
+        assert '不能审核自己' in self_review.json()['message']
+        assert await piecework_detail(s, version_id, client=reviewer) == pending
+        refused = await writer.post(f'{ROOT}/payroll/calculate', json=trial_input)
+        assert refused.status_code == 409 and '尚未审核' in refused.json()['message']
+        assert await statement(s) == before
+
+        reviewed = await approve(s, version_id, client=reviewer)
+        assert reviewed.status_code == 200, reviewed.text
+        current = await piecework_detail(s, version_id)
+        assert current['status'] == 'approved' and current['review']['actor_id'] == reviewer_id
+        trial = await writer.post(f'{ROOT}/payroll/calculate', json=trial_input)
+        assert trial.status_code == 200, trial.text
+        assert trial.json()['task_id'] == s.tids[0] and trial.json()['employee_count'] == 1
+        draft = await statement(s)
+        proof = draft['detail']['piecework_payroll_basis']
+        assert (proof['version_id'], proof['review']['id'], proof['amount']) == (
+            version_id, current['review']['id'], '55.00',
+        )
+        assert proof['parameters']['lines'] == current['lines'] == pending['lines']
+        assert {k: draft['lines'][k]['amount'] for k in ('BASE', 'WORK_OT', 'PIECE', 'SIHF')} == {
+            'BASE': Decimal('14500'), 'WORK_OT': Decimal('225'), 'PIECE': Decimal('55'), 'SIHF': Decimal('600'),
+        }
+        assert draft['detail']['gross_pay'] == Decimal('14780')
+        assert (draft['detail']['si_employee'], draft['detail']['hf_employee']) == (Decimal('500'), Decimal('100'))
+        assert not draft['tax']
+
+        task = f'{ROOT}/payroll/tasks/{s.tids[0]}'
+        locked = await writer.post(task + '/lock', json={})
+        assert locked.status_code == 200, locked.text
+        posted = await statement(s)
+        assert posted['task']['locked_by_user_id'] == writer_id
+        assert posted['detail']['status'] == 'locked' and posted['lines'] == draft['lines']
+        assert posted['detail']['piecework_payroll_basis'] == proof
+        [ledger] = posted['tax']
+        assert ledger['cumulative_special_deduction'] == Decimal('600')
+        assert ledger['cumulative_income'] == draft['detail']['gross_pay'] and ledger['version'] == 1
+        issue = await writer.post(task + '/issue-payslips', json={})
+        assert issue.status_code == 200, issue.text
+        assert issue.json()['issued'] == 1
+
+        worker = await role_login(s, ['portal:access'], {})
+        detail_id = posted['detail']['id']
+        listing = await worker.get(f'{ROOT}/payroll/my/payslips')
+        assert listing.status_code == 200, listing.text
+        [slip] = listing.json()
+        assert (slip['detail_id'], slip['period']) == (detail_id, period)
+        own = await worker.get(f'{ROOT}/payroll/my/payslips/{detail_id}')
+        assert own.status_code == 200, own.text
+        own = own.json()
+        management = await reviewer.get(f'{ROOT}/payroll/details/{detail_id}')
+        assert management.status_code == 200, management.text
+        assert management.json()['piecework_explanation'] == own['piecework_explanation']
+        assert (Decimal(own['si_employee']), Decimal(own['hf_employee'])) == (Decimal('500'), Decimal('100'))
+        assert Decimal(own['gross_pay']) == Decimal('14780')
+        [piece] = [item for item in own['items'] if item['code'] == 'PIECE']
+        assert Decimal(piece['amount']) == Decimal('55')
+        assert own['piecework_explanation']['amount'] == '55.00'
+        assert own['piecework_explanation']['lines'] == pending['lines']
+        assert [row['start'] for row in own['salary_rate_explanation']['employment_terms']] == [str(day(1)), str(day(16))]
+        assert (await worker.get(f'{PIECEWORK}/versions/{version_id}')).status_code == 403
+        assert await piecework_detail(s, original_id, client=reviewer) == original | {'is_latest': False}
+    finally:
+        async with s.factory.begin() as db:
             await db.execute(delete(PayslipIssue).where(PayslipIssue.employee_id == s.eid))
             await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
