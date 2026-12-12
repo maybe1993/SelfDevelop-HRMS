@@ -1,7 +1,9 @@
 """服务器隔离库核对已批准病假从试算、人工核定到工资锁定。"""
 
 import asyncio
+from calendar import monthrange
 from copy import deepcopy
+from datetime import date, timedelta
 from decimal import Decimal
 import json
 
@@ -10,9 +12,10 @@ import pytest_asyncio
 from sqlalchemy import delete, select
 
 from app.models.approval import ApprovalBusinessEffect, FlowInstance, FlowTemplate, FlowTemplateVersion
-from app.models.attendance import LeaveRecord
+from app.models.attendance import LeaveRecord, PunchRecord, ShiftSchedule
 from app.models.insurance import EmployeeInsurance, SiPolicy
-from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, SalaryItem, TaxLedger
+from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, SalaryItem, SalaryScheme, TaxLedger
+from app.models.payroll_tax_config import PayrollTaxInput
 from app.models.sick_leave_pay import SickLeavePayAssessment, SickLeavePayBand, SickLeavePayRule
 from app.models.sick_leave_payroll_review import SickLeavePayrollReview
 from app.services.rule_versions import digest
@@ -37,10 +40,43 @@ def region_rule(policy_code, *, percent='50', previous=None):
     )
 
 
+async def extend_payroll_fixture(db, sample, last_month_end):
+    scheme = await db.get(SalaryScheme, sample.schemes[0])
+    scheme.day_count_mode = 'calendar_days'
+    shift_id = await db.scalar(select(ShiftSchedule.shift_id).where(
+        ShiftSchedule.employee_id == sample.eid, ShiftSchedule.work_date == DAY,
+    ))
+    assert shift_id is not None
+    november_tax = await db.scalar(select(PayrollTaxInput).where(
+        PayrollTaxInput.employee_id == sample.eid, PayrollTaxInput.period == '2026-11',
+    ))
+    assert november_tax is not None
+    december = date(2026, 12, 1)
+    for offset in range((last_month_end - december).days + 1):
+        day = december + timedelta(days=offset)
+        db.add(ShiftSchedule(employee_id=sample.eid, work_date=day, shift_id=shift_id))
+        db.add_all([
+            PunchRecord(employee_id=sample.eid, work_date=day, punch_type=side, punch_minute=minute,
+                source_system='csv', external_id=f'sick-pay-{sample.eid}-{day}-{side}', content_hash='a'*64)
+            for side, minute in [('punch_in', 540), ('punch_out', 1080)]
+        ])
+        if day.day == 1:
+            db.add(PayrollTaxInput(employee_id=sample.eid, period=day.strftime('%Y-%m'),
+                version=1, policy_id=november_tax.policy_id, created_by=sample.aid,
+                reason=november_tax.reason, parameters=deepcopy(november_tax.parameters)))
+
+
 @pytest_asyncio.fixture
-async def sick_payroll(payroll_transactions):
+async def sick_payroll(payroll_transactions, request):
     sample = payroll_transactions
-    row, effect, inst = _approval(1, employee_id=sample.eid)
+    duration_mode, first, last = getattr(request, 'param', ('none', DAY, DAY))
+    if first == last:
+        row, effect, inst = _approval(1, employee_id=sample.eid)
+    else:
+        # 一份跨期审批在两天各覆盖四小时净排班。
+        row, effect, inst = _approval(1, start='14:00', end='14:00', first=first, last=last,
+            employee_id=sample.eid)
+    last_month_end = last.replace(day=monthrange(last.year, last.month)[1])
     row.pop('id')
     inst.pop('id')
     template_id = version_id = instance_id = leave_id = policy_code = None
@@ -50,6 +86,8 @@ async def sick_payroll(payroll_transactions):
                 EmployeeInsurance, EmployeeInsurance.policy_id == SiPolicy.id,
             ).where(EmployeeInsurance.employee_id == sample.eid))
             assert policy_code
+            if first != last:
+                await extend_payroll_fixture(db, sample, last_month_end)
             template = await db.scalar(select(FlowTemplate).where(FlowTemplate.business_type == 'leave'))
             if template is None:
                 template = FlowTemplate(business_type='leave', name='合成病假工资凭据', status='published')
@@ -77,14 +115,26 @@ async def sick_payroll(payroll_transactions):
             db.add(SalaryItem(scheme_id=sample.schemes[0], code='SICKPAY', name='病假工资差额',
                 formula='sick_leave_adjustment', item_type='income', allow_negative=True, taxable=True))
 
-        attendance = await sample.a.post('/api/v1/attendance/calculate', json={
-            'start_date': str(DAY), 'end_date': str(DAY), 'employee_ids': [sample.eid], 'use_schedule': True,
-        })
-        assert attendance.status_code == 200, attendance.text
-        rule = await sample.a.post(f'{ROOT}/sick-leave/rules', json=region_rule(policy_code))
+        attendance_windows = [(DAY, DAY)]
+        rule_payload = region_rule(policy_code)
+        if first != last:
+            # 11 月已有完整日报，只需重算病假的第一天。
+            recalc_from = first if first.month == DAY.month else first.replace(day=1)
+            attendance_windows = [(recalc_from, first), (last, last_month_end)]
+            rule_payload.update(duration_mode=duration_mode, bands=[
+                dict(service_from_months=0, duration_from_days='0', duration_to_days='1', pay_percent='40'),
+                dict(service_from_months=0, duration_from_days='1', pay_percent='60'),
+            ])
+        for start, end in attendance_windows:
+            attendance = await sample.a.post('/api/v1/attendance/calculate', json={
+                'start_date': str(start), 'end_date': str(end), 'employee_ids': [sample.eid], 'use_schedule': True,
+            })
+            assert attendance.status_code == 200, attendance.text
+        rule = await sample.a.post(f'{ROOT}/sick-leave/rules', json=rule_payload)
         assert rule.status_code == 201, rule.text
         assessment = await sample.a.post(f'{ROOT}/sick-leave/employees/{sample.eid}/assessments', json={
-            'effective_from': '2026-11-01', 'service_months': 36, 'monthly_base': '2175.00',
+            'effective_from': '2026-11-01', 'service_months': 36,
+            'monthly_base': '2175.00' if first == last else '1860.00',
             'source': '隔离样本已核对三年工龄和病假基数', 'reason': '试算核对', 'expected_version_id': None,
         })
         assert assessment.status_code == 201, assessment.text
@@ -122,17 +172,23 @@ async def read_statement(client, detail_id):
     return data
 
 
-async def trial(sample, client=None):
+async def calculate_period(sample, period, client=None):
     response = await (client if client is not None else sample.a).post(f'{ROOT}/calculate', json={
-        'period': '2026-11', 'scheme_id': sample.schemes[0], 'employee_ids': [sample.eid],
+        'period': period, 'scheme_id': sample.schemes[0], 'employee_ids': [sample.eid],
     })
     assert response.status_code == 200, response.text
-    assert response.json()['task_id'] == sample.tids[0]
+    task_id = response.json()['task_id']
     async with sample.factory() as db:
         detail_id = await db.scalar(select(PayrollDetail.id).where(
-            PayrollDetail.task_id == sample.tids[0], PayrollDetail.employee_id == sample.eid,
+            PayrollDetail.task_id == task_id, PayrollDetail.employee_id == sample.eid,
         ))
     assert detail_id is not None
+    return task_id, detail_id
+
+
+async def trial(sample, client=None):
+    task_id, detail_id = await calculate_period(sample, '2026-11', client)
+    assert task_id == sample.tids[0]
     return detail_id
 
 
@@ -193,6 +249,80 @@ async def stored_state(sample, detail_id):
             ledger=(ledger.version, ledger.cumulative_income, ledger.cumulative_tax_paid) if ledger else None,
             evidence=(approval.status, leave.status, leave.approval_instance_id, proof),
         )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('sick_payroll, duration_mode, periods', [
+    pytest.param(
+        ('continuous', date(2026, 11, 30), date(2026, 12, 1)), 'continuous', [
+            ('2026-11-30', '1', '同一份批准病假在两个月各半天，已核对共一天', 30, '0.60', '18.60', '4', '14.60'),
+            ('2026-12-01', '1', '同一份批准病假在两个月各半天，已核对共一天', 31, '0.60', '18.00', '20', '-2.00'),
+        ], id='continuous-across-pay-periods',
+    ),
+    pytest.param(
+        ('calendar_year', date(2026, 12, 31), date(2027, 1, 1)), 'calendar_year', [
+            ('2026-12-31', '4', '2026 年台账核对：此前三天半，加本日半天', 31, '0.60', '18.00', '4', '14.00'),
+            ('2027-01-01', '0.5', '2027 年台账核对：本日半天', 31, '0.40', '12.00', '20', '-8.00'),
+        ], id='calendar-year-separate-reviewed-totals',
+    ),
+], indirect=['sick_payroll'])
+async def test_cross_period_sick_pay_uses_each_specialist_review(sick_payroll, duration_mode, periods):
+    sample = sick_payroll
+    specialist = await role_login(sample, REVIEW_GRANTS, VISIBLE)
+    locked_statements = []
+    for day, duration, source, divisor, ratio, target, paid, adjustment in periods:
+        period = day[:7]
+        task_id, detail_id = await calculate_period(sample, period)
+        original = await read_statement(specialist, detail_id)
+        quote = original['sick_leave']
+        assert (quote['status'], quote['review'], quote['result']) == ('pending', None, None)
+        line, = quote['days']
+        assert (line['date'], line['duration_mode']) == (day, duration_mode)
+        assert (line['sick_minutes'], line['scheduled_minutes']) == (240, 480)
+        assert quote['quote_ref'] and line['attendance_ref']
+        assert dict(amounts(original))['SICKPAY'] == 0
+        lock_path = f'{ROOT}/tasks/{task_id}/lock'
+        denied = await sample.a.post(lock_path, json={})
+        assert denied.status_code == 409, denied.text
+        assert denied.json()['code'] == 'PAYROLL_SICK_LEAVE_REVIEW_REQUIRED'
+
+        payload = dict(quote_ref=quote['quote_ref'], expected_version_id=None, days=[dict(
+            date=day, attendance_ref=line['attendance_ref'], duration_mode=duration_mode,
+            duration_days=duration, duration_ref=source, already_paid=paid,
+            paid_ref='按原工资基本工资已计入的金额核对', item_codes=['BASE'],
+        )])
+        checked = await save_review(specialist, detail_id, payload)
+        assert await calculate_period(sample, period) == (task_id, detail_id)
+        reviewed = await read_statement(specialist, detail_id)
+        result = reviewed['sick_leave']['result']
+        assert reviewed['sick_leave']['status'] == 'applied'
+        assert tuple(Decimal(result[k]) for k in ('target_pay', 'already_paid', 'adjustment')) == (
+            Decimal(target), Decimal(paid), Decimal(adjustment),
+        )
+        assert dict(amounts(reviewed)) == dict(amounts(original)) | {'SICKPAY': Decimal(adjustment)}
+        reply = await sample.a.post(lock_path, json={})
+        assert reply.status_code == 200, reply.text
+        locked = await read_statement(specialist, detail_id)
+        assert locked['status'] == 'locked'
+        assert locked['sick_leave']['review']['id'] == checked['id']
+        locked_statements.append((detail_id, locked))
+
+        async with sample.factory() as db:
+            detail = await db.get(PayrollDetail, detail_id)
+            basis = detail.sick_leave_pay_basis['calculation']
+        attendance_day, = basis['attendance']['days']
+        leave, = attendance_day['leaves']
+        assert (leave['leave_record_id'], leave['approval_instance_id'], leave['payload_hash']) == (
+            sample.sick_leave_id, sample.sick_approval_id, sample.sick_approval_hash,
+        )
+        used, = basis['calculation']['days']
+        assert (used['sick_day'], used['duration_mode'], used['rule_id']) == (day, duration_mode, sample.sick_rule['id'])
+        assert (Decimal(used['duration_days']), used['refs']['duration_ref']) == (Decimal(duration), source)
+        assert (Decimal(used['divisor']), Decimal(used['pay_ratio'])) == (Decimal(divisor), Decimal(ratio))
+
+    assert len({record['sick_leave']['review']['id'] for _, record in locked_statements}) == 2
+    for detail_id, locked in locked_statements:
+        assert await read_statement(specialist, detail_id) == locked
 
 
 @pytest.mark.asyncio

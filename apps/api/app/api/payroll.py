@@ -1145,7 +1145,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
                 except RegularTrialError as exc:
                     from app.api.auth import ApiError
                     raise ApiError('PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW', str(exc), 409) from None
-                return _reopen_trial_view(reopen_original, result)
+                return result
             annual_basis=None
             if annual_ctx is not None:
                 extra=max(0,agg.absent_minutes+agg.leave_minutes+agg.late_minutes+agg.early_leave_minutes)
@@ -2153,18 +2153,6 @@ async def _trial_detail_ids(db, task):
     rows = await db.execute(select(PayrollDetail.employee_id, PayrollDetail.id)
                             .where(PayrollDetail.task_id == task.id))
     return dict(rows.all())
-
-
-def _reopen_trial_view(original, result):
-    def amounts(row):
-        return {key: str(getattr(row, key)) for key in ('gross_pay', 'tax', 'net_pay', 'si_employee', 'hf_employee')}
-
-    return dict(status='trial_review', employee_id=original.employee_id, period=original.period,
-        original_detail_id=original.id, original=amounts(original), proposed=amounts(result.summary),
-        net_difference=str(result.net_difference),
-        later_tax_review_required=len(result.tax_projection.months) > 1,
-        items=[dict(name=item.name, amount=str(item.amount), item_type=item.item_type)
-               for item in result.summary.items])
 
 
 async def _accessible_task(db, principal, access, task_id):

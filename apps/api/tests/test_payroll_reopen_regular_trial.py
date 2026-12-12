@@ -8,6 +8,7 @@ from sqlalchemy import delete, inspect, select
 from app.models.hr import SalaryProfile
 from app.models.payroll import PayrollDetail, TaxLedger
 from app.models.payroll_reopen import PayrollReopenRevision
+from app.models.payroll_reopen_trial import PayrollReopenTrial
 from app.services.payroll_calc import SalaryItem
 from app.services.payroll_reopen_regular_trial import RegularTrialError, trial_regular_payroll_reopen
 from tests.rbac_client import patch_role
@@ -189,3 +190,81 @@ async def test_trial_reports_later_locked_month_even_if_amounts_match(payroll_tr
     finally:
         async with s.factory.begin() as db:
             await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.original_detail_id == january.id))
+
+
+@pytest.mark.asyncio
+async def test_save_trial_rechecks_current_salary_and_retains_review_history(payroll_transactions):
+    s = payroll_transactions
+    original = await _lock(s, s.tids[0])
+    reviewer = await role_login(s, ['payroll:read', 'payroll:reopen', 'payroll:calculate'],
+                                {'payroll:view_amount': {'payroll': 'visible'}})
+    assert (await reviewer.get('/api/v1/auth/me')).json()['user_id'] == s.uid != s.aid
+    base = f'/api/v1/payroll/tasks/{s.tids[0]}/reopen/revisions'
+    selected = {'employee_id': s.eid}
+    try:
+        request = await s.a.post(base, json={**selected, 'request_key': 'draft-review', 'reason': '核对新版工资'})
+        assert request.status_code == 201, request.text
+        revision_id = request.json()['id']
+        preview_url = f'{base}/{revision_id}/trial'
+        save_url, saved_url = preview_url + '/save', preview_url + '/saved'
+        old = await s.a.post(preview_url, json=selected)
+        assert old.status_code == 200 and old.json()['saved_trial'] is None
+        old_ref = old.json()['calculation_ref']
+        absent = await s.b.get(saved_url, params=selected)
+        assert absent.status_code == 200 and absent.json() is None
+        original_rows = await protected_rows(s)
+
+        saved_versions = []
+        for attempt, salary_amount in enumerate(('110000', '115000', '110000'), 1):
+            async with s.factory.begin() as db:
+                profile = await db.scalar(select(SalaryProfile).where(SalaryProfile.employee_id == s.eid))
+                profile.monthly_salary = Decimal(salary_amount)
+            if attempt == 1:
+                stale = await s.b.post(save_url, json={**selected, 'calculation_ref': old_ref, 'request_key': 'stale'})
+                assert stale.status_code == 409 and stale.json()['code'] == 'PAYROLL_REOPEN_TRIAL_CHANGED'
+                assert (await s.b.get(saved_url, params=selected)).json() is None
+            preview = await s.a.post(preview_url, json=selected)
+            assert preview.status_code == 200, preview.text
+            version = preview.json()
+            assert Decimal(version['proposed']['gross_pay']) == Decimal(salary_amount)
+            submitted = {**selected, 'calculation_ref': version['calculation_ref'], 'request_key': f'save-{attempt}'}
+            saved = await s.a.post(save_url, json=submitted)
+            assert saved.status_code == 201, saved.text
+            record = saved.json()
+            assert record['saved_trial']['id'] and record['saved_trial']['operator']
+            assert record['calculation_ref'] == version['calculation_ref'] and record['proposed'] == version['proposed']
+            retry = await s.a.post(save_url, json=submitted)
+            assert retry.status_code == 201 and retry.json() == record
+            readback = await s.b.get(saved_url, params=selected)
+            assert readback.status_code == 200 and readback.json() == record
+            saved_versions.append(record)
+            assert await protected_rows(s) == original_rows
+
+        first, second, third = saved_versions
+        assert first['calculation_ref'] == third['calculation_ref'] != second['calculation_ref']
+        assert first['saved_trial']['id'] < second['saved_trial']['id'] < third['saved_trial']['id']
+        first_receipt = {**selected, 'request_key': 'save-1'}
+        previous = await s.a.get(saved_url, params=first_receipt)
+        assert previous.status_code == 200 and previous.json() == first
+        unrelated_receipt = await reviewer.get(saved_url, params=first_receipt)
+        assert unrelated_receipt.status_code == 200 and unrelated_receipt.json() is None
+        key_changed = await s.a.post(save_url, json={**first_receipt, 'calculation_ref': second['calculation_ref']})
+        assert key_changed.status_code == 409 and key_changed.json()['code'] == 'PAYROLL_REOPEN_TRIAL_REQUEST_CHANGED'
+        previous_retry = await s.a.post(save_url, json={**first_receipt, 'calculation_ref': first['calculation_ref']})
+        assert previous_retry.status_code == 201 and previous_retry.json() == first
+        assert (await s.b.get(saved_url, params=selected)).json() == third
+
+        cancelled = await s.a.post(f'{base}/{revision_id}/cancel', json={**selected, 'reason': '取消后保留草稿历史'})
+        assert cancelled.status_code == 200
+        assert (await s.b.get(saved_url, params=selected)).status_code == 404
+        async with s.factory() as db:
+            history = (await db.scalars(select(PayrollReopenTrial).where(
+                PayrollReopenTrial.revision_id == revision_id).order_by(PayrollReopenTrial.id))).all()
+            assert [Decimal(row.snapshot['summary']['proposed']['gross_pay']) for row in history] == [110000, 115000, 110000]
+            assert all(row.actor_user_id == s.aid for row in history)
+        assert await protected_rows(s) == original_rows
+    finally:
+        async with s.factory.begin() as db:
+            revision_rows = select(PayrollReopenRevision.id).where(PayrollReopenRevision.original_detail_id == original.id)
+            await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revision_rows)))
+            await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.original_detail_id == original.id))

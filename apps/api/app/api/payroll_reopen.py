@@ -3,13 +3,13 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 
 from app.api.deps import CurrentPrincipal, DbSession, Forbidden
 from app.models.payroll_reopen import PayrollReopenRevision
 from app.services.payroll_reopen import (
-    REOPEN_PERMISSION, cancel_payroll_reopen_revision, register_payroll_reopen_revision,
+    REOPEN_PERMISSION, cancel_payroll_reopen_revision, locked_reopen_trial_target, register_payroll_reopen_revision,
 )
 from app.services.payroll_reopen_eligibility import list_payroll_reopen_employees, preview_payroll_reopen
 from app.services.payroll_reopen_tax import check_payroll_reopen_tax
@@ -17,6 +17,7 @@ from app.services.payroll_reopen_tax import check_payroll_reopen_tax
 
 router = APIRouter(prefix='/api/v1/payroll/tasks', tags=['payroll-reopen'])
 EmployeeId = Annotated[int, Field(gt=0, strict=True)]
+TrialRequestKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 
 
 class ReopenSelection(BaseModel):
@@ -40,6 +41,11 @@ class ReopenTrialRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     employee_id: EmployeeId
+
+
+class SaveReopenTrialRequest(ReopenTrialRequest):
+    calculation_ref: str = Field(pattern=r'^[0-9a-f]{64}$')
+    request_key: TrialRequestKey
 
 
 def _revision_view(row):
@@ -99,13 +105,50 @@ async def cancel(task_id: int, revision_id: int, payload: ReopenReason, request:
 @router.post('/{task_id}/reopen/revisions/{revision_id}/trial')
 async def trial(task_id: int, revision_id: int, payload: ReopenTrialRequest, request: Request,
                 db: DbSession, principal: CurrentPrincipal):
-    from app.api.payroll import CalculateRequest, _calculate_payroll
-    from app.services.payroll_reopen import locked_reopen_trial_target
+    from app.services.payroll_reopen_trial_store import reopen_trial_view
 
     principal, task, original = await locked_reopen_trial_target(db, request, principal,
         task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id)
+    return reopen_trial_view(await _calculate_trial_snapshot(revision_id, task, original, request, db, principal))
+
+
+@router.post('/{task_id}/reopen/revisions/{revision_id}/trial/save', status_code=201)
+async def save_trial(task_id: int, revision_id: int, payload: SaveReopenTrialRequest, request: Request,
+                     db: DbSession, principal: CurrentPrincipal):
+    from app.services.payroll_reopen_trial_store import read_reopen_trial_receipt, save_reopen_trial, saved_trial_view
+
+    principal, task, original = await locked_reopen_trial_target(db, request, principal,
+        task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id)
+    row = await read_reopen_trial_receipt(db, revision_id, principal.user_id, payload.request_key,
+                                          calculation_ref=payload.calculation_ref)
+    if row is None:
+        snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal)
+        row = await save_reopen_trial(db, principal, snapshot, payload.calculation_ref, payload.request_key)
+    response = saved_trial_view(row)
+    await db.commit()
+    return response
+
+
+@router.get('/{task_id}/reopen/revisions/{revision_id}/trial/saved')
+async def saved_trial(task_id: int, revision_id: int, request: Request, db: DbSession, principal: CurrentPrincipal,
+                      employee_id: int = Query(gt=0), request_key: TrialRequestKey | None = None):
+    from app.services.payroll_reopen_trial_store import read_reopen_trial, read_reopen_trial_receipt, saved_trial_view
+
+    principal, _, _ = await locked_reopen_trial_target(db, request, principal,
+        task_id=task_id, employee_id=employee_id, revision_id=revision_id)
+    if request_key is None:
+        row = await read_reopen_trial(db, revision_id)
+    else:
+        row = await read_reopen_trial_receipt(db, revision_id, principal.user_id, request_key)
+    return saved_trial_view(row) if row is not None else None
+
+
+async def _calculate_trial_snapshot(revision_id, task, original, request, db, principal):
+    from app.api.payroll import CalculateRequest, _calculate_payroll
+    from app.services.payroll_reopen_trial_store import reopen_trial_snapshot
+
     result = await _calculate_payroll(
         CalculateRequest(period=task.period, scheme_id=task.scheme_id, employee_ids=[original.employee_id]),
         request, db, principal, reopen_original=original,
     )
-    return {'revision_id': revision_id, **result}
+    return reopen_trial_snapshot(revision_id, task, original, result)

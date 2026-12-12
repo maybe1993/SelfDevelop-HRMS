@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.payroll import PayrollDetail, PayrollTask
 from app.services import payroll_reopen_tax as sealed
-from app.services.payroll_tax_settlement import BALANCES
+from app.services.payroll_tax_settlement import BALANCES, digest
 
 
 class PayrollTaxProjectionError(ValueError):
@@ -22,6 +22,11 @@ class ProjectedTaxMonth:
     period: str
     original_tax: Decimal
     projected_tax: Decimal
+    original_tax_ref: str
+    original_opening: dict[str, Decimal]
+    original_after: dict[str, Decimal]
+    projected_opening: dict[str, Decimal]
+    projected_after: dict[str, Decimal]
 
     @property
     def difference(self) -> Decimal:
@@ -32,6 +37,7 @@ class ProjectedTaxMonth:
 class PayrollTaxProjection:
     months: tuple[ProjectedTaxMonth, ...]
     final_balances: dict[str, Decimal]
+    current_ledger: sealed.TaxLedgerCheckpoint
 
 
 def _replacement_basis(draft: PayrollDetail, original: PayrollDetail) -> PayrollDetail:
@@ -101,6 +107,12 @@ async def _project(db, original_detail_id, draft):
         inputs, policy = await sealed._sealed_tax_settings(db, row, sealed._month(row.period))
         basis = replacement if row.id == original_detail_id else row
         projected = sealed._rebuild_tax(basis, year, balances, inputs, policy)
-        months.append(ProjectedTaxMonth(row.id, row.period, row.tax, projected.month_tax))
-        balances = {key: getattr(projected.ledger_after, key) for key in BALANCES}
-    return PayrollTaxProjection(tuple(months), balances)
+        after = {key: getattr(projected.ledger_after, key) for key in BALANCES}
+        months.append(ProjectedTaxMonth(
+            original_detail_id=row.id, period=row.period, original_tax=row.tax, projected_tax=projected.month_tax,
+            original_tax_ref=digest(row.tax_snapshot), original_opening=sealed._balances(row.tax_snapshot['opening']),
+            original_after=sealed._balances(row.tax_snapshot['after']), projected_opening=balances,
+            projected_after=after,
+        ))
+        balances = after
+    return PayrollTaxProjection(tuple(months), balances, checked.current_ledger)

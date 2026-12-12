@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, TaxLedger
 from app.models.payroll_tax_config import PayrollTaxInput
 from app.services.payroll_reopen_tax_projection import PayrollTaxProjectionError, project_payroll_reopen_tax
-from app.services.payroll_tax_settlement import BALANCES
+from app.services.payroll_tax_settlement import BALANCES, digest
 from tests.test_payroll_transactions import accounts, payroll_transactions
 from tests.test_payroll_reopen_tax import _lock, _trial_period
 
@@ -66,6 +66,10 @@ async def test_direct_projection_matches_independent_salary_trial_and_ignores_ne
     assert month.original_tax == original.tax and month.projected_tax == wages.tax
     assert month.difference == wages.tax - original.tax != 0
     assert result.final_balances == {key: Decimal(wages.tax_snapshot['after'][key]) for key in BALANCES}
+    assert month.original_tax_ref == digest(original.tax_snapshot)
+    assert month.original_after == result.current_ledger.values
+    assert month.original_opening == month.projected_opening
+    assert month.projected_after == result.final_balances
     assert draft.tax == 0 and draft.tax_snapshot == saved_snapshot
     assert await protected_rows(sample) == before
 
@@ -108,6 +112,15 @@ async def test_projection_replays_only_actual_months_and_carries_revised_tax_acr
                                                   - january.si_employee - january.hf_employee)
     expected['cumulative_tax_paid'] = paid
     assert result.final_balances == expected and await protected_rows(sample) == before
+    assert result.current_ledger.months_paid == 4 and result.current_ledger.version == 3
+    assert result.current_ledger.values == result.months[-1].original_after
+    assert [row.original_tax_ref for row in result.months] == [
+        digest(detail.tax_snapshot) for detail in (january, march, april)
+    ]
+    assert [row.projected_opening for row in result.months[1:]] == [
+        row.projected_after for row in result.months[:-1]
+    ]
+    assert result.months[-1].projected_after == result.final_balances
 
     async with sample.factory.begin() as db:
         row = await db.get(PayrollDetail, march.id)
