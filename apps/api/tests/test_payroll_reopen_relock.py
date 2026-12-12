@@ -591,15 +591,77 @@ async def test_locked_tax_history_cannot_be_removed_or_emptied(relock_case):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('revoke', ['lock', 'amount'])
+@pytest.mark.parametrize('revoke', ['lock', 'amount', 'read', 'calculate', 'reopen', 'scope'])
 async def test_relock_rechecks_access_after_observed_source_wait(relock_case, revoke):
+    from tests.rbac_client import patch_role
+
+    sample, _, _ = relock_case
+    grants = [*TRIAL_GRANTS, 'payroll:lock']
+    writer = await role_login(sample, grants, VISIBLE)
+
+    async def remove_access():
+        if revoke == 'amount':
+            updated = {'field_visibility': {}, 'expected_field_visibility': VISIBLE}
+        elif revoke == 'scope':
+            updated = {'data_scope_type': 'self'}
+        else:
+            updated = {'permission_codes': [p for p in grants if p != 'payroll:' + revoke]}
+        changed = await patch_role(sample.a, sample.rid, updated)
+        assert changed.status_code == 200, changed.text
+
+    await _recheck_during_wait(relock_case, writer, remove_access, (401, 403, 404) if revoke == 'scope' else (401, 403))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('transfer', ['operator', 'employee'])
+async def test_relock_rechecks_department_without_invalidating_login(relock_case, transfer):
+    from uuid import uuid4
+    from app.models.system import Department, Employee
+
+    sample, _, base = relock_case
+    tag = 'MOVE-' + uuid4().hex[:12]
+    async with sample.factory.begin() as db:
+        own = Department(code=tag + '-A', name='调动前部门')
+        other = Department(code=tag + '-B', name='调动后部门')
+        db.add_all([own, other])
+        await db.flush()
+        own_id, other_id = own.id, other.id
+        operator = Employee(employee_no=tag, name='调动核对薪资专员', department_id=own_id, status='active')
+        db.add(operator)
+        person = await db.get(Employee, sample.eid)
+        old_id, person.department_id = person.department_id, own_id
+        await db.flush()
+        operator_id = operator.id
+
+    async def transfer_person():
+        async with sample.factory.begin() as db:
+            target = await db.get(Employee, operator_id if transfer == 'operator' else sample.eid)
+            assert target.department_id == own_id
+            target.department_id = other_id
+
+    try:
+        async with another_department_account(sample, employee_id=operator_id,
+                                              permissions=[*TRIAL_GRANTS, 'payroll:lock']) as login:
+            writer = await login()
+            await _recheck_during_wait(relock_case, writer, transfer_person, (404,))
+            assert (await writer.get('/api/v1/auth/me')).status_code == 200
+            hidden = await writer.post(base + '/preview', json={'employee_ids': [sample.eid]})
+            assert hidden.status_code == 200 and hidden.json() == {'items': []}
+    finally:
+        async with sample.factory.begin() as db:
+            person = await db.get(Employee, sample.eid)
+            person.department_id = old_id
+            await db.flush()
+            await db.execute(delete(Employee).where(Employee.id == operator_id))
+            await db.execute(delete(Department).where(Department.id.in_([own_id, other_id])))
+
+
+async def _recheck_during_wait(relock_case, writer, remove_access, expected):
     import asyncio
     from app.services.attendance_freshness import lock_sources
-    from tests.rbac_client import patch_role
 
     sample, original, base = relock_case
     selected = {'employee_id': sample.eid}
-    writer = await role_login(sample, [*TRIAL_GRANTS, 'payroll:lock'], VISIBLE)
     revision = await register(writer, base, sample.eid, 'wait-reopen')
     trial = f'{base}/revisions/{revision["id"]}/trial'
     await change_salary(sample, '110000')
@@ -632,12 +694,10 @@ async def test_relock_rechecks_access_after_observed_source_wait(relock_case, re
             holder_pid = await db.scalar(text('SELECT pg_backend_pid()'))
             pending = asyncio.create_task(writer.post(trial + '/lock', json=payload))
             await asyncio.wait_for(observe_wait(holder_pid, pending), timeout=20)
-            updated = ({'permission_codes': TRIAL_GRANTS} if revoke == 'lock'
-                       else {'field_visibility': {}, 'expected_field_visibility': VISIBLE})
-            changed = await patch_role(sample.a, sample.rid, updated)
-            assert changed.status_code == 200 and not pending.done()
+            await remove_access()
+            assert not pending.done()
         denied = await asyncio.wait_for(pending, timeout=30)
-        assert denied.status_code in (401, 403), denied.text
+        assert denied.status_code in expected, denied.text
         reader, login = await sample.login(is_admin=True)
         assert login.status_code == 200 and reader.cookies['session_id'] != writer.cookies['session_id']
         assert await read_receipt(reader, trial + '/lock', sample.eid) is None
