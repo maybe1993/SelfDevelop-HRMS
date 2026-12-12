@@ -254,3 +254,15 @@ async def test_leave_plan_tracks_next_month_inputs_and_blocks_stale_consumers(as
     assert row.leave_minutes == 60 and row.day_ownership_basis['leave_digest'] != original_digest
     assert row.day_ownership_basis['versions'][0]['event_id'] == resumed.json()['event_id']
     assert (await s.calc()).status_code == 200
+    original = dict(row.day_ownership_basis)
+    path = f'/api/v1/attendance/records/{row.id}/detail'
+    s.set_scope('company', permissions=frozenset({'attendance:read'}))
+    limited = await s.client.get(path)
+    assert limited.status_code == 200 and limited.json()['leaves'] == []
+    data = limited.json()['record']
+    assert data['leave_minutes'] == 60
+    assert data['day_ownership_basis'] == {k: original[k] for k in ('policy', 'work_date', 'versions', 'basis')}
+    s.set_scope('company', permissions=frozenset({'attendance:read', 'leave:read'}))
+    full = await s.client.get(path)
+    assert full.status_code == 200 and full.json()['record']['day_ownership_basis'] == original
+    assert (await daily(s)).day_ownership_basis == original

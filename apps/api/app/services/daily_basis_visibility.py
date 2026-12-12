@@ -40,12 +40,20 @@ def _normal_summary(value):
     return None
 
 
+def _day_summary(value):
+    if not isinstance(value, dict):
+        return None
+    # 归属版本和说明供核对。请假时段的校验值只供系统判断是否需要重算。
+    return {k: value[k] for k in ('policy', 'work_date', 'versions', 'basis') if k in value}
+
+
 def visible_daily_basis(row, can_read_leave):
     if can_read_leave:
         return {k: getattr(row, k) for k in ('exempt_basis', 'closing_basis', 'public_basis',
-            'outing_basis', 'trip_basis', 'normal_time_basis', 'punch_selection_basis')}
+            'outing_basis', 'trip_basis', 'normal_time_basis', 'punch_selection_basis', 'day_ownership_basis')}
     # 选卡依据中的应打时间可能已按请假边界调整。
     return dict(exempt_basis=None, closing_basis=None, public_basis=_public_summary(row.public_basis),
+                day_ownership_basis=_day_summary(row.day_ownership_basis),
                 outing_basis=_statistic_summary(row.outing_basis), trip_basis=_statistic_summary(row.trip_basis),
                 normal_time_basis=_normal_summary(row.normal_time_basis),
                 punch_selection_basis=None if row.leave_minutes else row.punch_selection_basis)

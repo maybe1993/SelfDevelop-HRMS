@@ -1115,7 +1115,6 @@ async def daily_record_detail(
             **visible_daily_basis(r, can_read_leave),
             "overtime_basis": r.overtime_basis,
             "overtime_compensation": compensation.get(r.id),
-            "day_ownership_basis": r.day_ownership_basis,
             "rule_version": r.rule_version,
         },
         "punches": [{
