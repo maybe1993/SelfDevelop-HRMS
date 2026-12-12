@@ -10,7 +10,8 @@ import hashlib
 from hmac import compare_digest
 import json
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, or_, select, true
+from sqlalchemy.orm import aliased
 
 from app.models.annual_payment import AnnualPayrollRecord
 from app.models.payroll import PayrollAdjustment, PayrollCurrentDetail, PayrollDetail, PayrollDetailItem, PayrollTask
@@ -234,13 +235,18 @@ async def read_native_opening_wages(db, employee_id, year, through_period):
     if await db.scalar(select(Employee.id).where(Employee.id == employee_id)) is None:
         raise NativeOpeningSourceError('员工不存在或无权访问')
     # 同一语句读取所有原关系，避免把调整前后的不同数据库时点拼成一份原件。
-    query = (select(PayrollDetail, PayrollTask, PayrollDetailItem, PayrollAdjustment, AnnualPayrollRecord,
+    # 每份工资至多对应一份年度款，按唯一索引逐份读取。OFFSET 0 不丢行，
+    # 让 PostgreSQL 保留关联子查询，避免把各项、调整单和年度款的行数相乘估算。
+    annual = aliased(AnnualPayrollRecord, select(AnnualPayrollRecord)
+        .where(AnnualPayrollRecord.detail_id == PayrollDetail.id)
+        .correlate(PayrollDetail).offset(0).lateral())
+    query = (select(PayrollDetail, PayrollTask, PayrollDetailItem, PayrollAdjustment, annual,
                     PayrollCurrentDetail.detail_id, PayrollReopenRevision, PayrollReopenTrial)
         .select_from(PayrollDetail)
         .outerjoin(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
         .outerjoin(PayrollDetailItem, PayrollDetailItem.detail_id == PayrollDetail.id)
         .outerjoin(PayrollAdjustment, PayrollAdjustment.detail_id == PayrollDetail.id)
-        .outerjoin(AnnualPayrollRecord, AnnualPayrollRecord.detail_id == PayrollDetail.id)
+        .outerjoin(annual, true())
         .outerjoin(PayrollCurrentDetail, and_(PayrollCurrentDetail.task_id == PayrollDetail.task_id,
                                              PayrollCurrentDetail.employee_id == PayrollDetail.employee_id))
         .outerjoin(PayrollReopenRevision, and_(PayrollReopenRevision.review_status == 'locked',
