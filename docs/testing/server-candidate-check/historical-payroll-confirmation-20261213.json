@@ -1,0 +1,1163 @@
+{
+  "scope": "服务器分版专项，演示资料。未合并计数，未作整套验收。",
+  "runs": [
+    {
+      "job": "advance-terms-a466c352-api-r1",
+      "revision": "a466c35270a9aac0bef1661d13017e6255829dcb",
+      "source_manifest_sha256": "a3d006fa234a11b41cfdd0a5c22b1466ba1cdd51e23004d95e8c01e7a8334caa",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "fc4cfec6f423390a4381111b8ca771dbba6928c9852375caaf374672caf83906",
+      "audit_sha256": "f8b8a0d1d5daaf3a2abbd6209820af011d8b0702225a87f04bc03c9c7ed9ba93",
+      "report_sha256": "3bb08ef1867bfd82dcdeac5d987519ecbc961196a2c4d182a001a26d66549764",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:1fdccf4359f641f76726d988b4312e4ea87d175a0bb8aeda7633891eefd25a0a",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        33,
+        33
+      ],
+      "files": [
+        "test_rehire_paid_annual_to_monthly.py",
+        "test_payroll_reopen_annual.py",
+        "test_declaration_exports.py",
+        "test_salary_profile_history.py",
+        "test_annual_payment_plans.py"
+      ],
+      "empty_database_upgrade_0116_to_0117_and_back_then_head": true,
+      "source_files": 1251,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "advance-terms-a466c352-web-r1",
+      "revision": "a466c35270a9aac0bef1661d13017e6255829dcb",
+      "source_manifest_sha256": "a3d006fa234a11b41cfdd0a5c22b1466ba1cdd51e23004d95e8c01e7a8334caa",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "d8a664acc84336d8aa7373a42ce7d9f08e331ce3f84a9cd31c9341d3a4e89337",
+      "audit_sha256": "b2575fbf5f1166baa3447cba4027cbd0a16512c400f004db6ad61a2f43e5d6ce",
+      "report_sha256": "d1509a277e0a5a087adac7103af91feb87f4f20d1c7f11266d857ae9dcc63bd5",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/annual-recovery-review.test.tsx": 26,
+        "src/test/annual-balance-review.test.tsx": 14,
+        "src/test/annual-payment-plans.test.tsx": 11,
+        "src/test/annual-recovery-explanation.test.tsx": 15,
+        "src/test/declaration-export.test.tsx": 6,
+        "src/test/salary-profiles-page.test.tsx": 12,
+        "src/test/salary-contract-basis.test.tsx": 4
+      },
+      "total_tests": 88,
+      "builder_image": "sha256:11285ae9f4f57b11ad1c6637ef5d827940bcc44a9dc7d5b234870aadb59ef2f5",
+      "runtime_image": "sha256:234fff8654b6820da73e9df2e509115250d9bef44919862c2e682128069c62f1",
+      "source_files": 1251,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "opening-adopt-529ac81c-api-r1",
+      "revision": "529ac81c017a36409b8c5ee3637ca6322bca8cd0",
+      "source_manifest_sha256": "0545241df47376d96d4e6bc38ff05a8eb4fbe73118ec45edf0b1af721156178d",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "75a857baec4b739bd0036eab1a417ad9ba1d139c78a54ba2d63adb572a1e37d7",
+      "audit_sha256": "4a068583b201f7164dd299da393f7dc657e2c5e49e61091e83ac35df30afba57",
+      "report_sha256": "017d1b49fea3f9dc58f2627ba0db527ad4cfd52ffe02fae5ba6016c4c4cd611e",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:c987f3ec2539edcf5cf16cd6413805cea104c668f00cb993da774a9abb60fa75",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        31,
+        31
+      ],
+      "files": [
+        "test_opening_payroll_adoption.py",
+        "test_annual_opening_reviews_api.py"
+      ],
+      "empty_database_upgrade_0116_to_0117_and_back_then_head": true,
+      "source_files": 1253,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "opening-pay-f35e8e2b-api-r1",
+      "revision": "f35e8e2baf50f83ea33811018ed48bef2cd64775",
+      "source_manifest_sha256": "92a39d40174320c06c6dd63d1decfb7dde47fe52b2207580232e7f67317037d8",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "c618f6cfe912f003d4fefc19745d9ce5d3f61fab05d5bed867f41c36b6bb9f26",
+      "audit_sha256": "c1911903cff07f33259f636db537ee7cbcc0df0b4c40cdc167340e1a1b8a6f76",
+      "status": "NEEDS-FIX",
+      "passed": [],
+      "failures": [
+        "FAILED tests/test_opening_confirmed_salary.py::test_confirmed_annual_wage_deducted_once_and_stale_confirmation_stops_lock"
+      ]
+    },
+    {
+      "job": "opening-pay-f35e8e2b-web-r1",
+      "revision": "f35e8e2baf50f83ea33811018ed48bef2cd64775",
+      "source_manifest_sha256": "92a39d40174320c06c6dd63d1decfb7dde47fe52b2207580232e7f67317037d8",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "7b1ac753d2edc4001e2df357fc30ba7384099884f0a9394357c1915d04bfbea5",
+      "audit_sha256": "a036e13d2388e94ceb1dd4daf46d1fcc54ef5808c9af15941ecd984ded118578",
+      "report_sha256": "89dcfdb7f374b9609631341d3fee58ff2fce4e7a13bc87f2187db3234887fb8d",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/annual-opening-reviews.test.tsx": 24
+      },
+      "total_tests": 24,
+      "builder_image": "sha256:34acf78807633406c53a27c8381e984090b578e878a5b1f093f2c6312dc0979f",
+      "runtime_image": "sha256:8c0076166b23a6062b7ffb9443e1e8ef30007b30d4a8947e7b1923ef9e403414",
+      "source_files": 1254,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "opening-pay-65bdacf5-api-r1",
+      "revision": "65bdacf53ab30e231a49083f9a2f05e6d72d0ac7",
+      "source_manifest_sha256": "d5f14a522bb8e96e2101989b91abca80d7faae8d3297b5379448dd18ee99178c",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "c6caa4e8f5df02cbf7948061215e0aa84d70cd9ca6546c03fc2a76bb645a203e",
+      "audit_sha256": "75985146be9f257389e12845af357bbb04345b4e2f5f941e741e69784093bf9a",
+      "report_sha256": "9427ace7fb1047f0ad7288f208dc99f79e8d83755bbbd7bb8c22765aa6373728",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:8006739d33a9d4ba143ede62975cda69f7ec7c7b636e49fb7d49efdf9bbe6503",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        8,
+        8
+      ],
+      "files": [
+        "test_opening_confirmed_salary.py",
+        "test_opening_payroll_adoption.py"
+      ],
+      "empty_database_upgrade_0116_to_0117_and_back_then_head": true,
+      "source_files": 1254,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "opening-recovery-cb7f18f2-api-r1",
+      "revision": "cb7f18f293fea6e915fb0851fb809306df323cc8",
+      "source_manifest_sha256": "e051f25d69651b6a1ffd711f34a24ec347811fe72d7f59777a6cbd882de811c4",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "2b4ecfa8c6c089dc983870c98b8ee807782bea587098a590b0ca03f9cb653b4d",
+      "audit_sha256": "7250b8e7419b3675e4c5ec3568300d99b3981439528acf2c7e8230ef8d820f59",
+      "status": "NEEDS-FIX",
+      "passed": [
+        23
+      ],
+      "failures": [
+        "FAILED tests/test_opening_confirmed_salary.py::test_confirmed_annual_wage_deducted_once_and_stale_confirmation_stops_lock[True]"
+      ]
+    },
+    {
+      "job": "opening-recovery-f9205a9a-api-r1",
+      "revision": "f9205a9ac6b5896b6e9c690ac79aadff750d17bb",
+      "source_manifest_sha256": "1135b4f90056fda8b845e05200e947d073904bb8ba4283fd2292ef07213ad6af",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "db44b5db06d10e72fdcab66d780d840456efa32bf0c3bf34fa1f7d7dc11acbb6",
+      "audit_sha256": "1bba22502c78f3eb5041bb3363c2780f076c596cbecc7d5b4c2cab450f8ac4cb",
+      "report_sha256": "2e5b5d0e0631a31a1a99daf654e95b6acd7b71fba1dbdbe01447c4fae8891ce7",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:966ae7f9af9bd2d6cb4b9fc1ba361aadc46751ae7fca1f4b9e37c4ccc0990cd6",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        44,
+        44
+      ],
+      "files": [
+        "test_opening_confirmed_salary.py",
+        "test_opening_payroll_adoption.py",
+        "test_annual_recovery_sources.py",
+        "test_annual_recoveries_api.py"
+      ],
+      "empty_database_upgrade_0116_to_0117_and_back_then_head": true,
+      "source_files": 1254,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "opening-recovery-f9205a9a-web-r1",
+      "revision": "f9205a9ac6b5896b6e9c690ac79aadff750d17bb",
+      "source_manifest_sha256": "1135b4f90056fda8b845e05200e947d073904bb8ba4283fd2292ef07213ad6af",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "1f69b597c46979ab8eac97135b8a800b04bfad09ffded15d3c95cb0987ce0e45",
+      "audit_sha256": "a6be7dbbfb6451128e92a4650f3c2c3acbf6618b1e0d598dbce20fac11f3d5d4",
+      "report_sha256": "a88a509f7d5b700bc180d4b9e98a38d424ad843873d15e512f0a1033f1be3bf3",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/annual-recovery-review.test.tsx": 26,
+        "src/test/annual-opening-reviews.test.tsx": 24
+      },
+      "total_tests": 50,
+      "builder_image": "sha256:34acf78807633406c53a27c8381e984090b578e878a5b1f093f2c6312dc0979f",
+      "runtime_image": "sha256:b4acbac15388c3d5dcf54bd96da798cac31b8782a522cacc9db0510d7bbe0ee9",
+      "source_files": 1254,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "salary-read-wait-d6945c29-api-r1",
+      "revision": "d6945c29197d8c06ceb7d872c9d2488a301b7082",
+      "source_manifest_sha256": "318e5b14cb388a7cfbfdc4ab98e57519ae186d7340f2dc05fbd299f2d7d9156a",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "524c2438480411012409d2cd2f31c39e4f1bed8d3c87c36ddadcfb75ec8598da",
+      "audit_sha256": "b93b9fac1726656f9c33877d2cd87ac8b2b888ab61876f72f95838f9437fb902",
+      "report_sha256": "a32c58bfb766f23a0b0b7359c650a62111e6709a194a09f8813180a9fb9159dd",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:53cd80b8d68ede2f8813d5fca31391ff2738e57aa1751b5ab8ed1a7f40187d6f",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        74,
+        74
+      ],
+      "files": [
+        "test_salary_profile_waiting_access.py",
+        "test_salary_contract_basis.py",
+        "test_annual_payment_plans.py",
+        "test_annual_balances_api.py",
+        "test_annual_recoveries_api.py",
+        "test_annual_recheck_payroll.py"
+      ],
+      "empty_database_upgrade_0116_to_0117_and_back_then_head": true,
+      "source_files": 1254,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "opening-owner-c37b5689-api-r1",
+      "revision": "c37b56897ac61d2507a031a4bb097cfe9794be7b",
+      "source_manifest_sha256": "8a1a3f1485483df9780ae5b8f8285ea3457091516ad7c5d17fdfb3635ea07a3c",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "c462c135abe9c8e7a408e12f7b1387559bb67044bfa83f55e6373c7565353299",
+      "audit_sha256": "911f31f4b3b407ea43057b847fdb7106103197b6ac4142a63ead9b50330ed28c",
+      "report_sha256": "3657b808090b911df972c3ef599656d222d6773d751b4195babb9ae963b480c7",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:374c432264d38e31e405efc4e83b1fcaaa67870ed6e6e4dd978047b675ada011",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        59,
+        59
+      ],
+      "files": [
+        "test_opening_confirmed_salary.py",
+        "test_opening_payroll_adoption.py",
+        "test_annual_opening_reviews_api.py",
+        "test_annual_payment_plans.py",
+        "test_annual_recovery_sources.py"
+      ],
+      "empty_database_upgrade_0116_to_0117_and_back_then_head": true,
+      "source_files": 1254,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "opening-owner-c37b5689-web-r2",
+      "revision": "c37b56897ac61d2507a031a4bb097cfe9794be7b",
+      "source_manifest_sha256": "8a1a3f1485483df9780ae5b8f8285ea3457091516ad7c5d17fdfb3635ea07a3c",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "2d6eaba0270ebe7f620565ff35da76a8bf2781b6be4932b4364197c564a2138a",
+      "audit_sha256": "9c591d4748cf7858d458287f8c69a0442016b03c966997a09b1ca4afa06e7d7c",
+      "report_sha256": "6fed24fe4861f0ce0ec165b735dcd5702e553be0891875096bc85ce9cafd3a6b",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/annual-opening-reviews.test.tsx": 26,
+        "src/test/annual-recovery-review.test.tsx": 26,
+        "src/test/annual-payment-plans.test.tsx": 11
+      },
+      "total_tests": 63,
+      "builder_image": "sha256:c1c9f1daecac3f08eed651c4db9774c1aba0b4f8f7a5ce160567536d82ffe4e4",
+      "runtime_image": "sha256:7636ca94ce08d62891564f2201596b06ea647e96b705a3c260f9da72078b558e",
+      "source_files": 1254,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    }
+  ],
+  "roleEvidence": [
+    {
+      "job": "advance-terms-a466c352-api-r1",
+      "revision": "a466c35270a9aac0bef1661d13017e6255829dcb",
+      "log_sha256": "fc4cfec6f423390a4381111b8ca771dbba6928c9852375caaf374672caf83906",
+      "source_manifest_sha256": "a3d006fa234a11b41cfdd0a5c22b1466ba1cdd51e23004d95e8c01e7a8334caa",
+      "tests_each_mode": [
+        33,
+        33
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 15,
+          "forbidden": 9,
+          "both": 6,
+          "missing_success": 440,
+          "unobserved": 420
+        },
+        "production": {
+          "accepted": 15,
+          "forbidden": 9,
+          "both": 6,
+          "missing_success": 440,
+          "unobserved": 420
+        }
+      },
+      "both_modes_identical": true,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/payroll/annual-balances/{employee_id}": [
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/declarations/{kind}/{period}": [
+          "role accepted",
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/my/payslips": [
+          "role accepted"
+        ],
+        "GET /api/v1/payroll/my/payslips/{detail_id}": [
+          "role accepted",
+          "role not_found"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial/lock": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/annual-balances/{employee_id}": [
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events": [
+          "role forbidden",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/recheck": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/declarations/{kind}/{period}": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role unauthenticated",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/payslip": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/my/payslips/{detail_id}/acknowledge": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/issue-payslips": [
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/reopen/preview": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/reopen/revisions": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial": [
+          "role accepted",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial/lock": [
+          "role accepted",
+          "role conflict",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial/save": [
+          "role accepted",
+          "super accepted"
+        ]
+      },
+      "production": {
+        "GET /api/v1/payroll/annual-balances/{employee_id}": [
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/declarations/{kind}/{period}": [
+          "role accepted",
+          "role forbidden",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/my/payslips": [
+          "role accepted"
+        ],
+        "GET /api/v1/payroll/my/payslips/{detail_id}": [
+          "role accepted",
+          "role not_found"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial/lock": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/annual-balances/{employee_id}": [
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events": [
+          "role forbidden",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/recheck": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/declarations/{kind}/{period}": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role unauthenticated",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/details/{detail_id}/payslip": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/my/payslips/{detail_id}/acknowledge": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/issue-payslips": [
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/reopen/preview": [
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/reopen/revisions": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial": [
+          "role accepted",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial/lock": [
+          "role accepted",
+          "role conflict",
+          "super accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial/save": [
+          "role accepted",
+          "super accepted"
+        ]
+      }
+    },
+    {
+      "job": "opening-adopt-529ac81c-api-r1",
+      "revision": "529ac81c017a36409b8c5ee3637ca6322bca8cd0",
+      "log_sha256": "75a857baec4b739bd0036eab1a417ad9ba1d139c78a54ba2d63adb572a1e37d7",
+      "source_manifest_sha256": "0545241df47376d96d4e6bc38ff05a8eb4fbe73118ec45edf0b1af721156178d",
+      "tests_each_mode": [
+        31,
+        31
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 5,
+          "forbidden": 2,
+          "both": 2,
+          "missing_success": 450,
+          "unobserved": 438
+        },
+        "production": {
+          "accepted": 5,
+          "forbidden": 2,
+          "both": 2,
+          "missing_success": 450,
+          "unobserved": 438
+        }
+      },
+      "both_modes_identical": true,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "super conflict"
+        ]
+      },
+      "production": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "super conflict"
+        ]
+      }
+    },
+    {
+      "job": "opening-pay-65bdacf5-api-r1",
+      "revision": "65bdacf53ab30e231a49083f9a2f05e6d72d0ac7",
+      "log_sha256": "c6caa4e8f5df02cbf7948061215e0aa84d70cd9ca6546c03fc2a76bb645a203e",
+      "source_manifest_sha256": "d5f14a522bb8e96e2101989b91abca80d7faae8d3297b5379448dd18ee99178c",
+      "tests_each_mode": [
+        8,
+        8
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 5,
+          "forbidden": 1,
+          "both": 1,
+          "missing_success": 450,
+          "unobserved": 435
+        },
+        "production": {
+          "accepted": 5,
+          "forbidden": 1,
+          "both": 1,
+          "missing_success": 450,
+          "unobserved": 435
+        }
+      },
+      "both_modes_identical": true,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "super accepted"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found"
+        ]
+      },
+      "production": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "super accepted"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found"
+        ]
+      }
+    },
+    {
+      "job": "opening-recovery-f9205a9a-api-r1",
+      "revision": "f9205a9ac6b5896b6e9c690ac79aadff750d17bb",
+      "log_sha256": "db44b5db06d10e72fdcab66d780d840456efa32bf0c3bf34fa1f7d7dc11acbb6",
+      "source_manifest_sha256": "1135b4f90056fda8b845e05200e947d073904bb8ba4283fd2292ef07213ad6af",
+      "tests_each_mode": [
+        44,
+        44
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 8,
+          "forbidden": 4,
+          "both": 4,
+          "missing_success": 447,
+          "unobserved": 430
+        },
+        "production": {
+          "accepted": 8,
+          "forbidden": 4,
+          "both": 4,
+          "missing_success": 447,
+          "unobserved": 430
+        }
+      },
+      "both_modes_identical": true,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-balances/{employee_id}": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/annual-balances/{employee_id}": [
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict",
+          "super not_found"
+        ]
+      },
+      "production": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-balances/{employee_id}": [
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found"
+        ],
+        "POST /api/v1/payroll/annual-balances/{employee_id}": [
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict",
+          "super not_found"
+        ]
+      }
+    },
+    {
+      "job": "salary-read-wait-d6945c29-api-r1",
+      "revision": "d6945c29197d8c06ceb7d872c9d2488a301b7082",
+      "log_sha256": "524c2438480411012409d2cd2f31c39e4f1bed8d3c87c36ddadcfb75ec8598da",
+      "source_manifest_sha256": "318e5b14cb388a7cfbfdc4ab98e57519ae186d7340f2dc05fbd299f2d7d9156a",
+      "tests_each_mode": [
+        74,
+        74
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 19,
+          "forbidden": 12,
+          "both": 10,
+          "missing_success": 436,
+          "unobserved": 422
+        },
+        "production": {
+          "accepted": 19,
+          "forbidden": 12,
+          "both": 10,
+          "missing_success": 436,
+          "unobserved": 422
+        }
+      },
+      "both_modes_identical": false,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/payroll/annual-balances/{employee_id}": [
+          "role accepted",
+          "role not_found",
+          "super accepted",
+          "super conflict"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "super conflict"
+        ],
+        "GET /api/v1/payroll/my/payslips/{detail_id}": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/annual-balances/{employee_id}": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict",
+          "super not_found"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/recheck": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict",
+          "super not_found"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/issue-payslips": [
+          "super accepted"
+        ]
+      },
+      "production": {
+        "GET /api/v1/payroll/annual-balances/{employee_id}": [
+          "role accepted",
+          "role not_found",
+          "super accepted",
+          "super conflict"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "super conflict"
+        ],
+        "GET /api/v1/payroll/my/payslips/{detail_id}": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/annual-balances/{employee_id}": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/events": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict",
+          "super not_found"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}/{registration_id}/recheck": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "role unauthenticated",
+          "super accepted",
+          "super conflict",
+          "super not_found"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/issue-payslips": [
+          "super accepted"
+        ]
+      }
+    },
+    {
+      "job": "opening-owner-c37b5689-api-r1",
+      "revision": "c37b56897ac61d2507a031a4bb097cfe9794be7b",
+      "log_sha256": "c462c135abe9c8e7a408e12f7b1387559bb67044bfa83f55e6373c7565353299",
+      "source_manifest_sha256": "8a1a3f1485483df9780ae5b8f8285ea3457091516ad7c5d17fdfb3635ea07a3c",
+      "tests_each_mode": [
+        59,
+        59
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 9,
+          "forbidden": 4,
+          "both": 4,
+          "missing_success": 446,
+          "unobserved": 433
+        },
+        "production": {
+          "accepted": 9,
+          "forbidden": 4,
+          "both": 4,
+          "missing_success": 446,
+          "unobserved": 433
+        }
+      },
+      "both_modes_identical": true,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "super conflict",
+          "super forbidden"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role conflict"
+        ]
+      },
+      "production": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "super conflict",
+          "super forbidden"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role conflict"
+        ]
+      }
+    }
+  ],
+  "full": {
+    "running": "combined-46cd9d3c-r1",
+    "removed_before_start": "combined-c37b5689-r1",
+    "replacement": "combined-f831c88a-r1",
+    "source_manifest_sha256": "edeb21e010f68901b299662bba524590059b510b00825c45cb320f59ed4f8c16",
+    "checked_at": "2026-12-12T16:08:59Z",
+    "latest_status": "WAITING",
+    "server_8080_switched": false,
+    "safari_verified": false,
+    "full_pass": false,
+    "company_acceptance": false
+  },
+  "upgrades": [
+    {
+      "migration-0116-0117-verification": {
+        "status": "PASS",
+        "databases": {
+          "restorecheck": {
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0117_prior_plan_reviews",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 697,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 0,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 0
+          },
+          "restorecheck_history": {
+            "source_schema": "0115_preserve_tax_history",
+            "intermediate_schema": "0116_declaration_exports",
+            "target_schema": "0117_prior_plan_reviews",
+            "original_business_tables_unchanged": 180,
+            "original_business_rows_unchanged": 709,
+            "original_columns_constraints_indexes_triggers_database_properties_and_sequences_preserved": true,
+            "declaration_rows_at_0116": 0,
+            "declaration_rows_at_0117": 0,
+            "declaration_columns_foreign_key_indexes_and_sequence_verified": true,
+            "original_annual_plan_rows": 1,
+            "original_annual_plan_prior_reviews_non_null": 0,
+            "payroll_tax_generations_preserved": 2
+          }
+        }
+      },
+      "cleanup": {
+        "status": "PASS",
+        "temporary_resources_cleaned": true,
+        "temporary_secret_files_removed": true,
+        "formal_state_unchanged": true,
+        "only_rehearsal_labelled_resources_removed": true
+      },
+      "terminal": {
+        "status": "PASS",
+        "failure_type": null,
+        "migration_verified": true,
+        "expected_final_schema": "0117_prior_plan_reviews",
+        "retained_source_backup": true,
+        "source_backup_verification_sha256": "43626003e90acae099910d1331ae1e6589ffd835e62a0ed8a2c780f31b789020",
+        "migration_runner_sha256": "5310077cb7a5ad60d373a04f36f7c8c00b4ec5a86899f49ddc9cda83fb439be0",
+        "no_formal_release": true,
+        "migration_only": true
+      },
+      "synthetic-annual-plan-0117-verification": {
+        "committed_synthetic_plans": 1,
+        "non_signature_marker_confirmed": true,
+        "synthetic_actor_disabled_and_has_no_roles": true,
+        "existing_annual_plan_rows": 0,
+        "annual_plan_rows_before_0116": 1,
+        "existing_rows_and_sequences_unchanged": true,
+        "base_database_rows_unchanged": true,
+        "status": "PASS",
+        "target_schema": "0117_prior_plan_reviews",
+        "synthetic_plan_old_columns_preserved": true,
+        "synthetic_plan_prior_reviews_sql_null": true,
+        "existing_plans_and_payroll_rows_preserved": true
+      },
+      "job": "isolated-0091-to-0117-f9205a9a-r2",
+      "runner_exit": 0,
+      "revision": "f9205a9ac6b5896b6e9c690ac79aadff750d17bb",
+      "source_manifest_sha256": "1135b4f90056fda8b845e05200e947d073904bb8ba4283fd2292ef07213ad6af",
+      "reports": {
+        "bank-key-verification.json": "d1fd102f4b006ab1a1c5053f80b6444e11ae8d93baf76699a1dbfe802b87ea4b",
+        "candidate-readback.json": "de9377dd19d9a43c9267b9def9b44ff97baa0c0a66b8b5dea7e61a8589ae213d",
+        "cleanup.json": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+        "migration-0116-0117-verification.json": "5fae6d7a34e960b2387021f8302fc9997fec3777b6ceb3af523e60822bbd10a9",
+        "migration-head-0115.json": "8e2308360315bc892f341f22384f4c5962e8fd33fe19cc53d2a36e02997f85a7",
+        "migration-head.json": "2370e3a553b66d179470921233e910dd3f58d8460fa0e0e6cea4b495cf197013",
+        "migration-verification-0115.json": "9d40b2a0a305ef22c9671c2b86bb541087e7d3cfeb56dff315d96b0ed64a00ab",
+        "migration-verification.json": "6c9d29d1720b2840a8eacf7865b5d741f985dc2664c0365ea4e32eec0f65500b",
+        "payroll-detail-baseline-counts.json": "37df5d8886b2dbf6b8c12a30a79771020667dc78d798911c0075a186bfd74f07",
+        "payroll-relock-isolated-probe.json": "d629afd6019505e476332b33ef3b2c3a2abbf0c3b5804c52ab341274bbe7a123",
+        "payroll-revision-isolated-probe.json": "2a0ccafc912afeca5ad946581c13670f54aaca5d73819f031286c95e48e29c22",
+        "phase.json": "20e297da8f68659d54f7a9f5b1cdca99e90e2a1f8c869daf4b4bc251cf2cc207",
+        "populated-tax-history-0114-baseline.json": "ae7db20a1c8f4a1a112a9d9dc5ab437293beead69aaca63063107ff40c458c4a",
+        "populated-tax-history-0115-migration.json": "0beab4c3d1bf0f93fb6ce7209feeee6af4189c42cf941ae498d46aabdd8182b4",
+        "populated-tax-history-0115-verification.json": "05958a40048cad4d49888276bf13c30fa22e77e54f63b095ea450113884e82ac",
+        "synthetic-annual-plan-0115-baseline.json": "78ef6e52cb28fe14a3e1bcebb2b75a42d23291409d1cef52517791019cd673cb",
+        "synthetic-annual-plan-0117-verification.json": "11fa3de7a2a7f4f67d52b1a8f1b9ab2469d20080495b596b1b8edb44ab3a5c9a",
+        "terminal.json": "e08a27545fc244c6108d1c3e6fd9776ff9d0b995a9f5e3dc22a4484849bcc6a9"
+      }
+    }
+  ],
+  "follow_up": [
+    "f35e8e2b 核对编号读取错误，65bdacf5 改为核对 review_id。",
+    "cb7f18f2 仅有原表时登记收回月份失败，f9205a9a 复验通过。",
+    "f9205a9a 复核发现原表可能漏计，且允许其他人上传。该版未满足后续确认的本人上传要求。",
+    "较早版本的结果不等同于最新版本。",
+    "本地准备网页检查包时，首次未取得用例清单，未发送也未运行。c37b5689 的 web-r2 在服务器重新构建并运行。",
+    "c37b5689 尚需支持多位上传人分别确认，及系统已覆盖月份的原表更新后继续采用原结果。后续版本另验。"
+  ],
+  "midnight": {
+    "revision": "776b5f1aa49d696d2d7c52fe6ed894c8cdb493e0",
+    "source_files": 1218,
+    "proofs": [
+      {
+        "proof": "PERIOD_02_LIVE_MIDNIGHT_BEFORE",
+        "app_clock": "2026-12-12T23:55:25.440202+08:00",
+        "db_clock": "2026-12-12T23:55:25.436847+08:00",
+        "deadline": "2026-12-12",
+        "waiting": 2,
+        "in_due_list": 0,
+        "locks": 0
+      },
+      {
+        "proof": "PERIOD_02_LIVE_MIDNIGHT_AFTER",
+        "app_clock": "2026-12-13T00:00:01.779357+08:00",
+        "db_clock": "2026-12-13T00:00:01.775472+08:00",
+        "wait_seconds": 276.289,
+        "in_due_list": 2,
+        "locks": 0
+      },
+      {
+        "proof": "PERIOD_02_LIVE_MIDNIGHT_RESULT",
+        "denied_status": 404,
+        "readback_after_denial_matches": true,
+        "employees_locked": 1,
+        "other_employee_still_due": true,
+        "daily_records_unchanged": true
+      }
+    ],
+    "status": "PASS",
+    "log_sha256": "d3aa5bec16b113c756b61ebeecafb23a202513fc767a8835e2910c49955de728",
+    "report_sha256": "6e2e635ac9adba1731efa51cb23c7cf66508302a0cc8bb8efef749521964dd9e",
+    "image": "sha256:e4433bbdc00826c1516b7f49fb446165d5df06243d65a4f3a191c23e0e2ecf66",
+    "temporary_resources_cleaned": true
+  },
+  "full_history": [
+    {
+      "running": "combined-46cd9d3c-r1",
+      "removed_before_start": "combined-a466c352-r1",
+      "replacement": "combined-f9205a9a-r1",
+      "source_manifest_sha256": "1135b4f90056fda8b845e05200e947d073904bb8ba4283fd2292ef07213ad6af",
+      "checked_at": "2026-12-12T15:38:04Z",
+      "latest_status": "WAITING",
+      "server_8080_switched": false,
+      "safari_verified": false,
+      "full_pass": false,
+      "company_acceptance": false
+    },
+    {
+      "running": "combined-46cd9d3c-r1",
+      "removed_before_start": "combined-f9205a9a-r1",
+      "replacement": "combined-c37b5689-r1",
+      "source_manifest_sha256": "8a1a3f1485483df9780ae5b8f8285ea3457091516ad7c5d17fdfb3635ea07a3c",
+      "checked_at": "2026-12-12T15:57:08Z",
+      "latest_status": "WAITING"
+    }
+  ]
+}
