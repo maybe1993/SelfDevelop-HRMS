@@ -1,0 +1,32 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_REOPEN_REQUESTS_CANCELLATION_NEXT_MONTH_AND_TAX",
+  "source_revision": "e1ed68207fbc6204dc8a82752f1282448c210f38",
+  "server_job": "verified-reopen-request-e1ed6820-api-r1",
+  "source_manifest_sha256": "2f94b7b7fd9d08aab6b60b1691f9fa0b40a6e1532a412efd6b9911d4744ba36e",
+  "source_files": 1181,
+  "api_image": "sha256:6ef989fef1924cf98a5d293c19d6a9d7522d58f3f57c8143921da9b115bda30f",
+  "tests_passed_by_setting": {
+    "development": 40,
+    "production": 40
+  },
+  "verification_sha256": "c071f5615ae53e7aab6252665c3c4400cb27d906a8d5c98172ce4e5a9c347e19",
+  "audit_sha256": "70bc34752121dcf0c822f107a21a8c22d7398b52480e4acfa14a0ae07356356a",
+  "log_sha256": "cfd4b1911cdefcacbc4c3561c5a908a11913f4c13864546c7f7c2ead54a5be80",
+  "runner_exit": 0,
+  "api_targeted_exit": 0,
+  "empty_database_migration": [
+    "0109_sick_leave_payroll_review",
+    "0110_payroll_reopen_request",
+    "0109_sick_leave_payroll_review",
+    "0110_payroll_reopen_request"
+  ],
+  "covered": [
+    "按员工资格登记和取消。",
+    "部门角色、金额显示和重复请求。",
+    "跨年两种提交顺序，先完成的办理决定另一方是否继续。"
+  ],
+  "implementation_readiness": "NEEDS-FIX",
+  "review_notes": "本版测试通过。独立复核发现先为同事试算后，已取消重开的员工无法在同月补算。后续更正另按实际受测版本登记。",
+  "scope_limit": "重开的新版试算、个税冲回、重新锁定和付款差额仍待实现。"
+}

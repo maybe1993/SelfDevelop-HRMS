@@ -1,0 +1,34 @@
+{
+  "scope": "PAYROLL_REOPEN_REQUEST_CANCELLATION_AND_DESKTOP_WEB",
+  "source_revision": "e10ac41ba720fc174183f5b50cd34587c6e0642d",
+  "source_manifest_sha256": "705115bc5024843582e951818691eb253f792fdbe87d2ee50fb5c4353ded564f",
+  "backend": {
+    "status": "FAIL",
+    "server_job": "verified-reopen-request-e10ac41b-api-r1",
+    "first_setting": {
+      "passed": 43,
+      "failed": 2
+    },
+    "second_setting_started": false,
+    "runner_exit": 1,
+    "verification_sha256": "cf66beb02147290f2320137bb11319b7afd63ef8a17e34d7c1861351b79c76e3",
+    "log_sha256": "6c896b708a03cc15df869977c4e28eef3992bd65e52930d16693c0e57116295e",
+    "failure_notes": "混入无重开申请的员工时返回 HTTP 404。两次用例把相同业务行按列表和元组比较，导致断言失败。原失败终态保留，待新版实际复验。"
+  },
+  "web": {
+    "status": "PASS",
+    "test_files": 4,
+    "tests_passed": 49,
+    "verification_sha256": "4bd1a7ae6e36fe4037215dcde558deb23bc25245149cffcffb7057804904404f",
+    "audit_sha256": "b0c539f55abfcc8a49e0ffdbeb37dedc883ed94495ae9c5b7cf8c36728c7f1b1",
+    "log_sha256": "f9eedf96da2a709c919552cbff753d8c6bf12b62c75d5503dec906a121061db2",
+    "review_notes": "独立复核发现，部分有可见部门范围的角色进入工资详情时返回 HTTP 404。"
+  },
+  "implementation_readiness": "NEEDS-FIX",
+  "follow_up": {
+    "source_revision": "7053cdad",
+    "changes": "已修正工资详情入口的可见部门范围。",
+    "server_checks": "该版本前后台正在服务器检查，尚无通过回执。"
+  },
+  "scope_limit": "个税差额进入实际发放、工资重新锁定仍待验证。"
+}

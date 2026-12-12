@@ -1,0 +1,19 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_REOPEN_REQUEST_CANCELLATION_AND_SUPPLEMENTAL_TRIAL",
+  "source_revision": "178f99d26c36b86a0512fe7b26a0421595a41c9f",
+  "server_job": "verified-reopen-request-178f99d2-api-r1",
+  "source_manifest_sha256": "2bb748255497392b7c5f90d153a2b0aeee3e7784fe26f0d3f0257f73e77d160e",
+  "tests_passed_by_setting": {
+    "development": 44,
+    "production": 44
+  },
+  "verification_sha256": "2f17e202d27cd369e228897b84af18836f9f9a62450d7bdcb3d294d751c941c4",
+  "audit_sha256": "f77cba70ad868fb85ca46228846903be5444b9dfff16de36a85510155ce2228b",
+  "log_sha256": "589965828abe7f9a2fec0ee90aaca94eea70c1a9a57bc698c1b4bd4e82fdef29",
+  "runner_exit": 0,
+  "covered": "原批工资处于草稿或已锁定时均可补算，原批金额保持。",
+  "implementation_readiness": "NEEDS-FIX",
+  "review_notes": "独立复核发现，取消一人的重开申请时可混入没有重开申请的员工。",
+  "scope_limit": "未验证个税差额进入实际发放或工资重新锁定。"
+}
