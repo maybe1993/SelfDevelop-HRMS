@@ -1,0 +1,190 @@
+{
+  "scope": "SEPARATE_SERVER_RUNS",
+  "full_system_acceptance": false,
+  "formal_release": false,
+  "real_payroll_payment": false,
+  "routes": {
+    "source_revision": "46cd9d3c3ae4b8024fe428cafbdabda7494d0444",
+    "image": "sha256:3609ba46a51425138ced12a9b3609150b5bbbff2ffbc9e8dd95c960b605146d4",
+    "registered": 452,
+    "methods": {
+      "DELETE": 12,
+      "GET": 212,
+      "PATCH": 6,
+      "POST": 191,
+      "PUT": 31
+    },
+    "distinct": true,
+    "sha256": "b6236e276bd858f9b32c43114b896c86c9595017b339bda9511201ec5a04ac90",
+    "previous_count": 437,
+    "added": [
+      [
+        "GET",
+        "/api/v1/payroll/sick-leave/employees/{employee_id}/assessments"
+      ],
+      [
+        "GET",
+        "/api/v1/payroll/sick-leave/regions"
+      ],
+      [
+        "GET",
+        "/api/v1/payroll/sick-leave/rules"
+      ],
+      [
+        "GET",
+        "/api/v1/payroll/tasks/{task_id}/reopen/employees"
+      ],
+      [
+        "GET",
+        "/api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial/lock"
+      ],
+      [
+        "GET",
+        "/api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial/saved"
+      ],
+      [
+        "POST",
+        "/api/v1/payroll/details/{detail_id}/sick-leave-review"
+      ],
+      [
+        "POST",
+        "/api/v1/payroll/sick-leave/employees/{employee_id}/assessments"
+      ],
+      [
+        "POST",
+        "/api/v1/payroll/sick-leave/rules"
+      ],
+      [
+        "POST",
+        "/api/v1/payroll/tasks/{task_id}/reopen/preview"
+      ],
+      [
+        "POST",
+        "/api/v1/payroll/tasks/{task_id}/reopen/revisions"
+      ],
+      [
+        "POST",
+        "/api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/cancel"
+      ],
+      [
+        "POST",
+        "/api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial"
+      ],
+      [
+        "POST",
+        "/api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial/lock"
+      ],
+      [
+        "POST",
+        "/api/v1/payroll/tasks/{task_id}/reopen/revisions/{revision_id}/trial/save"
+      ]
+    ],
+    "removed": [],
+    "previous_image": "sha256:1b5c121d95e47738ef3bea49cb3e2ddb3273519ab37b50641d4614be9608511d",
+    "permission_tests_passed_by_inventory": false
+  },
+  "wage_roles": {
+    "revision": "ff3dc734d6854a827f8cbea2616f2c7de2ec54dd",
+    "candidate": "verified-wage-roles-ff3dc734-{api,web}-r1",
+    "manifest_sha256": "0bb33ffa714c5559af913fdf5d69dbe14eab769f7a5e73d483de2081817187fa",
+    "api_tests_each_mode": [
+      151,
+      151
+    ],
+    "web_files": 6,
+    "web_tests": 60,
+    "api_report_sha256": "8c0f57bb34cadbbda63b010ae104e43cbf0b4bacaa2f01074aa8f03556dae89e",
+    "web_report_sha256": "886ad9359e07464cf54c18dce14b809dd356a2335f83dcd62f91f4058c7aa635",
+    "api_log_sha256": "a411e6bec54f84c9fe1525efa61051b19298a8af585c5217e8e7e2e81dba66e5",
+    "independent_review": "PASS / LIMITED-SCOPE",
+    "scope_limit": "两组实际观察到两人同时等待，一人保存、一人被拒，独立读回版本 1。未获银行资料权限时不返回导出次数。已有导出记录的普通角色另验。旧工资缺少依据要求人工核对，原记录保留。这一项没有独立登录核对待办。"
+  },
+  "relock_initial": {
+    "revision": "86e965566078f1e69ab106d50c8ccadf671a2c63",
+    "candidate": "verified-relock-86e96556-{api,web}-r1",
+    "manifest_sha256": "800ec78f094b3145e33bee0c7309b347a51b0c1b103fefff35fdfb51305f5f7d",
+    "api_tests_each_mode": [
+      33,
+      33
+    ],
+    "api_warnings_each_mode": 23,
+    "api_report_sha256": "1706e4dd573fa3dfbbb6a1bd7795c8079c976979f3b1c6f167ad3d0a1ceb9c7a",
+    "web_build_exit": 0,
+    "web_runner_exit": 1,
+    "web_passed": 62,
+    "web_failed": 6,
+    "web_log_sha256": "a0b42847cfe11d0cfe0143c3644bf036f0661091b9ef20ad8970ee9e51c168ed",
+    "diagnostic": "relock-dialog-86e96556-observe-r1",
+    "diagnostic_log_sha256": "3c40289ac95d6a938420e9306898599c46d404e076c2f07164f19815a0389519",
+    "note": "服务器独立观察到三个弹窗的标题编号均为 test-id，第三个有确认标题和按钮。保留原失败，1d055529 改按标题找到对应窗口后验证可见性和办理结果。"
+  },
+  "combined": {
+    "revision": "46cd9d3c3ae4b8024fe428cafbdabda7494d0444",
+    "candidate": "verified-current-46cd9d3c-{api,web}-r1",
+    "manifest_sha256": "027b9b4720274ca0c86f882c2af52404b557e95322773c0e682ad8f8a0a6b7c5",
+    "api_tests_each_mode": [
+      55,
+      55
+    ],
+    "api_warnings_each_mode": 21,
+    "api_report_sha256": "b6f0dd2374b15c69d20f5a0bbee1b21d88ce7d8cad465b78e2641a7a9ec2b8f4",
+    "api_log_sha256": "22c72267ac390bf95569f152b1b011d5678169663ec5481403799fca3f886227",
+    "full_candidate": "combined-46cd9d3c-r1",
+    "automatic_activation": false,
+    "web_runner_exit": 1,
+    "web_build_exit": 0,
+    "web_specific_exit": 1,
+    "web_passed": 62,
+    "web_failed": 6,
+    "web_log_sha256": "101b85dacb774d5482313ba22b6a7d6397cc993274c3a25a07d4e3486d59474f",
+    "web_failure": "6 项均未找到同一个重新锁定确认框。专项与整套检查分开记录。",
+    "upgrade": {
+      "server_job": "isolated-0091-to-0114-46cd9d3c-r1",
+      "status": "PASS",
+      "runner_exit": 0,
+      "terminal_sha256": "d8cda8179274f5a8b149f95608783ce29a174883adb454d5c0bedd4c9caacd88",
+      "migration_verification_sha256": "360d6926e23f0116d7530126d0ffdcd6518c7fdde76d934d5fc046b49b856f79",
+      "cleanup_sha256": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+      "old_business_tables": 159,
+      "old_business_rows": 678,
+      "original_payroll_details": 6,
+      "locked_details": 3,
+      "locked_batches": 0,
+      "automatically_added_role_grants": 0,
+      "existing_backup_unchanged": true,
+      "formal_metadata_unchanged": true,
+      "temporary_resources_cleaned": true,
+      "independent_review": "PASS / LIMITED-SCOPE",
+      "scope_limit": "仅验证留存备份的隔离副本。旧备份中没有已锁定批次。0114 能防个税历史更新，防删除和清空另在 0115 核对。"
+    },
+    "full_status_at_check": "RUNNING",
+    "observed_at_utc": "2026-12-12T07:47:42Z",
+    "observed_first_mode_progress_percent": 18
+  },
+  "scoped": {
+    "revision": "11214067103e968899bffaf737ce2c876d0a8f61",
+    "candidate": "verified-scope-11214067-api-r1",
+    "manifest_sha256": "17d4c2f33b8d83c8a57fd3964f3e8d62253ec99502348b87ef309b9aa1edba60",
+    "api_tests_each_mode": [
+      16,
+      16
+    ],
+    "api_report_sha256": "c76afbdda1072b4363288654243bafbf5b8c7328e76383227deb50881dee1994",
+    "api_log_sha256": "ad382db1b76795908bf30743187af0bc857a667d771ce362821123e42df18b68",
+    "note": "工资重开回执和预览采用相同查看条件。绩效负责人办理调动的同时登记原部门成绩，保存被拒，另一账号核对仍为 86 分和版本 1。",
+    "independent_review": "PASS / LIMITED-SCOPE",
+    "demo": {
+      "gross_change": 10000,
+      "tax_change": 1000,
+      "net_change": 9000,
+      "payment_status": "unconfirmed",
+      "march_original_tax": 900,
+      "march_recalculated_tax_after_february": 2100,
+      "quarter_cumulative_tax": 2580,
+      "april_tax": 500,
+      "confirmation": "付款待核对"
+    },
+    "scope_limit": "演示工资核对了重新锁定、旧工资条和个税累计，未实际付款。已导出代发文件后重新锁定、等待锁定期间收权另验。"
+  },
+  "web_retry_note": "1d055529 和 d9026829 服务器专项均已发现同 6 项在弹窗入场动画时提前检查可见性。保留断言，6deffd8f 等待显示完成后再核对。单项补验首次命令的筛选条件被错误拆分，结果无效，另起第二次核对。"
+}
