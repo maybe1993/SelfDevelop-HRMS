@@ -205,16 +205,18 @@ async def test_second_reopen_does_not_forget_zero_sick_pay(sick_reopen_case, mis
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('decisions,final_net,net_change', [
-    pytest.param(('carry', 'carry'), '92496.00', '-11.25', id='carry-both'),
-    pytest.param(('included', 'included'), '92482.25', '-25.00', id='include-both'),
-    pytest.param(('included', 'carry'), '92481.00', '-26.25', id='include-supplement'),
-    pytest.param(('carry', 'included'), '92497.25', '-10.00', id='include-reversal'),
-    pytest.param(('carry',), '92497.25', '-11.25', id='single-supplement-carried'),
-    pytest.param(('included',), '92482.25', '-26.25', id='single-supplement-included'),
+@pytest.mark.parametrize('decisions,final_net,net_change,reversal_only', [
+    pytest.param(('carry', 'carry'), '92496.00', '-11.25', False, id='carry-both'),
+    pytest.param(('included', 'included'), '92482.25', '-25.00', False, id='include-both'),
+    pytest.param(('included', 'carry'), '92481.00', '-26.25', False, id='include-supplement'),
+    pytest.param(('carry', 'included'), '92497.25', '-10.00', False, id='include-reversal'),
+    pytest.param(('carry',), '92497.25', '-11.25', False, id='single-supplement-carried'),
+    pytest.param(('included',), '92482.25', '-26.25', False, id='single-supplement-included'),
+    pytest.param(('carry',), '92481.00', '-11.25', True, id='single-reversal-carried'),
+    pytest.param(('included',), '92482.25', '-10.00', True, id='single-reversal-included'),
 ])
 async def test_corrected_sick_leave_combines_with_original_adjustment_choices(
-    sick_reopen_case, decisions, final_net, net_change,
+    sick_reopen_case, decisions, final_net, net_change, reversal_only,
 ):
     from types import SimpleNamespace
 
@@ -243,13 +245,15 @@ async def test_corrected_sick_leave_combines_with_original_adjustment_choices(
     assert not identity['is_super'] and identity['user_id'] == sample.uid
     assert set(identity['permissions']) == set(grants)
     try:
-        supplement = await adjust(specialist, original.id, 'supplement', '15.00', '合成原工资补发十五元')
-        additions = [supplement]
-        original_final = Decimal('92508.50')
-        if len(decisions) == 2:
-            additions.append(await adjust(specialist, original.id, 'reversal', '-1.25', '合成原工资扣回一元二角五分',
-                                          supplement['id']))
-            original_final = Decimal('92507.25')
+        additions = []
+        original_final = Decimal('92493.50')
+        if not reversal_only:
+            additions.append(await adjust(specialist, original.id, 'supplement', '15.00', '合成原工资补发十五元'))
+            original_final += Decimal('15.00')
+        if reversal_only or len(decisions) == 2:
+            last = additions[-1]['id'] if additions else 0
+            additions.append(await adjust(specialist, original.id, 'reversal', '-1.25', '合成原工资扣回一元二角五分', last))
+            original_final -= Decimal('1.25')
         original_view = ok(await specialist.get(original_url))
         assert original_view['sick_leave'] == case.original_statement['sick_leave']
         assert Decimal(original_view['tax']) == original.tax == Decimal('6921.50')
