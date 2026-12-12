@@ -201,6 +201,12 @@
         "first_mode_passed": 4731,
         "second_mode_progress_percent": 65,
         "status": "RUNNING"
+      },
+      {
+        "at": "2026-12-12T12:28:14Z",
+        "first_mode_passed": 4731,
+        "second_mode_progress_percent": 77,
+        "status": "RUNNING"
       }
     ]
   },
@@ -1824,7 +1830,7 @@
     "job": "roles-complement-22d19f1c-api-r1",
     "source_manifest_sha256": "25704fc6c03e28913d466396cc8d33b14428df0a74271beb51dbd2dcb38443c0",
     "revision": "22d19f1c7597f290d296ff7728371f63553d34cb",
-    "runner_exit": null,
+    "runner_exit": 0,
     "files": [
       "test_employee_training_flow_real_get_matrix.py",
       "test_portal_request_permissions.py",
@@ -1853,7 +1859,7 @@
       "test_training_personal_exam_retry.py",
       "test_training_learning.py"
     ],
-    "status": "RUNNING",
+    "status": "PASS",
     "initial_mode": {
       "setting": "development",
       "passed": 268,
@@ -2543,5 +2549,282 @@
       "not_all_roles_verified": true
     },
     "independent_review": "PASS。两种设置各 66 项。覆盖普通薪资专员被拒后回读、工资原项目、调整和权限说明。尚未在日常网站及 Safari 核对。"
+  },
+  "roles_second_result": {
+    "revision": "22d19f1c7597f290d296ff7728371f63553d34cb",
+    "job": "roles-complement-22d19f1c-api-r1",
+    "source_manifest_sha256": "25704fc6c03e28913d466396cc8d33b14428df0a74271beb51dbd2dcb38443c0",
+    "audit_sha256": "20e2cebb1cb695ff80e3c3256f46267dd1d70c037c49504a8680f6a23675f5d1",
+    "report_sha256": "f56eedcd8278393111291e53340725000d907633dbb6134b8537dee67dd9e7c1",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      268,
+      268
+    ],
+    "files": [
+      "test_employee_training_flow_real_get_matrix.py",
+      "test_portal_request_permissions.py",
+      "test_personnel_attachments.py",
+      "test_contract_attachments.py",
+      "test_personnel_field_visibility.py",
+      "test_payroll_bank_exports.py",
+      "test_approval_admin_handling.py",
+      "test_approval_field_visibility.py",
+      "test_attendance_period_review_expired_role_handoff.py",
+      "test_payroll_field_visibility.py",
+      "test_insurance_piecework_visibility.py",
+      "test_leave_proof_originals.py",
+      "test_leave_proof_transfer.py",
+      "test_payroll_reopen_requests.py",
+      "test_payroll_reopen_sick_scope.py",
+      "test_payroll_document_scope.py",
+      "test_payroll_document_row_scope.py",
+      "test_payroll_adjustment_form.py",
+      "test_annual_opening_reviews_api.py",
+      "test_annual_balances_api.py",
+      "test_annual_recoveries_api.py",
+      "test_secondments.py",
+      "test_punch_files.py",
+      "test_training_performance_weights.py",
+      "test_training_personal_exam_retry.py",
+      "test_training_learning.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1236,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "b570e2f6e8e60a15a63c3eb54805b7df2f168bea9f7b6989b3b8bac4a481e264",
+    "role_observations": {
+      "each_mode": [
+        {
+          "entries": 453,
+          "any_observation": 181,
+          "counts": {
+            "role_forbidden": 76,
+            "role_accepted": 129,
+            "super_accepted": 78,
+            "role_not_found": 64,
+            "role_unauthenticated": 6,
+            "super_not_found": 4,
+            "unconfirmed_accepted": 9,
+            "unconfirmed_unauthenticated": 8,
+            "super_conflict": 17,
+            "role_conflict": 17,
+            "unconfirmed_conflict": 2,
+            "unconfirmed_forbidden": 2,
+            "unconfirmed_not_found": 2
+          },
+          "role_success_and_denial": 54
+        },
+        {
+          "entries": 453,
+          "any_observation": 181,
+          "counts": {
+            "role_forbidden": 76,
+            "role_accepted": 129,
+            "super_accepted": 78,
+            "role_not_found": 64,
+            "role_unauthenticated": 6,
+            "super_not_found": 4,
+            "unconfirmed_accepted": 9,
+            "unconfirmed_unauthenticated": 8,
+            "super_conflict": 17,
+            "role_conflict": 18,
+            "unconfirmed_conflict": 2,
+            "unconfirmed_forbidden": 2,
+            "unconfirmed_not_found": 2
+          },
+          "role_success_and_denial": 54
+        }
+      ],
+      "different_classification_count": 1,
+      "not_all_roles_verified": true
+    },
+    "independent_review": "PASS。两组各 268 项，普通角色在 129 个入口有成功记录，54 个也有明确的无权提示。两人同时登记收款，两组均一人成功、一人冲突。未把不同版本的权限检查合并。"
+  },
+  "role_case_statuses": [
+    {
+      "test_register_actual_receivable_receive_partial_and_keep_original_wages": [
+        201,
+        201,
+        409,
+        409
+      ],
+      "test_stale_registration_duplicate_source_and_stale_cash_cannot_save": [
+        201,
+        409
+      ],
+      "test_unused_cancel_is_kept_and_can_re_register_but_received_cannot_cancel": [
+        201,
+        201,
+        409
+      ],
+      "test_readonly_hidden_no_function_and_self_scope_use_configured_roles": [
+        403,
+        403,
+        404
+      ],
+      "test_locked_period_unknown_source_overpayment_and_fake_payroll_are_rejected": [
+        409,
+        422,
+        404
+      ],
+      "test_changed_original_basis_pauses_cash_but_allows_unused_void": [
+        409,
+        201
+      ],
+      "test_corrupt_saved_history_pauses_read_and_write[event]": [
+        201
+      ],
+      "test_two_different_operators_waiting_only_one_saves[receipt]": [
+        201,
+        409
+      ],
+      "test_waiting_save_rechecks_current_role_login[receipt-none]": [
+        201
+      ],
+      "test_waiting_save_rechecks_current_role_login[receipt-permission]": [
+        401
+      ],
+      "test_waiting_save_rechecks_current_role_login[receipt-display]": [
+        401
+      ],
+      "test_waiting_save_rechecks_current_role_login[receipt-scope]": [
+        401
+      ],
+      "test_actual_receipt_not_reused_between_original_debt_and_annual_recovery[annual]": [
+        201
+      ],
+      "test_actual_receipt_not_reused_between_original_debt_and_annual_recovery[old_balance]": [
+        409
+      ]
+    },
+    {
+      "test_register_actual_receivable_receive_partial_and_keep_original_wages": [
+        201,
+        201,
+        409,
+        409
+      ],
+      "test_stale_registration_duplicate_source_and_stale_cash_cannot_save": [
+        201,
+        409
+      ],
+      "test_unused_cancel_is_kept_and_can_re_register_but_received_cannot_cancel": [
+        201,
+        201,
+        409
+      ],
+      "test_readonly_hidden_no_function_and_self_scope_use_configured_roles": [
+        403,
+        403,
+        404
+      ],
+      "test_locked_period_unknown_source_overpayment_and_fake_payroll_are_rejected": [
+        409,
+        422,
+        404
+      ],
+      "test_changed_original_basis_pauses_cash_but_allows_unused_void": [
+        409,
+        201
+      ],
+      "test_corrupt_saved_history_pauses_read_and_write[event]": [
+        201
+      ],
+      "test_two_different_operators_waiting_only_one_saves[receipt]": [
+        201,
+        409
+      ],
+      "test_waiting_save_rechecks_current_role_login[receipt-none]": [
+        201
+      ],
+      "test_waiting_save_rechecks_current_role_login[receipt-permission]": [
+        401
+      ],
+      "test_waiting_save_rechecks_current_role_login[receipt-display]": [
+        401
+      ],
+      "test_waiting_save_rechecks_current_role_login[receipt-scope]": [
+        401
+      ],
+      "test_actual_receipt_not_reused_between_original_debt_and_annual_recovery[annual]": [
+        201
+      ],
+      "test_actual_receipt_not_reused_between_original_debt_and_annual_recovery[old_balance]": [
+        409
+      ]
+    }
+  ],
+  "recovery_reread": {
+    "revision": "29ba99be0cab91bea08b4d56824ed13688e0e200",
+    "job": "verified-history-29ba99be-api-r1",
+    "source_manifest_sha256": "e9a7ce20c0998b704a992e3032b1432c74d5e4023e3eb9a399c74b1e1ee9a5ec",
+    "audit_sha256": "fd63da9bc61a9aec1dd418ed4c3e8085bb07fcd27de55162d0d5ce7c69d38bc6",
+    "report_sha256": "1c14d30c8ef596140fd298e9c4bfdbd0fb1ecb6f44a20b440d5b1bffbe71ab27",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      20,
+      20
+    ],
+    "files": [
+      "test_annual_recoveries_api.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1240,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "84cb50c6fb6d6c26926a920ca9dbf4e7c6f31553e68a6b28a9477d2c31fd4b79",
+    "role_observations": {
+      "each_mode": [
+        {
+          "entries": 453,
+          "any_observation": 11,
+          "counts": {
+            "unconfirmed_accepted": 2,
+            "super_accepted": 9,
+            "role_accepted": 3,
+            "role_forbidden": 3,
+            "role_not_found": 3,
+            "super_conflict": 4,
+            "role_conflict": 2,
+            "role_unauthenticated": 2,
+            "super_not_found": 1
+          },
+          "role_success_and_denial": 3
+        },
+        {
+          "entries": 453,
+          "any_observation": 11,
+          "counts": {
+            "unconfirmed_accepted": 2,
+            "super_accepted": 9,
+            "role_accepted": 3,
+            "role_forbidden": 3,
+            "role_not_found": 3,
+            "super_conflict": 4,
+            "role_conflict": 2,
+            "role_unauthenticated": 2,
+            "super_not_found": 1
+          },
+          "role_success_and_denial": 3
+        }
+      ],
+      "different_classification_count": 0,
+      "not_all_roles_verified": true
+    },
+    "independent_review": "PASS。两种设置各 20 项，另用新登录核对两人同时登记应收、同时收款各只保留一笔，凭据与操作人对应保存成功的一方。原锁定工资、年度工资和个税保持。"
   }
 }
