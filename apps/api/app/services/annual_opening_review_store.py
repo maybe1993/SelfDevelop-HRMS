@@ -65,7 +65,8 @@ def _valid_digest(value):
 def _plan_values(row):
     return dict(employee_id=row.employee_id, year=row.year, version=row.version,
         month_ratios=row.month_ratios, salary_profiles=row.salary_profiles, reason=row.reason,
-        created_by=row.created_by, opening_balance=row.opening_balance)
+        created_by=row.created_by, opening_balance=row.opening_balance,
+        **({'prior_reviews': row.prior_reviews} if getattr(row, 'prior_reviews', None) is not None else {}))
 
 
 async def _plans(db, employee_id, year):

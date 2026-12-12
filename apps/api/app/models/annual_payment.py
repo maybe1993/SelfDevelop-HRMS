@@ -20,6 +20,7 @@ class AnnualPaymentPlan(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     month_ratios: Mapped[list] = mapped_column(JSON, nullable=False)
     salary_profiles: Mapped[list] = mapped_column(JSON, nullable=False)
+    prior_reviews: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     opening_balance: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     created_by: Mapped[int] = mapped_column(ForeignKey('app_user.id', ondelete='RESTRICT'), nullable=False)

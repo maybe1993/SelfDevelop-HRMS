@@ -32,6 +32,7 @@ class PlanCreate(BaseModel):
     month_ratios: list[MonthRatio] = Field(min_length=1, max_length=12)
     reason: str = Field(min_length=1, max_length=500)
     opening_balance: dict | None = None
+    prior_review_tokens: list[str] | None = Field(default=None, min_length=1, max_length=100)
 
 
 def _signed(value):
@@ -42,7 +43,8 @@ def _signed(value):
 def _values(row):
     return dict(employee_id=row.employee_id, year=row.year, version=row.version,
                 month_ratios=row.month_ratios, salary_profiles=row.salary_profiles,
-                reason=row.reason, created_by=row.created_by, opening_balance=row.opening_balance)
+                reason=row.reason, created_by=row.created_by, opening_balance=row.opening_balance,
+                **({'prior_reviews': row.prior_reviews} if getattr(row, 'prior_reviews', None) is not None else {}))
 
 
 def _verify(rows):
@@ -75,7 +77,7 @@ async def history(employee_id: int, db: DbSession, principal: CurrentPrincipal,
     if not principal.has_permission('payroll:read'):
         raise Forbidden('payroll:read')
     access = await employee_access(db, principal)
-    await access.employee(db, employee_id)
+    person = await access.employee(db, employee_id)
     plans, profiles, token = await _state(db, employee_id, year)
     visible = field_mode(principal, 'payroll:view_amount', 'payroll') == 'visible'
     salary_values = [_salary_profile_values(row) for row in profiles]
@@ -93,11 +95,19 @@ async def history(employee_id: int, db: DbSession, principal: CurrentPrincipal,
     for row in list(reversed(plans))[(page-1)*page_size:page*page_size]:
         values = dict(id=row.id, **_values(row), created_at=row.created_at.isoformat(),
                       salary_source_changed=row.salary_profiles != salary_values)
+        if values.pop('prior_reviews', None) and visible:
+            values['prior_confirmed'] = True
         if not visible:
             for key in ['month_ratios', 'salary_profiles', 'reason', 'opening_balance']:
                 values[key] = '***'
         items.append(values)
-    return dict(total=len(plans), employee_id=employee_id, year=year, items=items,
+    extra = {}
+    if rehire and visible and principal.has_permission('salary:write'):
+        from app.services.annual_payroll import pending_prior_reviews
+        reviews = await pending_prior_reviews(db, person, year, plans, profiles)
+        if reviews:
+            extra['prior_reviews'] = reviews
+    return dict(total=len(plans), employee_id=employee_id, year=year, items=items, **extra,
                 configuration_token=token, amounts_hidden=not visible,
                 payroll_integration=True,legacy_through=max(legacy) if legacy else None,
                 opening_required=bool(legacy) and (not plans or not isinstance(plans[-1].opening_balance,dict)
@@ -124,7 +134,7 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
     await access.employee(db, employee_id)
     await db.execute(select(Employee.id).where(Employee.id == employee_id).with_for_update(key_share=True))
     access = await _current_employee_access(request, db, principal)
-    await access.employee(db, employee_id)
+    person = await access.employee(db, employee_id)
     plans, profiles, token = await _state(db, employee_id, year)
     from app.models.annual_payment import AnnualPayrollRecord
     from app.api.hr import _last_rehire
@@ -150,12 +160,21 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
         raise ApiError('ANNUAL_OPENING_REQUIRED','本年已有旧锁定工资，请先核对接续月份、已发年度款和待扣明细',409)
     if not any(p.status == 'active' and p.annual_salary is not None for p in profiles):
         raise ApiError('ANNUAL_SALARY_REQUIRED', '请先保存有效的年薪档案，再配置发放月份', 409)
-    row = AnnualPaymentPlan(employee_id=employee_id, year=year, version=len(plans)+1,
+    reviews = None
+    if payload.prior_review_tokens is not None:
+        from app.services.annual_payroll import pending_prior_reviews
+        reviews = await pending_prior_reviews(db, person, year, plans, profiles) if rehire else []
+        if not reviews or payload.prior_review_tokens != [r['review_token'] for r in reviews]:
+            raise ApiError('ANNUAL_PLAN_CHANGED', '原任期的工资或计划有变化，请重新打开核对。', 409)
+    row = AnnualPaymentPlan(employee_id=employee_id, year=year, version=len(plans)+1, prior_reviews=reviews,
         month_ratios=[dict(month=r.month, ratio=str(r.ratio)) for r in sorted(payload.month_ratios, key=lambda r:r.month)],
         salary_profiles=[_salary_profile_values(p) for p in profiles], reason=reason,
         created_by=principal.user_id, opening_balance=opening)
     row.digest = _signed(_values(row))
     db.add(row)
+    await db.flush()
+    fresh = await _current_employee_access(request, db, principal)
+    await fresh.employee(db, employee_id)
     await db.commit()
     return dict(id=row.id, version=row.version, employee_id=employee_id, year=year,
                 message='年度发放计划已保存，旧记录保留。后续工资试算会核对采用，保存计划不会直接发薪。')

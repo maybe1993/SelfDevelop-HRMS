@@ -4,18 +4,41 @@ export interface AnnualPlan {
   month_ratios: { month: number; ratio: string }[] | '***'
   reason: string; salary_source_changed: boolean
   opening_balance?: OpeningInput | '***' | null
+  prior_confirmed?: boolean
+}
+export interface AnnualPriorReview {
+  plan_id: number
+  version: number
+  start: string
+  end: string
+  concentrated_total: string
+  review_token: string
 }
 export interface OpeningLine { period: string; category: string; amount: string; label: string; tax_treatment: string }
 export interface OpeningInput { through_period: string; paid_annual: string; pending_deductions: OpeningLine[] }
-interface History { employee_id: number; year: number; total: number; configuration_token: string; items: AnnualPlan[]; amounts_hidden?: boolean; opening_required?: boolean; opening_locked?: boolean; legacy_through?: string | null }
+interface History { employee_id: number; year: number; total: number; configuration_token: string; items: AnnualPlan[]; amounts_hidden?: boolean; opening_required?: boolean; opening_locked?: boolean; legacy_through?: string | null; prior_reviews?: AnnualPriorReview[] }
 export const annualPlanError = (message: string) => new ApiError(409, { code: 'ANNUAL_PLAN_CHANGED', message })
+
+function hasCompletePriorReviews(value: AnnualPriorReview[] | undefined) {
+  return value === undefined || (Array.isArray(value) && value.every(review =>
+    review && Number.isSafeInteger(review.plan_id) && review.plan_id > 0
+    && Number.isSafeInteger(review.version) && review.version > 0
+    && typeof review.start === 'string' && !!review.start
+    && typeof review.end === 'string' && !!review.end
+    && typeof review.concentrated_total === 'string' && !!review.concentrated_total
+    && typeof review.review_token === 'string' && !!review.review_token)
+    && new Set(value.map(review => review.plan_id)).size === value.length)
+}
+
 export async function loadAnnualPlans(employee: number, year: number): Promise<History> {
   let first: History | undefined
   const items: AnnualPlan[] = []
   for (let page = 1; ; page++) {
     const r = await api.get<History>(`/v1/hr/employees/${employee}/annual-payment-plans?year=${year}&page=${page}&page_size=100`)
     if (r.employee_id !== employee || r.year !== year || !Number.isSafeInteger(r.total) || r.total < 0 || !Array.isArray(r.items)
-      || !/^[0-9a-f]{64}$/.test(r.configuration_token)) throw annualPlanError('年度计划未读完整，请重新读取。')
+      || !/^[0-9a-f]{64}$/.test(r.configuration_token) || !hasCompletePriorReviews(r.prior_reviews)) {
+      throw annualPlanError('年度计划未读完整，请重新读取。')
+    }
     if (!first) first = r
     if (first.total !== r.total || first.configuration_token !== r.configuration_token || (!r.items.length && items.length < r.total))
       throw annualPlanError('年度计划有变化，请重新读取后核对。')
