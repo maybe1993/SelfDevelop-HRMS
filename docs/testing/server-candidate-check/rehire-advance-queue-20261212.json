@@ -1,0 +1,73 @@
+{
+  "scope": "服务器分版专项，演示资料。未合并计数，未作整套验收。",
+  "runs": [
+    {
+      "job": "reopen-rehire-fafc2263-api-r1",
+      "revision": "fafc2263a229a4a69f6ae7d92a964dfecdb6d16c",
+      "source_manifest_sha256": "27a7bf8c79924737e0de276953c81e1f968a283efa1c6c6d38afd9a790cea981",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "64955141fd5d718176fac93c8fa7bf78b7688ca8f41987195ea736516b9ebcc1",
+      "audit_sha256": "7bfc97f4618e66ef6d458a8d3a828cf02309625a0e095d3ed2f8233a887cf512",
+      "status": "NEEDS-FIX",
+      "passed": [
+        9
+      ],
+      "failures": [
+        "FAILED tests/test_payroll_reopen_annual.py::test_reopen_after_same_month_rehire_settles_both_terms_once"
+      ]
+    },
+    {
+      "job": "reopen-rehire-8796227b-api-r1",
+      "revision": "8796227b1195ffb920c5466b30388f68cd49c3e1",
+      "source_manifest_sha256": "1c2fa2965a22581aafbc9a9abfcd3c4939dabd1da011e741ffc2d2ed547c0bc6",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "be6753d9b4da9dafde887681c0d6351b01d5f192c91fca559116e931457f7e7b",
+      "audit_sha256": "ae32f43dcd1ad48d9d96e021646a03344700ba0d45d5c0f83897da9828ccbab7",
+      "status": "NEEDS-FIX",
+      "passed": [
+        9
+      ],
+      "failures": [
+        "FAILED tests/test_payroll_reopen_annual.py::test_reopen_after_same_month_rehire_settles_both_terms_once"
+      ]
+    },
+    {
+      "job": "advance-terms-c573b890-web-r1",
+      "revision": "c573b890bdb49920e8a00f31eb66ad4baebb7a49",
+      "source_manifest_sha256": "5038bfd4df5d1e9186f16d59211b7402456760afbe5e3ff534c7e0972b1d3bef",
+      "runner_exit": 1,
+      "not_full_regression": true,
+      "log_sha256": "25d597b895d02170108493f23239f52c89cdfc6b774124570c38eab12733d84d",
+      "audit_sha256": "6f0b90693855ac87c4eda484da7c14d4c29da46122c08dff5e97f5cda207817a",
+      "status": "NEEDS-FIX",
+      "failures": [
+        " FAIL  src/test/annual-recovery-explanation.test.tsx > 员工本人打开已发工资条时，新增扣回公式显示中文且不会确认收到"
+      ],
+      "files_passed": 0,
+      "tests_passed": 14,
+      "tests_failed": 1
+    }
+  ],
+  "current": {
+    "revision": "f10a22c8d9b49eb841d9869f1024d2ed7f2fafa7",
+    "source_manifest_sha256": "89b7a30c353eb2009164b5da83b896d58292391276dbfd367f7e0e275d19b55d",
+    "source_files": 1248,
+    "queue_checked_utc": "2026-12-12T14:42:18Z",
+    "currently_running": "combined-46cd9d3c-r1",
+    "removed_before_start": [
+      "6deffd8f",
+      "e7e53506",
+      "100c91bf",
+      "f3458c41",
+      "aeaf03f6"
+    ],
+    "superseded_after_rehire_fix": "combined-8af99226-r1",
+    "next_full_check": "combined-f10a22c8-r1",
+    "api_and_web_and_full_manifests_equal": true,
+    "full_regression": null,
+    "safari": null,
+    "production": null
+  }
+}
