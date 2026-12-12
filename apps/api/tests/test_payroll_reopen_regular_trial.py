@@ -83,7 +83,8 @@ async def test_reject_other_employee_wrong_period_and_unproven_annual_inputs(pay
 
 
 @pytest.mark.asyncio
-async def test_replay_confirmed_absence_deduction_exactly_once(wage_closed):
+@pytest.mark.parametrize('sample', ['no_history', 'unverified_history'], indirect=True)
+async def test_replay_confirmed_absence_deduction_exactly_once(wage_closed, sample):
     s = wage_closed
     await configure_absence(s, 'deduction')
     task_id = good(await s.calc())['task_id']
@@ -102,6 +103,16 @@ async def test_replay_confirmed_absence_deduction_exactly_once(wage_closed):
         attendance_snapshot=row.attendance_snapshot, annual_context=None)
     with pytest.raises(RegularTrialError):
         await trial_regular_payroll_reopen(s.db, **(arguments | {'restored_fields': None}))
+    if sample.details:
+        # 有同年旧工资却没有当时的个税依据时，不得忽略旧账继续重算。
+        assert any(d.employee_id == s.eid and not d.tax_snapshot for d in sample.details)
+        with pytest.raises(RegularTrialError) as error:
+            await trial_regular_payroll_reopen(s.db, **arguments)
+        assert error.value.status == 'manual_review'
+        await s.db.refresh(row)
+        assert {col.key: getattr(row, col.key) for col in row.__table__.columns} == original
+        assert (await s.db.execute(ledger_query)).all() == ledger_before
+        return
     result = await trial_regular_payroll_reopen(s.db, **arguments)
     assert result.draft.absence_payroll_basis == proof
     assert result.draft.tax_snapshot == row.tax_snapshot
@@ -158,7 +169,10 @@ async def test_reopen_trial_endpoint_reads_current_salary_and_leaves_original_pa
             '核对应发工资': Decimal('110000'), '个人社保公积金': Decimal('600'),
         }
         again = await s.b.post(trial_url, json=selected)
-        assert again.status_code == 200 and again.json() == result
+        assert result['original_evidence']['bank_export_count'] is None
+        assert again.status_code == 200 and again.json() == {
+            **result, 'original_evidence': {**result['original_evidence'], 'bank_export_count': 0},
+        }
         assert await protected_rows(s) == protected
         assert (await s.retrial(0)).status_code == 404
 
