@@ -31,8 +31,24 @@ def wage_event(detail, allocation):
         reference=f'payroll-detail:{detail.id}')
 
 
-async def context_for(db, employee, period):
-    rows, events, books = await books_for(db, employee.id)
+def current_books(records, ledger):
+    rows, events, books = records
+    if not ledger['rehire_event_id']:
+        return records
+    sources = {f'annual-record:{r.id}' for r in ledger['rows']}
+    prior = {f'annual-record:{r.id}' for old in ledger['prior_terms'] for r in old['rows']}
+    if any(r.source_id not in sources | prior for r in rows):
+        raise AnnualPaymentError('年度收退款的原工资无法核对，请先核对登记记录。')
+    current = [r for r in rows if r.source_id in sources]
+    ids = {r.id for r in current}
+    return current, [e for e in events if e.registration_id in ids], [b for b in books if b['record_id'] in ids]
+
+
+async def context_for(db, employee, period, *, ledger=None):
+    if ledger is None:
+        from app.services.annual_payment_ledger import history
+        ledger = await history(db, employee.id, int(period[:4]))
+    rows, events, books = current_books(await books_for(db, employee.id), ledger)
     if not rows: return None
     active = [b for b in books if b['state']['status']!='cancelled']
     if not active: return None
@@ -157,11 +173,11 @@ async def verify_links(db, employee_id, wage_rows):
             raise AnnualPaymentError('年度工资扣回记录无法核对，请联系HR检查')
 
 
-async def record_for_payroll(db, detail, proof, actor_id):
+async def record_for_payroll(db, detail, proof, actor_id, *, ledger):
     payload = proof.get('sources',{}).get('recovery')
     if payload is None: return
     check_payload(proof)
-    rows, events, books = await books_for(db, detail.employee_id)
+    rows, events, books = current_books(await books_for(db, detail.employee_id), ledger)
     context = payload['context']
     if (context['books']!=books or context['registrations']!=[dict(id=r.id,digest=r.digest) for r in rows]
         or context['events']!=[dict(id=e.id,digest=e.digest) for e in events]):

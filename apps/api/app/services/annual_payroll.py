@@ -84,7 +84,7 @@ async def context(db,employee,period,items,*,reopening=None):
     profiles=list((await db.scalars(select(SalaryProfile).where(SalaryProfile.employee_id==employee.id).order_by(SalaryProfile.id))).all())
     state=await history(db,employee.id,year)
     from app.services.annual_recovery_payroll import context_for as recovery_context
-    recovery=await recovery_context(db,employee,period)
+    recovery=await recovery_context(db,employee,period,ledger=state)
     reopen_refs = {}
     if reopening is not None and reopening.annual_payroll_basis is not None:
         if not state['rows'] or state['rows'][-1].detail_id != reopening.id:
@@ -130,6 +130,14 @@ async def context(db,employee,period,items,*,reopening=None):
     opening=checked_opening(plan.opening_balance,year) if plan else None
     old=list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee.id,
         PayrollDetail.period.startswith(f'{year}-'),PayrollDetail.status.in_(['locked','adjusted']),PayrollDetail.annual_payroll_basis.is_(None)))).all())
+    if state['rehire_date']:
+        first_month = state['rehire_date'][:7]
+        if period < first_month or any(old_term['rows'][-1].period >= period for old_term in state['prior_terms']):
+            raise AnnualPaymentError('原任期已有工资，请先核对两段任职的工资月份。')
+        old = [month for month in old if month >= first_month]
+        if opening and opening['through_period'] < first_month:
+            opening = None
+        reopen_refs.update(rehire_event_id=state['rehire_event_id'], rehire_date=state['rehire_date'])
     if old and (opening is None or opening['through_period']<max(old)):
         raise AnnualPaymentError('本年已有旧锁定工资，请先核对接续月份、已发年度款和待扣明细，不能按0补发')
     if opening and period<=opening['through_period']:
@@ -161,7 +169,7 @@ async def context(db,employee,period,items,*,reopening=None):
     else:
         due=scheduled_amount(projection['concentrated_total'],[(r['month'],Decimal(r['ratio'])) for r in plan.month_ratios],start.month,paid,
             leaving_month=leave.month if leave and leave.year==year else None) if plan else Decimal(0)
-    if reopen_refs and due != anchor.concentrated_amount:
+    if 'reopen_anchor' in reopen_refs and due != anchor.concentrated_amount:
         live = await recovery_context(db, employee, period)
         if live and any(b['state']['status'] != 'cancelled'
                         and b['state']['registration']['source_id'] == f'annual-record:{anchor.id}'

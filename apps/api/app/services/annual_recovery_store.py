@@ -82,6 +82,11 @@ async def preview_for(db, employee, year, *, include_zero=False):
     legacy = list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee.id,
         PayrollDetail.period.startswith(f'{year}-'), PayrollDetail.status.in_(['locked','adjusted']),
         PayrollDetail.annual_payroll_basis.is_(None)))).all())
+    if ledger['rehire_date']:
+        first_month = ledger['rehire_date'][:7]
+        legacy = [month for month in legacy if month >= first_month]
+        if opening and opening['through_period'] < first_month:
+            opening = None
     if legacy and (not opening or opening['through_period']<max(legacy)):
         raise AnnualPaymentError('原年度旧工资尚未核对接续，不能按0登记多发款')
     if opening and Decimal(opening['paid_annual'])>0:

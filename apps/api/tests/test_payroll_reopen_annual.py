@@ -378,8 +378,8 @@ async def test_reopen_keeps_manual_balance_receipt_and_refuses_older_draft(balan
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('rate,remaining,reviewed', [('.00', 250, 250), ('.02', 450, 350)])
-async def test_rehire_uses_only_reviewed_balance_after_relock(balances, rate, remaining, reviewed):
-    """旧收据、减免和核定保留。返聘后有未核定的差额不得自动多扣。"""
+async def test_rehire_restarts_payroll_without_prior_receipts_or_debt(balances, rate, remaining, reviewed):
+    """返聘工资不抵旧账。上次任职仍可单独收款，原工资和个税保留。"""
     from app.models.hr import LifecycleEvent
     from tests.test_annual_balances_api import recover_housing
 
@@ -413,39 +413,55 @@ async def test_rehire_uses_only_reviewed_balance_after_relock(balances, rate, re
                                                   'reason': '检查重新入职后原收据和余额'})
             assert returned.status_code == 200 and returned.json()['status_after'] == 'probation', returned.text
             await december(s)
-            before = await protected_rows(s)
             ledger = await read_annual(s)
+            assert ledger[1] == {} and ledger[2] == dict(carry=0, paid=0, previous=[])
             balance = (await reader.get(s.balance_path)).json()
-            assert balance['events'] == initial['events'] and balance['can_review'] is False
-            rows = balance['state']['balances']
+            assert balance['events'] == [] and balance['can_review'] is False
+            assert balance['state'] is None and balance['prior_periods'] == ['2026-11']
+            archive = {'prior_period': '2026-11'}
+            past = (await reader.get(s.balance_path, params=archive)).json()
+            assert past['events'] == initial['events'] and past['can_review'] is True
+            rows = past['state']['balances']
             assert sum(D(row['remaining']) for row in rows) == remaining
             assert sum(D(row['recoverable']) for row in rows) == reviewed
-            assert ledger[2]['carry'] == remaining
-            if remaining != reviewed:
-                denied = await trial(s, period='2026-12')
-                assert denied.status_code == 409 and denied.json()['code'] == 'PAYROLL_ANNUAL_REVIEW_REQUIRED', denied.text
-                assert '尚未全部核定' in denied.text
-                reread = await fresh_admin(s, s.a)
-                assert (await reread.get(s.balance_path)).json() == balance
-                assert await protected_rows(s) == before and await read_annual(s) == ledger
-                return
 
             payment = await initial_lock(s, '2026-12')
-            assert D(payment.annual_payroll_basis['prior_carry']) == 250
+            proof = payment.annual_payroll_basis
+            assert D(proof['prior_carry']) == 0 and proof['previous'] == []
+            assert proof['sources']['context']['rehire_date'] == '2026-12-01'
             applied = annual_deductions(payment)
-            assert D(applied['applied_total']) == 850 and D(applied['carry_total']) == 0
-            assert sum(D(r['applied']) for r in applied['applied'] if r['source']['period'] == '2026-11') == 250
+            assert D(applied['applied_total']) == 600 and D(applied['carry_total']) == 0
+            assert all(r['source']['period'] == '2026-12' for r in applied['applied'])
             reread = await fresh_admin(s, s.a)
-            await assert_pay_lines(reread, payment, {'PRIOR': D(250), 'SIHF': D(600)})
+            await assert_pay_lines(reread, payment, {'PRIOR': D(0), 'SIHF': D(600), 'ANN': D(10000)})
             final = (await reread.get(s.balance_path)).json()
-            assert final['events'] == initial['events']
+            assert final['events'] == []
             assert all(D(r['remaining']) == 0 for r in final['state']['balances'])
-            assert [sum(D(r[k]) for r in final['state']['balances'])
-                    for k in ('received', 'waived', 'payroll_collected')] == [150, 100, 250]
             posted, adopted, state = await read_annual(s)
             assert posted[AnnualBalanceEvent] == ledger[0][AnnualBalanceEvent]
             assert posted[AnnualPayrollRecord][:-1] == ledger[0][AnnualPayrollRecord]
-            assert adopted['2026-11'] == ledger[1]['2026-11'] and state['carry'] == 0
+            assert list(adopted) == ['2026-12'] and state['carry'] == 0 and state['paid'] == 10000
+            assert (await reread.get(s.balance_path, params=archive)).json() == past
+            frozen = await protected_rows(s)
+            payload = dict(expected_configuration_token=past['configuration_token'], request_key='after-return',
+                           source_id=next(b['source_id'] for b in rows if D(b['recoverable']) >= 20),
+                           action='receipt', amount='20.00', reason='返聘后单独核对原任期',
+                           reference='返聘后原任期还款记录', effective_period='2026-12')
+            assert (await s.a.post(s.balance_path, json=payload)).status_code == 409
+            assert (await reread.get(s.balance_path, params=archive)).json() == past
+            payload.update(archive)
+            saved = await s.a.post(s.balance_path, json=payload)
+            assert saved.status_code == 201, saved.text
+            assert (await s.a.post(s.balance_path, json=payload)).json()['idempotent']
+            assert (await s.a.post(s.balance_path, json=payload | {'prior_period': None})).status_code == 409
+            after = (await reread.get(s.balance_path, params=archive)).json()
+            assert after['events'][:-1] == initial['events']
+            assert sum(D(b['remaining']) for b in after['state']['balances']) == remaining - 20
+            assert (await reread.get(s.balance_path)).json() == final
+            assert await protected_rows(s) == frozen
+            confirmed, current, actual = await read_annual(s)
+            assert confirmed[AnnualPayrollRecord] == posted[AnnualPayrollRecord]
+            assert current == adopted and actual == state
         finally:
             async with s.factory.begin() as db:
                 await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))

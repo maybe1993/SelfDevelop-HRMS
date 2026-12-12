@@ -6,6 +6,8 @@ import re
 from decimal import Decimal
 from sqlalchemy import select
 from app.core.config import get_settings
+from app.models.hr import LifecycleEvent
+from app.core.employment_dates import employment_day
 from app.models.annual_payment import AnnualPayrollRecord, AnnualBalanceEvent
 from app.models.payroll import PayrollDetail, PayrollTask
 from app.models.system import Employee
@@ -80,7 +82,7 @@ async def history(db, employee_id, year, *, before_detail=None):
         .join(PayrollTask,PayrollTask.id==PayrollDetail.task_id)
         .where(AnnualPayrollRecord.employee_id==employee_id)
         .order_by(AnnualPayrollRecord.period).execution_options(populate_existing=True))).all()
-    from app.services.annual_balance_store import values as review_values, replay
+    from app.services.annual_balance_store import values as review_values
     events=list((await db.scalars(select(AnnualBalanceEvent).where(AnnualBalanceEvent.employee_id==employee_id)
         .order_by(AnnualBalanceEvent.version))).all())
     # 收退款事件始终追溯原登记。余额、工资和下一月的计算采用当前有效明细。
@@ -92,29 +94,79 @@ async def history(db, employee_id, year, *, before_detail=None):
         if not rows or rows[-1][1].id != before_detail.id or before_detail.employee_id != employee_id:
             raise AnnualPaymentError('这笔工资之后已有年度发放，请先核对后续记录。')
         # 调用方已校验整段历史。本期原工资之后的处理记录在新工资算出后逐笔核对。
-        events = [event for event in events if event.anchor_id != rows[-1][0].id]
-        rows = rows[:-1]
+    # 原工资和收付款全部核对。只有真实返聘记录才能开始新任期。
+    hires = list((await db.scalars(select(LifecycleEvent).where(
+        LifecycleEvent.employee_id == employee_id, LifecycleEvent.action == 'rehire'
+    ).order_by(LifecycleEvent.id))).all())
+    terms = {0: []}
+    last_start = None
+    for entry in hires:
+        if entry.status_before != 'left' or (last_start and entry.effective_date <= last_start):
+            raise AnnualPaymentError('返聘日期或离职记录不一致，请先核对员工任职记录。')
+        last_start = entry.effective_date
+        terms[entry.id] = []
+    current = hires[-1].id if hires else 0
+    if current:
+        employee = await db.get(Employee, employee_id)
+        if not employee.hire_date or employment_day(employee.hire_date) != last_start:
+            raise AnnualPaymentError('返聘日期和档案入职日期不一致，请先核对员工任职记录。')
+    starts = {r.id: r.effective_date.isoformat() for r in hires}
+    owners = {}
+    previous_term = 0
+    for triple in rows:
+        row = triple[0]
+        check_basis(row.basis)
+        ctx = row.basis.get('sources', {}).get('context', {})
+        term = ctx.get('rehire_event_id', 0)
+        if (type(term) is not int or term not in terms or term < previous_term
+                or (term and (ctx.get('rehire_date') != starts[term] or row.period < starts[term][:7]))):
+            raise AnnualPaymentError('原工资与返聘日期不符，请核对任职记录和原工资。')
+        terms[term].append(triple)
+        owners[row.id] = term
+        previous_term = term
     anchors={r.id:i for i,(r,_,_) in enumerate(rows)}
-    last_anchor=-1
+    last_anchors = {}
     for number,event in enumerate(events,1):
         checked_period(event.effective_period)
         required={'id','source_id','action','amount','reason','reference'}
         if (not isinstance(event.event,dict) or set(event.event)!=required
                 or any(not isinstance(v,str) for v in event.event.values())):
             raise AnnualPaymentError('待扣款核定内容不完整，请联系HR检查')
-        if (event.version!=number or event.anchor_id not in anchors or anchors[event.anchor_id]<last_anchor
+        if (event.version!=number or event.anchor_id not in anchors or anchors[event.anchor_id]<last_anchors.get(owners[event.anchor_id], -1)
                 or event.request_key!=event.event.get('id') or event.digest!=signed(review_values(event))):
             raise AnnualPaymentError('待扣款核定记录无法连续核对，请联系HR检查')
         last_anchor=anchors[event.anchor_id]
+        last_anchors[owners[event.anchor_id]] = last_anchor
         anchor=rows[last_anchor][0]
         if event.effective_period<=anchor.period:
             raise AnnualPaymentError('待扣款处理月份须晚于原锁定工资月份')
         expected_receipt=hashlib.sha256(event.event['reference'].encode()).hexdigest() if event.event.get('action')=='receipt' else None
         if event.receipt_key!=expected_receipt:
             raise AnnualPaymentError('实际归还凭据无法核对，请联系HR检查')
+    results = {}
+    for term, group in terms.items():
+        scoped = [e for e in events if owners[e.anchor_id] == term]
+        if before_detail is not None and term == current:
+            if not group or group[-1][1].id != before_detail.id:
+                raise AnnualPaymentError('原工资不属于本次任职，请先核对原任期。')
+            scoped = [e for e in scoped if e.anchor_id != group[-1][0].id]
+            group = group[:-1]
+        results[term] = _term_history(employee_id, year, group, scoped)
+    for term, boundary in zip(terms, hires):
+        results[term]['end_event'] = boundary.id
+        results[term]['next_hire'] = boundary.effective_date
+        results[term]['start_event'] = term
+    state = results.pop(current)
+    state.update(rehire_event_id=current, rehire_date=starts.get(current), prior_terms=[
+        old for old in results.values() if old['rows']])
+    return state
+
+
+def _term_history(employee_id, year, rows, events):
+    from app.services.annual_balance_store import replay
+    anchors = {r.id: i for i, (r, _, _) in enumerate(rows)}
     carry=Decimal(0);paid=Decimal(0);versions=[];review_refs=[];outstanding=None;review_state=None;balance_state=None
     for row,detail,task in rows:
-        check_basis(row.basis)
         proof=row.basis
         if not versions:carry=opening_carry(proof)
         if (row.digest!=proof['digest'] or row.employee_id!=detail.employee_id or row.period!=detail.period
@@ -160,6 +212,12 @@ async def record(db, detail, proof, actor_id):
         raise AnnualPaymentError('工资任务尚未锁定或月份不一致，不能登记年度款')
     await db.execute(select(Employee.id).where(Employee.id==detail.employee_id).with_for_update(key_share=True))
     state=await history(db,detail.employee_id,checked_period(detail.period))
+    context = proof.get('sources', {}).get('context', {})
+    if (context.get('rehire_event_id', 0) != state['rehire_event_id']
+            or context.get('rehire_date') != state['rehire_date']):
+        raise AnnualPaymentError('员工任职记录已变化，请重新试算后再锁定。')
+    if any(old['rows'][-1].period >= detail.period for old in state['prior_terms']):
+        raise AnnualPaymentError('原任期已有这期或更晚的工资，请先核对同月两段任职的工资明细。')
     if state['review_not_before'] and detail.period<state['review_not_before']:
         raise AnnualPaymentError('工资月份早于待扣款核定处理月份，请重新核对')
     existing=next((r for r in state['rows'] if r.period==detail.period),None)
@@ -178,5 +236,5 @@ async def record(db, detail, proof, actor_id):
         basis=proof,digest=proof['digest'],created_by=actor_id)
     db.add(row);await db.flush()
     from app.services.annual_recovery_payroll import record_for_payroll
-    await record_for_payroll(db,detail,proof,actor_id)
+    await record_for_payroll(db,detail,proof,actor_id,ledger=state)
     return row
