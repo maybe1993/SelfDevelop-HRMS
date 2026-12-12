@@ -335,7 +335,7 @@ class TestFailSafeGuards:
     def test_syntax_error_rejected(self):
         with pytest.raises(PayrollRuleError) as e:
             validate_graph([item("X", "base_salary +")])
-        assert "语法" in str(e.value)
+        assert "薪资项「X」" in str(e.value) and "公式写法有误" in str(e.value) and "运算符" in str(e.value)
 
     def test_empty_code_rejected(self):
         with pytest.raises(PayrollRuleError):
