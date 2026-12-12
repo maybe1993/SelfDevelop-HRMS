@@ -159,7 +159,14 @@
     },
     "full_status_at_check": "RUNNING",
     "observed_at_utc": "2026-12-12T07:47:42Z",
-    "observed_first_mode_progress_percent": 18
+    "observed_first_mode_progress_percent": 18,
+    "observations": [
+      {
+        "at": "2026-12-12T09:00:43Z",
+        "first_mode_progress_percent": 60,
+        "status": "RUNNING"
+      }
+    ]
   },
   "scoped": {
     "revision": "11214067103e968899bffaf737ce2c876d0a8f61",
@@ -250,7 +257,8 @@
         "personnel-attachments": 2
       },
       "total_tests": 69,
-      "not_full_regression": true
+      "not_full_regression": true,
+      "independent_review": "PASS / LIMITED-SCOPE"
     }
   },
   "original_bank_export": {
@@ -380,7 +388,8 @@
       "combined-46cd9d3c-r1 EXIT"
     ],
     "runner_exit": null,
-    "automatic_activation": false
+    "automatic_activation": false,
+    "both_scoped_pass": true
   },
   "piecework_relock": {
     "revision": "656e20761454c7924b528d58e0a0e904f3373243",
@@ -416,5 +425,199 @@
       "effort": "medium",
       "scope": "计件版本和工资金额、零产量、角色范围、拒绝后的原工资及待办。未覆盖实际补发结算和离职后无工作日的零金额分支。"
     }
+  },
+  "payroll_scope_wait": {
+    "revision": "7dce1cc2b5bc92c66927e6dd059fabbf66267fd1",
+    "job": "verified-history-7dce1cc2-api-r1",
+    "source_manifest_sha256": "079097db0b3e60406d59b4ea23be26eb46b6be7894a70970e3d9d896d09f7eca",
+    "audit_sha256": "edcc6ce8ee3d52b4dae6fb13cf4c21148a2ad9beb60317004f3dcf5193eed10c",
+    "report_sha256": "a55316a5187b3b2501cbc2b5c1c6ba55bb6e66b647c38a65d05d8a618d08db79",
+    "runner_exit": 0,
+    "api_files_checked": 469,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      24,
+      24
+    ],
+    "files": [
+      "test_payroll_reopen_relock.py",
+      "test_payroll_reopen_piecework.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1207,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "16e5a6e2b0aaab670e60d2ad32e82b2ead3b1d438950a132d57da47724f98ddc",
+    "independent_review": "PASS / LIMITED-SCOPE"
+  },
+  "file_role_review": {
+    "revision": "a22e6ea11b6ce4537bb8115b9ebb42f121600245",
+    "job": "verified-history-a22e6ea1-api-r1",
+    "source_manifest_sha256": "18c594c6f4e84f86a255d079441d549b6c787efc3e9ca703c6d528770c05f0da",
+    "audit_sha256": "ecc259a4aa33ed8968f90ea196400e8c287af34e2b62dd76a1465b40128b3e64",
+    "report_sha256": "06706ba8093536823c07b3f8e4e31ebdc3fe91775bf5140201d6539d5a5f95c4",
+    "runner_exit": 0,
+    "api_files_checked": 469,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      37,
+      37
+    ],
+    "files": [
+      "test_leave_proof_transfer.py",
+      "test_punch_file_scope_wait.py",
+      "test_punch_files.py",
+      "test_leave_proof_originals.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1210,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "cd5eee71856ce3e77d35bd74385650ffd0a99135c89879275f991eb9e31f7123",
+    "independent_review": "PASS / LIMITED-SCOPE"
+  },
+  "hours_relock": {
+    "revision": "3adb1fea0a8d40d725dd61786d279194a75347f9",
+    "job": "verified-history-3adb1fea-api-r1",
+    "source_manifest_sha256": "fd982c26afd0454caf0e118efec2fecdf655262241613a4fcefedeef21182766",
+    "audit_sha256": "b16b6b228d87583a083e89ca64b0cea831f88529250c804483da8ca481907cca",
+    "report_sha256": "189ac8a4a8e3f708ff928eff61bf9557fdcf98fc076ebab08ad35e21c3530397",
+    "runner_exit": 0,
+    "api_files_checked": 469,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      35,
+      35
+    ],
+    "files": [
+      "test_payroll_reopen_hours.py",
+      "test_comprehensive_hours_preview.py",
+      "test_payroll_reopen_piecework.py",
+      "test_payroll_reopen_relock.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1208,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "080259f6dd7a693ff6ef9d16b369b45887e64fc4132f20604ca3f515f4c3d9f7",
+    "independent_review": "PASS / LIMITED-SCOPE"
+  },
+  "payroll_and_roles_6deffd8f": {
+    "revision": "6deffd8ff4a1c7dcc6ff148df7516992c35731d4",
+    "job": "verified-history-6deffd8f-api-r1",
+    "source_manifest_sha256": "db7db10898027094b602b8e497088858742005915aab500cce1dd7ed6bdfd4be",
+    "audit_sha256": "42ed128b41033df0da4da1989c5f042de2bcad7fac943d18e8cba0c3fc842f27",
+    "report_sha256": "dd6adebd2390e1cb51b4078920090a760f519f5c45c5b4adf577a820972bd710",
+    "runner_exit": 0,
+    "api_files_checked": 469,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      95,
+      95
+    ],
+    "files": [
+      "test_sick_leave_pay_management.py",
+      "test_payroll_reopen_requests.py",
+      "test_payroll_reopen_regular_trial.py",
+      "test_payroll_reopen_relock.py",
+      "test_payroll_reopen_revision.py",
+      "test_performance_period_scores.py",
+      "test_sick_leave_payroll_flow.py",
+      "test_sick_leave_payroll_role_scope.py",
+      "test_payroll_detail_revision.py",
+      "test_payroll_reopen_trial_guard.py",
+      "test_company_password_rules.py",
+      "test_payroll_reopen_tax_projection.py",
+      "test_payroll_bank_exports.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1206,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "4ace3496377b7c8ab98cd86e44d420ef55551a95cceb61f83983168e9882ae59",
+    "independent_review": "PASS / LIMITED-SCOPE"
+  },
+  "department_transfer": {
+    "revision": "57f5d51985559e26b74b62b5133982a4a6c1272b",
+    "job": "verified-history-57f5d519-api-r1",
+    "source_manifest_sha256": "495460bbc33eb1517d0d892a3d05da9df600e2d92ac6bb457cadce00e98b8dc7",
+    "audit_sha256": "c0f9b9da2e81694f67588bbee7fad5c012a1a18bc1ac8fdf5a7432ddfe17ac02",
+    "report_sha256": "e5c4c88a8d9823de227f44776d7fd4fd44e16cf72661e6440ddf17fb103beb42",
+    "runner_exit": 0,
+    "api_files_checked": 469,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      45,
+      45
+    ],
+    "files": [
+      "test_leave_proof_transfer.py",
+      "test_punch_file_scope_wait.py",
+      "test_punch_files.py",
+      "test_approval_admin_handling.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1210,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "7c16c9b15cbb4665006b0e15da32186acfd8b39c2a273a31720c5a0f2c39de2a",
+    "independent_review": "PASS / LIMITED-SCOPE"
+  },
+  "piecework_tail_adjustment": {
+    "revision": "44fe20b27e7f66c3b5cf267f059d53bbd4a314b6",
+    "job": "verified-history-44fe20b2-api-r1",
+    "source_manifest_sha256": "e01ba7848749ae40504781cef3fbde8907d76dce76cf4ea0342875b0afbccca7",
+    "audit_sha256": "f101dfc29fda55ba8fade656696bceae9168861cd88ed81ebfd6a2c58de0b0e7",
+    "report_sha256": "9dca584e37c22c1de73f0e20decdf151450579eebffbec0bc5770d216d728fd4",
+    "runner_exit": 0,
+    "api_files_checked": 469,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      7,
+      7
+    ],
+    "files": [
+      "test_piecework_tail_relock.py",
+      "test_piecework_adjustment.py",
+      "test_payroll_reopen_piecework.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1212,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "531f1b14db0ccd9d813b0d97d74d5627b20133e85ea214d3cdf2335e1d35e1d9",
+    "independent_review": "PASS / LIMITED-SCOPE"
+  },
+  "safari_8080": {
+    "address": "http://47.103.70.98:8080",
+    "runtime": "0091",
+    "healthz": 200,
+    "readyz": 200,
+    "role_check": "NOT_VERIFIED",
+    "candidate_0115_activated": false
   }
 }
