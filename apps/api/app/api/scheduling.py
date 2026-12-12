@@ -981,6 +981,9 @@ async def list_special_records(
     if not principal.has_permission("attendance:read"):
         raise Forbidden("attendance:read")
 
+    if special_type == "compensatory" and not principal.has_permission("leave:read"):
+        raise Forbidden("leave:read")
+
     from app.models.system import Employee
 
     access = await employee_access(db, principal)
@@ -1078,6 +1081,8 @@ async def daily_record_detail(
             AttendanceSpecial.start_date <= r.work_date,
             AttendanceSpecial.end_date >= r.work_date,
             AttendanceSpecial.status == "approved",
+            # 旧调休也按请假授权。分组及兼容列表共用同一批可见记录。
+            (AttendanceSpecial.special_type != "compensatory") if not can_read_leave else True,
         )
     )).scalars().all()
 

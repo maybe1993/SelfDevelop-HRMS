@@ -565,6 +565,7 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
                         render: (v: string | null) => v ?? '-' },
                     ]}
                   />
+                  {canReadLeave && <>
                   <Text strong>调休</Text>
                   <Table
                     rowKey="id" size="small"
@@ -580,6 +581,7 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
                         render: (v: string | null) => v ?? '-' },
                     ]}
                   />
+                  </>}
                 </>
               )
             })()}
