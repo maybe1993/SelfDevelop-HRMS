@@ -1,5 +1,5 @@
 import { App } from 'antd'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, type CurrentUser } from '../api/client'
 import type { EmployeeDetail, RosterItem } from '../api/hr'
@@ -108,4 +108,79 @@ it('花名册只读 HR 能查看授权附件，收回证件查看权限后重新
   await screen.findByText(/查看人事档案附件需能完整查看/)
   expect(screen.queryByRole('button', {name: '人事档案附件'})).not.toBeInTheDocument()
   expect(vi.mocked(api.get).mock.calls.filter(([path]) => path === endpoint)).toHaveLength(1)
+}, 120000)
+
+it('花名册切换同部门档案后只向新打开的员工上传附件', async () => {
+  const writer: CurrentUser = {
+    ...visible,
+    permissions: [...visible.permissions, 'employee:personnel_attachment_read', 'employee:personnel_attachment_upload'],
+    field_visibility: { ...visible.field_visibility, 'employee:view_identity': { personnel: 'visible' } },
+  }
+  const employee = { ...row, department_id: 7, department_name: '测试人事部' }
+  const colleague = { ...employee, id: 12, employee_no: 'FV12', name: '档案合成同事' }
+  const original = { id: 'original', filename: '原档案资格证明.pdf', size_bytes: 3, visible_to_employee: false }
+  const saved = { id: 'saved', filename: '同事新资料.pdf', size_bytes: 3, visible_to_employee: false }
+  const firstPerson = '/v1/hr/employees/11'
+  const secondPerson = '/v1/hr/employees/12'
+  const firstAttachments = firstPerson + '/attachments'
+  const secondAttachments = secondPerson + '/attachments'
+  const timeout = { timeout: 60000 }
+  let colleagueSaved = false
+  vi.mocked(api.get).mockImplementation(async path => {
+    if (path.startsWith('/v1/hr/roster?')) return { total: 2, items: [employee, colleague] } as never
+    if (path === firstPerson) return { ...detail, ...employee } as never
+    if (path === secondPerson) return { ...detail, ...colleague } as never
+    if (path === firstAttachments) return { items: [original] } as never
+    if (path === secondAttachments) return { items: colleagueSaved ? [saved] : [] } as never
+    return [] as never
+  })
+  const upload = vi.spyOn(api, 'upload').mockImplementation(async (path) => {
+    expect(path).toBe(secondAttachments)
+    colleagueSaved = true
+    return saved as never
+  })
+
+  async function openAttachments(person: RosterItem) {
+    const selectedRow = await screen.findByRole('row', { name: new RegExp(person.employee_no) }, timeout)
+    fireEvent.click(within(selectedRow).getByRole('button', { name: /详情/ }))
+    const title = await screen.findByText(`${person.name}（${person.employee_no}）`, {}, timeout)
+    const drawer = title.closest<HTMLElement>('[role="dialog"]')!
+    fireEvent.click(within(drawer).getByRole('button', { name: '人事档案附件' }))
+    const modal = await screen.findByRole('dialog', { name: '人事档案附件' }, timeout)
+    return { drawer, modal, files: within(modal) }
+  }
+
+  render(page(writer))
+  const first = await openAttachments(employee)
+  await first.files.findByText(original.filename, {}, timeout)
+  fireEvent.change(first.files.getByLabelText('选择人事档案附件'), {
+    target: { files: [new File(['old'], '未保存的原员工材料.pdf')] },
+  })
+  const sharing = '允许员工本人查看和下载这份附件'
+  fireEvent.click(first.files.getByRole('checkbox', { name: sharing }))
+  expect(first.files.getByRole('checkbox', { name: sharing })).toBeChecked()
+  fireEvent.click(first.files.getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(first.modal).not.toBeVisible(), timeout)
+  fireEvent.click(within(first.drawer).getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(first.drawer).not.toBeVisible(), timeout)
+
+  const second = await openAttachments(colleague)
+  await second.files.findByText('尚未上传人事档案附件', {}, timeout)
+  expect(second.files.queryByText(original.filename)).not.toBeInTheDocument()
+  expect(second.files.getByRole('checkbox', { name: sharing })).not.toBeChecked()
+  const saveButton = second.files.getByRole('button', { name: '保存附件' })
+  expect(saveButton).toBeDisabled()
+  expect(upload).not.toHaveBeenCalled()
+
+  const file = new File(['new'], saved.filename)
+  fireEvent.change(second.files.getByLabelText('选择人事档案附件'), { target: { files: [file] } })
+  fireEvent.click(saveButton)
+  await second.files.findByText(saved.filename, {}, timeout)
+  expect(upload).toHaveBeenCalledTimes(1)
+  const [path, body] = upload.mock.calls[0]
+  expect(path).toBe(secondAttachments)
+  expect((body.get('file') as File).name).toBe(file.name)
+  expect(body.get('visible_to_employee')).toBe('false')
+  expect(vi.mocked(api.get).mock.calls.map(([path]) => path).filter(path => path.endsWith('/attachments')))
+    .toEqual([firstAttachments, secondAttachments, secondAttachments])
 }, 120000)

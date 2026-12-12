@@ -10,7 +10,7 @@ from app.models.payroll_reopen_trial import PayrollReopenTrial
 from app.services.annual_payment_ledger import signed
 
 
-def reopen_trial_snapshot(revision_id, task, original, result):
+def reopen_trial_snapshot(revision_id, task, original, result, original_records):
     def amounts(row):
         return {key: str(getattr(row, key)) for key in ('gross_pay', 'tax', 'net_pay', 'si_employee', 'hf_employee')}
 
@@ -25,6 +25,7 @@ def reopen_trial_snapshot(revision_id, task, original, result):
                for item in result.summary.items])
     return dict(policy='payroll-reopen-trial-v1', revision_id=revision_id, task_id=task.id, scheme_id=task.scheme_id,
         summary=summary, original_rule_snapshot=task.rule_snapshot, original_tax_snapshot=original.tax_snapshot,
+        original_records=original_records,
         calculation=result.calculation_basis, draft_tax_snapshot=result.draft.tax_snapshot,
         attendance_snapshot=result.draft.attendance_snapshot, absence_basis=result.draft.absence_payroll_basis,
         current_tax_ledger=dict(id=tax_ledger.id, version=tax_ledger.version, months_paid=tax_ledger.months_paid,

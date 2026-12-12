@@ -14,6 +14,7 @@ from app.models.payroll import PayrollDetail, PayrollTask
 from app.models.payroll_reopen import PayrollReopenRevision
 from app.services.attendance_freshness import lock_employees, lock_payroll_key, lock_sources
 from app.services.payroll_reopen_eligibility import preview_payroll_reopen
+from app.services.payroll_reopen_original_records import lock_payroll_reopen_original_records
 from app.services.permissions import Principal
 
 
@@ -22,7 +23,7 @@ MISSING_PAYROLL = '没有找到可查看的原锁定工资。'
 REQUEST_CONFLICT = '本次请求编号已用于其他内容，请重新打开后核对。'
 
 
-async def _locked_target(db, request, principal, task_id, employee_id):
+async def _locked_target(db, request, principal, task_id, employee_id, *, original_records=False):
     if not principal.has_permission(REOPEN_PERMISSION):
         raise Forbidden(REOPEN_PERMISSION)
     rows = await preview_payroll_reopen(db, principal, task_id, [employee_id])
@@ -36,6 +37,10 @@ async def _locked_target(db, request, principal, task_id, employee_id):
     await lock_payroll_key(db, task_key)
     people = {value for value in (employee_id, principal.employee_id) if value is not None}
     await lock_employees(db, people, no_key=True)
+    if original_records and not await lock_payroll_reopen_original_records(
+        db, detail_id=rows[0].detail_id, employee_id=employee_id, task_id=task_id,
+    ):
+        raise NotFound(MISSING_PAYROLL)
     session, _ = await current_login(request, db, lock=True)
     if session['user_id'] != principal.user_id:
         raise Unauthenticated()
@@ -118,8 +123,11 @@ async def cancel_payroll_reopen_revision(
 
 
 async def locked_reopen_trial_target(db: AsyncSession, request: Request, principal: Principal, *,
-                                     task_id: int, employee_id: int, revision_id: int):
-    principal, target = await _locked_target(db, request, principal, task_id, employee_id)
+                                     task_id: int, employee_id: int, revision_id: int, original_records=False):
+    if not principal.has_permission('payroll:calculate'):
+        raise Forbidden('payroll:calculate')
+    principal, target = await _locked_target(db, request, principal, task_id, employee_id,
+                                             original_records=original_records)
     if not principal.has_permission('payroll:calculate'):
         raise Forbidden('payroll:calculate')
     if not target.eligible:

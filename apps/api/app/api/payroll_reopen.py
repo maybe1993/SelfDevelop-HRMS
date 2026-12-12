@@ -108,7 +108,7 @@ async def trial(task_id: int, revision_id: int, payload: ReopenTrialRequest, req
     from app.services.payroll_reopen_trial_store import reopen_trial_view
 
     principal, task, original = await locked_reopen_trial_target(db, request, principal,
-        task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id)
+        task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id, original_records=True)
     return reopen_trial_view(await _calculate_trial_snapshot(revision_id, task, original, request, db, principal))
 
 
@@ -118,7 +118,7 @@ async def save_trial(task_id: int, revision_id: int, payload: SaveReopenTrialReq
     from app.services.payroll_reopen_trial_store import read_reopen_trial_receipt, save_reopen_trial, saved_trial_view
 
     principal, task, original = await locked_reopen_trial_target(db, request, principal,
-        task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id)
+        task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id, original_records=True)
     row = await read_reopen_trial_receipt(db, revision_id, principal.user_id, payload.request_key,
                                           calculation_ref=payload.calculation_ref)
     if row is None:
@@ -145,10 +145,12 @@ async def saved_trial(task_id: int, revision_id: int, request: Request, db: DbSe
 
 async def _calculate_trial_snapshot(revision_id, task, original, request, db, principal):
     from app.api.payroll import CalculateRequest, _calculate_payroll
+    from app.services.payroll_reopen_original_records import read_payroll_reopen_original_records
     from app.services.payroll_reopen_trial_store import reopen_trial_snapshot
 
     result = await _calculate_payroll(
         CalculateRequest(period=task.period, scheme_id=task.scheme_id, employee_ids=[original.employee_id]),
         request, db, principal, reopen_original=original,
     )
-    return reopen_trial_snapshot(revision_id, task, original, result)
+    original_records = await read_payroll_reopen_original_records(db, original)
+    return reopen_trial_snapshot(revision_id, task, original, result, original_records)
