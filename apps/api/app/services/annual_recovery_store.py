@@ -118,6 +118,8 @@ async def preview_for(db, employee, year, *, include_zero=False):
             projection=projection,opening=opening,source_id=choice['source_id'], **evidence,
             source_overpayment=choice['source_overpayment'],
             original=[dict(id=r.id,period=r.period,digest=getattr(r, 'recovery_digest', r.digest)) for r in source_rows if r.period<=choice['original_period']])))
+    if review:
+        ledger = dict(ledger, opening_through=opening['through_period'])
     return choices, token, ledger
 
 
@@ -135,14 +137,16 @@ async def state_for(db, employee, year):
     choices=[c for c in all_choices if Decimal(c['source_overpayment'])>0]
     locked = list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee.id,
         PayrollDetail.status.in_(['locked','adjusted'])))).all())
-    latest = max(locked) if locked else None
+    latest = max(locked, default=None)
+    # 原表已确认的月份也不能再安排收款。对外仍只展示系统实际锁定的月份。
+    protected = max(filter(None, (latest, ledger.get('opening_through'))), default=None)
     token = signed(dict(employee_id=employee.id, year=year, source=source_token,
         **({'prior':prior, 'rehire': ledger['rehire_event_id']} if ledger['rehire_event_id'] else {}),
         registrations=[dict(id=r.id,digest=r.digest) for r in rows],
         events=[dict(id=e.id,digest=e.digest) for e in events], latest_locked=latest,
         wage_history=ledger['previous'], ordinary_review_events=ledger['review_events']))
     return dict(rows=rows, events=events, books=books, candidates=choices, source_token=source_token, prior=prior,
-        configuration_token=token, latest_locked=latest, ledger=ledger, source_bases=all_choices)
+        configuration_token=token, latest_locked=latest, protected_through=protected, ledger=ledger, source_bases=all_choices)
 
 
 async def ensure_unlocked(db, employee_id, period):

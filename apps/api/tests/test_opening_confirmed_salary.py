@@ -126,6 +126,10 @@ async def recover_original(s):
     data = dict(expected_configuration_token=result.json()['configuration_token'], request_key=uuid4().hex,
                 source_id=choice['source_id'], receivable_amount='40.00', effective_period='2026-11',
                 reason='核对原工资多发', verification_basis='税款及个人缴费分别核对后收回四十元')
+    assert result.json()['latest_locked'] is None
+    refused = await specialist.post(url, json=dict(data, effective_period='2026-09'))
+    assert refused.status_code == 409 and '处理月份须晚于' in refused.json()['message']
+    assert (await s.b.get(url)).json()['books'] == []
     response = await specialist.post(url, json=data)
     assert response.status_code == 201, response.text
     assert (await specialist.post(url, json=data)).json()['idempotent']
