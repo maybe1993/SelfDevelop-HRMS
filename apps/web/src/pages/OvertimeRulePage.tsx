@@ -1,17 +1,7 @@
 import { useCurrentPage } from '../utils/use-current-page'
 import { AttendanceAccessProvider, AttendanceWriteButton, AttendanceWriteModal, useAttendanceConfirm, useAttendanceAccess } from '../components/AttendanceAccess'
 import type { CurrentUser } from '../api/client'
-/**
- * 加班规则管理页（W15 复刻 iHR360《加班规则》文档）。
- *
- * 每条规则描述一个加班场景（工作日延时/休息日/法定节假日），分组配置：
- * - 基本设置：编码/名称/场景/适用范围（人员>职位>部门优先级）/补偿方式/倍率/调休比例
- * - 时长判定：4 种方式（审批时长/单卡重合时段/单卡最小值/仅打卡）+ 取卡范围 + 起算/计时单位
- * - 归属日：6 种归属方式 + 固定加班归属 + 加班类型判定 + 结转时间
- * - 申请与控制：时长下限/提前天数/补请天数/月上限/周上限/单日上限
- * - 休息扣除：员工自主/不扣除/直接扣除（班段内/固定时间段/按固定时长满减）
- * - 生效日期：不可早于 3 个月前（后端强校验）
- */
+// 原规则可单独保存。是否能用于重算，以启用规则版本时的后台校验为准。
 import { RuleVersionPanel } from '../components/RuleVersionPanel'
 import { AttendanceCapabilityNotice } from '../components/AttendanceCapabilityNotice'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -44,14 +34,21 @@ const PAY_MODE: Record<string, string> = {
 }
 
 const JUDGE_MODE: Record<string, string> = {
-  approval_only: '取加班单审批时长',
-  approval_n_punch_intersection: '只计批准时段与打卡重合的时间',
-  approval_n_punch_min: '审批时长和打卡时长，取较短的一项',
-  punch_only: '取实际打卡时间计算',
+  approval_only: '仅按审批时段',
+  approval_n_punch_intersection: '按审批与打卡重合的时段',
+  approval_n_punch_min: '审批与打卡时长取较短',
+  punch_only: '仅按打卡',
+}
+
+const JUDGE_HELP: Record<string, string> = {
+  approval_only: '开启审批。合计已批准的加班时段，扣除排班的工作和休息时段。当天计时以审批为依据。',
+  approval_n_punch_intersection: '开启审批。只计批准时段与有效打卡重合的部分。工作日扣除排班的工作和休息时段。',
+  approval_n_punch_min: '开启审批。审批和有效打卡分别扣除排班的工作和休息时段，各自合计后取较短。两段可以不重合。',
+  punch_only: '关闭审批。只用于当天班次和当天打卡，工作日计算超出正常应出勤时长的部分。跨夜请使用需审批的方式。',
 }
 
 const BELONG_MODE: Record<string, string> = {
-  start_day: '加班开始日归属',
+  start_day: '按加班开始日期',
   end_day: '加班结束日归属',
   natural_split: '加班自然日拆分（00:00 切分）',
   nearest_shift: '按「就近班次」归属（±120分钟）',
@@ -313,7 +310,7 @@ function OvertimeRulePageContent() {
       render: (_, r) => `${r.min_minutes}/${r.step_minutes ?? r.round_minutes} 分` },
     { title: '归属日', dataIndex: 'belong_mode', width: 170,
       render: (m: string | undefined) => <Text style={{ fontSize: 12 }}>{(BELONG_MODE[m ?? 'natural_split'] ?? m ?? '').split('（')[0]}</Text> },
-    { title: '计酬方式', dataIndex: 'pay_mode', width: 110,
+    { title: '补偿方式', dataIndex: 'pay_mode', width: 110,
       render: (m: string) => PAY_MODE[m] ?? '补偿方式待核对' },
     { title: '倍率/调休', key: 'ratio', width: 95, align: 'right',
       render: (_, r) => r.pay_mode === 'ot_pay' ? `${r.ratio} 倍工资` : r.pay_mode === 'compensatory' ? `1 小时换 ${r.compensatory_ratio} 小时调休` : '旧设置，请核对' },
@@ -349,7 +346,7 @@ function OvertimeRulePageContent() {
     <div style={{ padding: 24 }}>
       <PageHeader
         title="加班规则"
-        description="保存各类加班规则的设置。当前是否参与计算及尚未支持的内容，见下方说明。"
+        description="设置适用人员、加班时长和补偿方式。要用于考勤计算，请在下方保存对应版本并启用。"
         extra={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={() => { void load(); void loadCandidates() }}>刷新</Button>
@@ -433,7 +430,7 @@ function OvertimeRulePageContent() {
                     </Row>
                     <Row gutter={12}>
                       <Col span={6}>
-                        <Form.Item name="scope_type" label="适用范围" extra="同一员工命中多条时：人员＞职位＞部门">
+                        <Form.Item name="scope_type" label="适用范围" extra="核对存档时，先看员工，再看职位，最后看直属部门。用于重算请选择员工。">
                           <Select onChange={() => form.setFieldValue('scope_values', [])} options={[
                             { value: 'department', label: '按部门' },
                             { value: 'position', label: '按职位' },
@@ -448,7 +445,7 @@ function OvertimeRulePageContent() {
                             const opts = st === 'employee' ? employees
                               : st === 'position' ? positions : departments
                             return (
-                              <Form.Item name="scope_values" label="范围对象（规则存档必须选择）" extra="未选择范围不代表全公司；另存规则存档前必须选择。" rules={access.can('companyOvertimeManage') ? [] : [{ required: true, type: 'array', min: 1, message: '请选择这条规则适用的员工、职位或直属部门' }]}>
+                              <Form.Item name="scope_values" label="范围对象（规则存档必须选择）" extra="另存规则存档前，请明确选择适用对象。" rules={access.can('companyOvertimeManage') ? [] : [{ required: true, type: 'array', min: 1, message: '请选择这条规则适用的员工、职位或直属部门' }]}>
                                 <Select
                                   mode="multiple" allowClear showSearch optionFilterProp="label"
                                   placeholder={st === 'employee' ? '选择员工' : st === 'position' ? '选择职位' : '选择直属部门（不含下级）'}
@@ -471,18 +468,18 @@ function OvertimeRulePageContent() {
                         </Form.Item>
                       </Col>
                       <Col span={4}>
-                        <Form.Item name="ratio" label="加班费倍率" extra="按加班归属日采用当日生效的倍率。已锁定工资如需调整，由薪资专员另行办理。" initialValue={1.5} hidden={payMode !== 'ot_pay'}>
+                        <Form.Item name="ratio" label="加班费倍率" extra="加班费按归属当天生效的倍率计算。启用计时时，工作日、休息日和法定节假日分别至少为 1.5、2 和 3 倍。已锁定工资如需调整，由薪资专员办理。" initialValue={1.5} hidden={payMode !== 'ot_pay'}>
                           <InputNumber min={1} max={10} step={0.1} style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
                       <Col span={4}>
                         <Form.Item name="compensatory_ratio" label="调休比例" initialValue={1} hidden={payMode !== 'compensatory'}
-                          extra="1 = 1小时抵1小时">
+                          extra="填写每 1 小时加班可换的调休小时数。先启用唯一且允许休息日加班转入的调休假别。">
                           <InputNumber min={0.1} max={10} step={0.1} style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
                       <Col span={5}>
-                        <Form.Item name="carry_mode" label="结转时间">
+                        <Form.Item name="carry_mode" label="结转时间" extra="用于重算请选择加班时长归属日。">
                           <Select options={[
                             { value: 'belong_date', label: '加班时长归属日' },
                             { value: 'effective_date', label: '加班时长生效日' },
@@ -493,12 +490,12 @@ function OvertimeRulePageContent() {
                       </Col>
                       <Col span={5}>
                         <Form.Item name="effective_date" label="计划生效日期"
-                          extra="不可早于3个月前">
+                          extra="最早可填 3 个月前。规则版本开始日期须在此日或之后。">
                           <DatePicker style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
                     </Row>
-                    <Form.Item name="need_approval" label="需审批" valuePropName="checked">
+                    <Form.Item name="need_approval" label="需审批" valuePropName="checked" extra="仅按打卡请关闭审批。其他三种计时方式请开启审批。">
                       <Switch checkedChildren="需审批" unCheckedChildren="无需审批" />
                     </Form.Item>
                   </>
@@ -511,26 +508,26 @@ function OvertimeRulePageContent() {
                     <Row gutter={12}>
                       <Col span={10}>
                         <Form.Item name="judge_mode" label="时长判定方式" rules={[{ required: true }]}
-                          extra="仅按审批使用有效加班单。取较短时分别合计审批与打卡时长，两个时段可以不重合。">
+                          extra={JUDGE_HELP[judgeMode ?? 'approval_only'] ?? '请先核对所用的计时方式。'}>
                           <Select options={Object.entries(JUDGE_MODE).map(([value, label]) => ({ value, label }))} />
                         </Form.Item>
                       </Col>
                       <Col span={7}>
                         <Form.Item name="punch_window_start_min" label="加班开始取卡范围(分)"
-                          extra="开始时间前 N 分钟内的卡可取">
+                          extra="保存用于核对的提前取卡分钟数。启用计时时请填 0。">
                           <InputNumber min={0} max={1440} style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
                       <Col span={7}>
                         <Form.Item name="punch_window_end_min" label="加班结束取卡范围(分)"
-                          extra="结束时间后 N 分钟内的卡可取">
+                          extra="保存用于核对的延后取卡分钟数。启用计时时请填 0。">
                           <InputNumber min={0} max={1440} style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
                     </Row>
                     {judgeMode === 'approval_n_punch_intersection' && (
                       <Form.Item name="overlap_punch_required" label="重叠时段打卡" valuePropName="checked"
-                        extra="开启：与班段取卡范围重叠时仍需分别打上下班卡和加班卡">
+                        extra="此项用于核对是否需要单独的加班卡。启用计时时请关闭。">
                         <Switch />
                       </Form.Item>
                     )}
@@ -543,13 +540,13 @@ function OvertimeRulePageContent() {
                       </Col>
                       <Col span={6}>
                         <Form.Item name="step_minutes" label="加班计时单位(分)" initialValue={30}
-                          extra="有效时长向下圆整到计时单位倍数">
+                          extra="达到起算时长后，按此单位向下取整。例如 50 分钟按 30 分钟为单位，计 30 分钟。">
                           <InputNumber min={0} max={480} style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
                       <Col span={6}>
                         <Form.Item name="max_minutes_per_day" label="单日有效时长上限(分)"
-                          extra="0 = 不限">
+                          extra="先按上限截取，再判断是否起算。填 0 表示不限。">
                           <InputNumber min={0} max={1440} style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
@@ -562,12 +559,12 @@ function OvertimeRulePageContent() {
                 children: (
                   <>
                     <Form.Item name="belong_mode" label="申请加班时长归属日" rules={[{ required: true }]}
-                      extra="例：周一22:00加班到周二02:00——开始日归属=全算周一；自然日拆分=周一2h+周二2h；就近班次=与某排班日班次起止相差≤120分钟时归属该日">
+                      extra="用于重算请选择按加班开始日期。例如周一 22:00 到周二 02:00 的加班归周一。跨夜请选择需审批的方式，并在考勤设置启用开始日归属方案。请核对相邻日期的排班和打卡。">
                       <Select options={Object.entries(BELONG_MODE).map(([value, label]) => ({ value, label }))} />
                     </Form.Item>
                     <Row gutter={12}>
                       <Col span={8}>
-                        <Form.Item name="fixed_belong_mode" label="固定加班归属日">
+                        <Form.Item name="fixed_belong_mode" label="固定加班归属日" extra="用于重算请选择排班日。">
                           <Select options={[
                             { value: 'schedule_day', label: '排班日（默认）' },
                             { value: 'natural_split', label: '自然日拆分' },
@@ -576,7 +573,7 @@ function OvertimeRulePageContent() {
                       </Col>
                       <Col span={8}>
                         <Form.Item name="type_judge" label="加班类型判定"
-                          extra="此项用于区分工作日、休息日和节假日。补偿方式由考勤管理员在本规则中设置。">
+                          extra="用于重算请选择排班日历。系统据此区分工作日、休息日和法定节假日，并使用该场景的补偿方式。">
                           <Select options={[
                             { value: 'self', label: '员工自主判定' },
                             { value: 'schedule_calendar', label: '排班日历' },
@@ -615,13 +612,13 @@ function OvertimeRulePageContent() {
                     <Row gutter={12}>
                       <Col span={6}>
                         <Form.Item name="max_minutes_per_month" label="每月加班上限(分)" initialValue={2160}
-                          tooltip="按自然月合并已确认加班和有效申请，重叠时段只算一次。需要审批的规则启用后，提交和最终批准时都检查。"
+                          tooltip="启用计时且须审批的规则按自然月检查。提交和最终批准时会合并已确认加班和有效申请，重叠时段只算一次。仅按打卡时请填 0。"
                           extra="0 = 不限制">
                           <InputNumber min={0} max={10000} step={30} style={{ width: '100%' }} />
                         </Form.Item>
                       </Col>
                       <Col span={6}>
-                        <Form.Item name="max_minutes_per_week" label="每周加班上限(分)" tooltip="从周一算到周日，达到上限可以提交，超过上限须缩短时段。"
+                        <Form.Item name="max_minutes_per_week" label="每周加班上限(分)" tooltip="启用计时且须审批的规则按周一到周日检查。提交和最终批准时会核对上限。仅按打卡时请填 0。"
                           extra="0 = 不限">
                           <InputNumber min={0} max={10000} step={30} style={{ width: '100%' }} />
                         </Form.Item>
@@ -641,7 +638,7 @@ function OvertimeRulePageContent() {
                   <>
                     <Row gutter={12}>
                       <Col span={8}>
-                        <Form.Item name="rest_deduct_mode" label="扣除方式">
+                        <Form.Item name="rest_deduct_mode" label="扣除方式" extra="用于重算请选择不扣除。班次内的休息仍按所选计时方式处理。">
                           <Select options={Object.entries(REST_DEDUCT).map(([value, label]) => ({ value, label }))} />
                         </Form.Item>
                       </Col>

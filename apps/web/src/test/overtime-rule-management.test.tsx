@@ -160,3 +160,29 @@ it('旧并用规则可查看和编辑但不能直接启用，编辑时必须另�
   expect(screen.queryByText(/同时付费|加班费 *\+ *调休/,{selector:'.ant-select-item-option-content'})).not.toBeInTheDocument()
   expect(schedulingApi.enableOvertimeRule).not.toHaveBeenCalled()
 })
+
+it('设置规则时按所选计时方式提示审批、打卡和适用日期', async () => {
+  render(page(manager))
+  const add = await screen.findByRole('button', { name: /新增规则/ })
+  await waitFor(() => expect(add).toBeEnabled())
+  fireEvent.click(add)
+  const dialog = within(await screen.findByRole('dialog'))
+  expect(dialog.getByText(/分别至少为 1.5、2 和 3 倍/)).toBeInTheDocument()
+  fireEvent.click(dialog.getByRole('tab', { name: '时长判定' }))
+  expect(await dialog.findByText(/当天计时以审批为依据/)).toHaveTextContent('扣除排班的工作和休息时段')
+
+  const selectMode = async (label: string) => {
+    fireEvent.mouseDown(dialog.getByLabelText('时长判定方式'))
+    fireEvent.click(await screen.findByText(label, { selector: '.ant-select-item-option-content' }))
+  }
+  await selectMode('按审批与打卡重合的时段')
+  expect(await dialog.findByText(/只计批准时段与有效打卡重合的部分/)).toBeInTheDocument()
+  expect(dialog.getByText(/启用计时时请关闭/)).toBeInTheDocument()
+  await selectMode('审批与打卡时长取较短')
+  expect(await dialog.findByText(/各自合计后取较短/)).toHaveTextContent('两段可以不重合')
+  await selectMode('仅按打卡')
+  expect(await dialog.findByText(/关闭审批。只用于当天班次和当天打卡/)).toHaveTextContent('跨夜请使用需审批的方式')
+  fireEvent.click(dialog.getByRole('tab', { name: '归属日与类型' }))
+  expect(await dialog.findByText(/周一 22:00 到周二 02:00 的加班归周一/)).toHaveTextContent('核对相邻日期的排班和打卡')
+  expect(schedulingApi.createOvertimeRule).not.toHaveBeenCalled()
+}, 20000)

@@ -44,7 +44,7 @@ function RuleVersionPanelContent({ sources, employees }: { sources: Source[]; em
       if (!source || source.id !== v.source_id || !currentSources.current.some(x => x.id === v.source_id && x.status === 'active' && x.pay_mode !== 'both' && x.can_manage === true)) throw new Error('请重新选择规则并等待读取完成')
       setBusy(true)
       await api.post(base, { ...v, expected_digest: source.digest })
-      message.success('规则存档已保存；尚未参与实际计算')
+      message.success('规则存档已保存。要用于计时，请选择“用于重算”。')
       setResult(null)
       await load()
     } catch (e) { if (e instanceof Error) message.error(e.message) }
@@ -60,7 +60,9 @@ function RuleVersionPanelContent({ sources, employees }: { sources: Source[]; em
   }
   const changeExecution = (row: Version, action: 'enabled' | 'stopped') => modal.confirm({
     title: action === 'enabled' ? `将「${row.name}」用于之后的主动重算？` : `暂停「${row.name}」参与重算？`,
-    content: action === 'enabled' ? '只支持指定人员、当天班次的实际出勤（不需审批）或审批与打卡重合时段（需审批）；应用起算/取整/单日上限，补偿按这份规则中选定的方式办理。已有结果将提示待更新，需主动重算；不会自动改写工资。' : '暂停后该范围和日期的重算会被拦截，不自动改用旧规则。已有金额保留，需核对后重新启用。',
+    content: action === 'enabled'
+      ? `四种计时方式均可按页面所列条件使用。此版本适用于所选员工在 ${row.effective_from} 至 ${row.effective_to} 内符合规则的排班，含起止当天。启用后请重算相关日报，再按流程算薪。已锁定工资如需调整，请由薪资专员办理。`
+      : '暂停后，符合此版本的员工、日期和排班类型会提示先核对规则。请确认设置后重新启用，再重算。',
     okText: action === 'enabled' ? '确认用于重算' : '确认暂停此版本',
     cancelText: '取消',
     onOk: async () => {
@@ -72,9 +74,18 @@ function RuleVersionPanelContent({ sources, employees }: { sources: Source[]; em
   }, 'companyOvertimeCalculate')
   const dateRules = [{ required: true, message: '请填写日期' }, { pattern: /^\d{4}-\d{2}-\d{2}$/, message: '请按年-月-日填写' }]
   return <Card title="规则版本核对" style={{ marginTop: 20 }}>
-    <Alert type="info" showIcon message="先保存明确的版本，再核对某位员工会选用哪一条。"
-      description="保存后选择“用于重算”，再重算指定员工的日报。日期含起止当天，版本保留当时的设置。请按员工选择范围，跨夜加班还须在考勤设置启用对应的开始日归属方案。" />
-    <Alert style={{ marginTop: 12 }} type="info" message="目前可使用的设置" description="仅按打卡须关闭审批。仅按审批、与打卡取较短、按重合时段均须开启审批。取较短时分别合计当天的批准时段和有效打卡时段，两个时段可以不重合。仅按审批和取较短会先剔除排班中的工作和休息时段、合并重复，再按当天规则起算、取整和封顶。周月上限按原始时段合并去重。版本使用开始日归属和排班日历，取卡范围设 0，提前申请和额外扣休等设置暂仅供核对。跨夜须能核对相邻排班及所用的打卡来源。" />
+    <Alert type="info" showIcon message="先保存规则存档，再启用计时"
+      description="存档保留保存时的设置。起止当天都算在内，开始日期不能早于原规则的计划生效日。需要计时时，在对应版本点击“用于重算”，再重算相关员工的日报。" />
+    <Alert style={{ marginTop: 12 }} type="info" message="启用计时需要满足的设置" description={
+      <ul style={{ margin: 0, paddingInlineStart: 20 }}>
+        <li>仅按打卡须关闭审批，只用于当天班次和当天打卡。仅按审批、按重合时段和取较短均须开启审批。</li>
+        <li>仅按审批和取较短都会扣除排班的工作和休息时段，重叠的时间只算一次。取较短时分别合计审批和打卡时长，两段可以不重合。按重合时段只计批准时段与有效打卡重合的部分。</li>
+        <li>请选择指定员工，按加班开始日期归属，并按排班日历区分工作日、休息日和法定节假日。跨夜请使用需审批的计时方式，另在考勤设置启用开始日归属方案，并核对相邻日期的排班和打卡。</li>
+        <li>开始和结束取卡范围均填 0，关闭重合时段单独打卡。最低申请时长、提前及补请天数填 0，额外休息扣除选择“不扣除”。</li>
+        <li>有单日上限时先按上限截取，再检查是否达到起算时长，最后按计时单位向下取整。周、月上限用于须审批的规则，提交和最终批准时都检查，重叠时段只算一次。仅按打卡时，周、月上限均填 0。</li>
+        <li>工作日、法定节假日付加班费，休息日可在加班费和调休中选一种。付加班费时，工作日、休息日和法定节假日分别至少为 1.5、2 和 3 倍。加班费在算薪时采用，调休在日报重算时按比例登记额度。转调休前请启用唯一且允许休息日加班转入的调休假别。</li>
+      </ul>
+    } />
     {error ? <ErrorState error={error} onRetry={load} /> : <>
       <Form form={form} layout="inline" initialValues={{ effective_from: dayjs().format('YYYY-MM-DD'), effective_to: dayjs().endOf('year').format('YYYY-MM-DD') }} style={{ marginTop: 16 }}>
         <Form.Item name="source_id" label="原规则" rules={[{ required: true, message: '请选择原规则' }]}>

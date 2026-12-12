@@ -153,7 +153,8 @@ export function SickLeaveRegionSettings() {
   const region = regions.rows.find(row => row.code === selected)
   return <Card title="按参保地设置病假工资">
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Alert type="info" showIcon message="这里保存病假工资规则和历史版本，暂未接入请假和算薪流程。" />
+      <Alert type="info" showIcon message="算薪时使用病假当天生效的参保地规则。"
+        description="规则保留历史版本。工资方案须单列允许负数的病假工资差额收入项，公式直接使用“病假工资差额”。" />
       <Space wrap>
         <Select aria-label="社保参保地" placeholder="请选择社保参保地" showSearch optionFilterProp="label"
           loading={regions.loading} value={region?.code} onChange={setSelected} style={{ minWidth: 240 }}
@@ -263,7 +264,12 @@ export function SickLeaveEmployeeAssessment({ employee }: { employee: number }) 
   }
   return <Card title="员工病假工资核定">
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Alert type="info" showIcon message="核定记录保留每个版本，暂未接入算薪流程。" />
+      <Alert type="info" showIcon message="病假当天缺少适用的工龄或病假月工资基数时，请先由薪资专员核定。"
+        description={<>
+          <div>试算发现有待核对的病假时，请在工资明细逐日确认原方案已计入的金额。</div>
+          <div>保存后用原方案、月份和人员重新试算。系统只计病假应付与原方案已计入金额的差额，核对后再锁定。</div>
+          <div>已锁定工资保留原金额和当时的病假依据。确需重算时，请在工资明细核对能否按人重开。</div>
+        </>} />
       <Space wrap>
         <Button type="primary" disabled={page.loading || !!page.error} onClick={() => open()}>新增病假工资核定</Button>
         <PageControls data={page} label="核定记录" />

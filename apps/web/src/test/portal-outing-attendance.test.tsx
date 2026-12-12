@@ -12,7 +12,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 async function openAttendance() { render(<App><PortalPage user={{user_id:3,username:"合成员工",employee_id:3,roles:["custom-role"],permissions:["portal:access"]}} /></App>); fireEvent.click(await screen.findByRole('tab', { name: '我的考勤' })) }
 it('外出单列90分钟与出勤5小时分别显示，仍显示早退180分', async () => {
- await openAttendance(); expect(await screen.findByText('早退180分')).toBeInTheDocument(); expect(screen.getByText('5.0')).toBeInTheDocument(); expect(screen.getByText(/90分钟/)).toBeInTheDocument(); expect(screen.queryByText('正常')).not.toBeInTheDocument()
+ await openAttendance(); expect(await screen.findByText('早退180分')).toBeInTheDocument(); expect(screen.getByText('5.0')).toBeInTheDocument(); expect(screen.getByText(/90分钟/)).toBeInTheDocument(); expect(screen.getByText(/仅供统计，实际出勤请看当天结果/)).toBeInTheDocument(); expect(screen.queryByText('正常')).not.toBeInTheDocument()
 })
 it('待重算不显示旧外出为有效分钟或正常状态', async () => {
  day.needs_recalculation = true; await openAttendance(); expect(await screen.findByText('考勤待更新')).toBeInTheDocument(); expect(screen.getAllByText('待重算')).toHaveLength(2); expect(screen.queryByText(/90分钟/)).not.toBeInTheDocument(); expect(screen.queryByText('正常')).not.toBeInTheDocument()
@@ -27,5 +27,5 @@ it('考勤待重算时告诉员工找谁，刷新后显示更新结果', async (
   expect(screen.queryByText('请联系考勤管理员核对并重新计算。完成后，点击「刷新」查看结果。')).not.toBeInTheDocument()
 })
 it('未接入外出仍显示早退，不把空值当可靠0', async () => {
- day.outing_minutes = null; await openAttendance(); expect(await screen.findByText('早退180分')).toBeInTheDocument(); expect(screen.getAllByText('未接入')).toHaveLength(2); expect(screen.queryByText(/0分钟/)).not.toBeInTheDocument(); expect(screen.queryByText('正常')).not.toBeInTheDocument()
+ day.outing_minutes = null; await openAttendance(); expect(await screen.findByText('早退180分')).toBeInTheDocument(); expect(screen.getAllByText('暂无单列统计')).toHaveLength(2); expect(screen.queryByText(/0分钟/)).not.toBeInTheDocument(); expect(screen.queryByText('正常')).not.toBeInTheDocument()
 })

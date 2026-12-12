@@ -1,3 +1,5 @@
+import { AttendanceAccessProvider, AttendanceWriteButton, useAttendanceConfirm } from '../components/AttendanceAccess'
+import type { CurrentUser } from '../api/client'
 import { overtimeCompensationText } from '../utils/overtime-compensation'
 import { PublicOutingSourceModal } from '../components/PublicOutingSourceModal'
 /**
@@ -105,8 +107,13 @@ const TAB_LABEL: Record<TabKey, string> = {
   business_trip: '出差', outing: '外出',
 }
 
-export default function AttendanceRecordsPage() {
-  const { modal, message } = App.useApp()
+export default function AttendanceRecordsPage({ user }: { user?: CurrentUser | null }) {
+  return <AttendanceAccessProvider user={user}><AttendanceRecordsContent /></AttendanceAccessProvider>
+}
+
+function AttendanceRecordsContent() {
+  const { message } = App.useApp()
+  const modal = useAttendanceConfirm()
   const [pending, setPending] = useState<{ pending_count: number; items: { employee_name: string; work_date: string; message: string }[] }>({ pending_count: 0, items: [] })
   const [tab, setTab] = useState<TabKey>('daily')
   const [rows, setRows] = useState<RecordRow[]>([])
@@ -256,8 +263,8 @@ export default function AttendanceRecordsPage() {
     { title: '原打卡工时', key: 'raw', width: 90, render: (_, r) => r.raw_attendance ? fmtMin(r.raw_attendance.actual_minutes) : '—' },
     { title: '考勤出勤', dataIndex: 'actual_minutes', width: 90, align: 'right',
       render: (v: number) => fmtMin(v) },
-    { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '未接入' : `${v}分钟` },
-    { title: '出差（单列分钟）', dataIndex: 'trip_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '未接入' : `${v}分钟` },
+    { title: '外出（单列分钟）', dataIndex: 'outing_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '暂无单列统计' : `${v}分钟` },
+    { title: '出差（单列分钟）', dataIndex: 'trip_minutes', width: 130, render: (v: number | null | undefined, r) => r.needs_recalculation ? '待重算' : v == null ? '暂无单列统计' : `${v}分钟` },
     { title: '加班', key: 'ot', width: 100, align: 'right',
       render: (_, r) => {
         const ot = r.workday_ot_minutes + r.restday_ot_minutes + r.holiday_ot_minutes
@@ -477,7 +484,7 @@ export default function AttendanceRecordsPage() {
                     : <Space direction="vertical" size={0}>
                       <Text>{v ?? '-'}</Text>
                       {r.replaced && <Tag color="default">原始打卡，已由更正卡代替</Tag>}
-                      {r.can_revoke && <Button type="link" size="small" onClick={() => revokeMakeup(detail.record.id, r)}>撤销补卡</Button>}
+                      {r.can_revoke && r.source_system === 'makeup_approval' && <AttendanceWriteButton type="link" size="small" onClick={() => revokeMakeup(detail.record.id, r)}>撤销补卡</AttendanceWriteButton>}
                     </Space> },
               ]}
             />
