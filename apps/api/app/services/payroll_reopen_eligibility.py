@@ -24,7 +24,7 @@ from app.services.secondment import split_payroll_predicate
 class PayrollReopenEligibility:
     employee_id: int
     detail_id: int
-    status: Literal['eligible', 'next_month_started', 'period_needs_review']
+    status: Literal['eligible', 'next_month_started', 'period_needs_review', 'annual_used_later']
     revision_no: int
 
     @property
@@ -98,8 +98,16 @@ async def preview_payroll_reopen(
     started = await employees_with_started_next_payroll_month(
         db, period, [row.employee_id for row in rows],
     )
+    # 只查选中并有权处理的年薪员工，避免将其他月份的普通工资误判为已接续年薪。
+    from app.models.annual_payment import AnnualPayrollRecord
+    recorded = select(AnnualPayrollRecord.employee_id).where(
+        AnnualPayrollRecord.period == period,
+        AnnualPayrollRecord.employee_id.in_([row.employee_id for row in rows]))
+    later = set((await db.scalars(select(AnnualPayrollRecord.employee_id).where(
+        AnnualPayrollRecord.period > period, AnnualPayrollRecord.employee_id.in_(recorded)))).all())
     return [
         PayrollReopenEligibility(row.employee_id, row.id,
-                                 'next_month_started' if row.employee_id in started else 'eligible', row.revision_no)
+                                 'next_month_started' if row.employee_id in started else
+                                 'annual_used_later' if row.employee_id in later else 'eligible', row.revision_no)
         for row in rows
     ]

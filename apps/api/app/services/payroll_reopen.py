@@ -77,6 +77,8 @@ async def register_payroll_reopen_revision(
             return existing
         raise ApiError('PAYROLL_REOPEN_REQUEST_CONFLICT', REQUEST_CONFLICT, 409)
     if not target.eligible:
+        if target.status == 'annual_used_later':
+            raise ApiError('PAYROLL_REOPEN_ANNUAL_USED_LATER', '后续月份已采用这笔年度工资，请先核对后续发放和余额。', 409)
         if target.status == 'next_month_started':
             raise ApiError('PAYROLL_REOPEN_NEXT_MONTH_STARTED', '该员工下月工资已经试算，本期不能重开。', 409)
         raise ApiError('PAYROLL_REOPEN_PERIOD_NEEDS_REVIEW', '原工资月份需要核对，本次未登记重开。', 409)

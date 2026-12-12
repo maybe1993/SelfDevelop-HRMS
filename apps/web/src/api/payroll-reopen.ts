@@ -34,7 +34,7 @@ export interface PayrollReopenRevision {
 export interface PayrollReopenTarget {
   employee_id: number
   detail_id: number
-  status: 'eligible' | 'next_month_started' | 'period_needs_review'
+  status: 'eligible' | 'next_month_started' | 'period_needs_review' | 'annual_used_later'
   can_register: boolean
   revisions: PayrollReopenRevision[]
   previous_locks?: PayrollReopenLock[]
@@ -324,7 +324,7 @@ export const payrollReopenApi = {
     if (result.items.length === 0) return null
     const [target] = result.items
     if (result.items.length !== 1 || !target || target.employee_id !== employeeId || !isRecordId(target.detail_id)
-      || !['eligible', 'next_month_started', 'period_needs_review'].includes(target.status)
+      || !['eligible', 'next_month_started', 'period_needs_review', 'annual_used_later'].includes(target.status)
       || typeof target.can_register !== 'boolean' || !Array.isArray(target.revisions)
       || target.revisions.some(row => !validRevision(row, target.detail_id))
       || new Set(target.revisions.map(row => row.id)).size !== target.revisions.length

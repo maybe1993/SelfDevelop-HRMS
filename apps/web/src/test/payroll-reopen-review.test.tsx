@@ -203,3 +203,13 @@ it('提交因进度变化被拒后，重新读取并显示当前资格及原明�
   expect(ui.queryByRole('button', { name: /登记重开/ })).not.toBeInTheDocument()
   expect(screen.getByText(original.final_net_pay)).toBeInTheDocument()
 })
+
+it('后续已经采用年度工资时显示实际原因并隐藏重开按钮', async () => {
+  target = { employee_id: original.employee_id, detail_id: original.id, status: 'annual_used_later',
+    can_register: false, revisions: [] }
+  render(view())
+  const ui = await openReopen()
+  await ui.findByText('后续月份已采用这笔年度工资，请先核对后续发放和余额。')
+  expect(ui.queryByRole('button', { name: '登记重开' })).not.toBeInTheDocument()
+  expect(api.post).toHaveBeenCalledTimes(1)
+})

@@ -89,9 +89,10 @@ async def history(db, employee_id, year, *, before_detail=None):
     await verify_links(db,employee_id,[row for row,_,_ in rows])
     rows = await effective_rows(db, rows)
     if before_detail is not None:
-        if (not rows or rows[-1][1].id != before_detail.id or before_detail.employee_id != employee_id
-                or any(e.anchor_id == rows[-1][0].id for e in events)):
-            raise AnnualPaymentError('这笔工资之后已有年度发放或单独处理过余额，请先核对后续记录。')
+        if not rows or rows[-1][1].id != before_detail.id or before_detail.employee_id != employee_id:
+            raise AnnualPaymentError('这笔工资之后已有年度发放，请先核对后续记录。')
+        # 调用方已校验整段历史。本期原工资之后的处理记录在新工资算出后逐笔核对。
+        events = [event for event in events if event.anchor_id != rows[-1][0].id]
         rows = rows[:-1]
     anchors={r.id:i for i,(r,_,_) in enumerate(rows)}
     last_anchor=-1

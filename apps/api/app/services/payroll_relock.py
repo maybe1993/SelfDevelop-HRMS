@@ -93,6 +93,8 @@ async def relock(db, request, principal, task_id, revision_id, payload, calculat
                 principal.user_id, payload.request_key, payload.saved_trial_id, payload.calculation_ref):
             raise changed('这份工资已经重新锁定，请读取办理结果。')
         return result
+    if target.status == 'annual_used_later':
+        raise changed('后续月份已采用这笔年度工资，请先核对后续发放和余额。')
     if not target.eligible:
         raise changed('这名员工的工资重开条件已变化，请先核对下月工资是否已经开始试算。')
     if (revision.review_status != 'pending_review' or original.id != target.detail_id
