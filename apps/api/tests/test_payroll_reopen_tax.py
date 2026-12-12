@@ -353,15 +353,23 @@ async def test_inconsistent_intermediate_locked_month_cannot_pass_tax_replay_che
     assert before.current_ledger.basis['period'] == '2027-04'
     assert before.current_ledger.values == {key: Decimal(april.tax_snapshot['after'][key]) for key in BALANCES}
 
-    # Disturb only the link into the middle month. Its wages and the latest month's snapshots still agree.
-    async with sample.factory.begin() as db:
-        stored = await db.get(PayrollDetail, march.id)
-        damaged = deepcopy(stored.tax_snapshot)
-        damaged['ledger_before']['basis']['input_id'] += 1
-        stored.tax_snapshot = damaged
-    refused = await _check(sample, january.id)
-    assert refused.status == 'manual_review'
-    assert refused.current_ledger == before.current_ledger
+    # Alter disjoint parts of the middle month's evidence. Its wages and the latest month's snapshots still agree.
+    for section, key, value in (
+        (('ledger_before', 'basis'), 'input_id', march.tax_snapshot['ledger_before']['basis']['input_id'] + 1),
+        (('ledger_before', 'basis'), 'version', True),
+        (('explanation',), 'tax_rate', '0.7777'),
+    ):
+        async with sample.factory.begin() as db:
+            stored = await db.get(PayrollDetail, march.id)
+            damaged = deepcopy(march.tax_snapshot)
+            field = damaged
+            for part in section:
+                field = field[part]
+            field[key] = value
+            stored.tax_snapshot = damaged
+        refused = await _check(sample, january.id)
+        assert refused.status == 'manual_review'
+        assert refused.current_ledger == before.current_ledger
     async with sample.factory() as db:
         reread = await db.get(PayrollDetail, april.id)
         assert reread.tax_snapshot == april.tax_snapshot and reread.tax == april.tax and reread.status == 'locked'

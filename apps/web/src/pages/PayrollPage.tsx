@@ -497,7 +497,12 @@ function PayrollContent() {
   ]
 
   const taskColumns: ColumnsType<PayrollTask> = [
-    { title: '期间', dataIndex: 'period', width: 100 },
+    { title: '期间', dataIndex: 'period', width: 100, render: (period: string, task: PayrollTask) => (
+      <Space direction="vertical" size={0}>
+        <Text>{period}</Text>
+        {task.reopen_followup && <Text type="secondary">补算批次</Text>}
+      </Space>
+    ) },
     {
       title: '状态', dataIndex: 'status', width: 100,
       render: (s: string, task: PayrollTask) => <Space direction="vertical"><StatusTag status={s} />{task.attendance_needs_refresh && <Text type="danger">{task.attendance_message}</Text>}</Space>,

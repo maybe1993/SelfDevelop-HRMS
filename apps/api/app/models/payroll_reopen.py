@@ -9,7 +9,7 @@ from app.models.base import Base
 
 
 class PayrollReopenRevision(Base):
-    """每个原锁定明细可登记一次修订，人员及工资月份以原明细为准。"""
+    """每个原锁定明细同一时间只有一条待处理修订，已取消的记录继续保留。"""
 
     __tablename__ = 'payroll_reopen_revision'
     __table_args__ = (

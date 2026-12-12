@@ -274,7 +274,7 @@ async def test_cancelled_reopen_allows_disjoint_trial_without_changing_main_batc
         locked = await sample.a.post(f'/api/v1/payroll/tasks/{main_id}/lock', json={})
         assert locked.status_code == 200, locked.text
 
-    main_tasks_before, main_details_before, _, ledger_before = await read_payroll(sample, with_main)
+    main_tasks_before, main_details_before, starts_before, ledger_before = await read_payroll(sample, with_main)
     async with sample.factory() as db:
         item_query = select(PayrollDetailItem.__table__).join(
             PayrollDetail, PayrollDetail.id == PayrollDetailItem.detail_id,
@@ -292,6 +292,22 @@ async def test_cancelled_reopen_allows_disjoint_trial_without_changing_main_batc
         specialist = await login()
         hidden = await specialist.get(f'/api/v1/payroll/tasks/{main_id}/details')
         assert hidden.status_code == 404, hidden.text
+        async with sample.factory.begin() as db:
+            person = await db.get(Employee, employee_a)
+            unused = Employee(employee_no=uuid4().hex, name='未试算的同部门员工',
+                              hire_date=person.hire_date, department_id=person.department_id, status='active')
+            db.add(unused)
+            await db.flush()
+            unused_id = unused.id
+        try:
+            unrelated = await trial(sample, [employee_a, unused_id], client=specialist)
+            assert unrelated.status_code == 404, unrelated.text
+            assert await read_payroll(sample, with_main) == (
+                main_tasks_before, main_details_before, starts_before, ledger_before,
+            )
+        finally:
+            async with sample.factory.begin() as db:
+                await db.execute(delete(Employee).where(Employee.id == unused_id))
         retaken = await trial(sample, [employee_a], client=specialist)
         assert retaken.status_code == 200, retaken.text
         separate_id = retaken.json()['task_id']
@@ -302,30 +318,17 @@ async def test_cancelled_reopen_allows_disjoint_trial_without_changing_main_batc
         assert reread.status_code == 200, reread.text
         rows = reread.json()['items']
         assert len(rows) == 1 and rows[0]['employee_id'] == employee_a
+        listed = await verifying.get('/api/v1/payroll/tasks', params={'period': '2027-01'})
+        assert listed.status_code == 200, listed.text
+        assert [(row['id'], row['reopen_followup']) for row in listed.json()] == [(separate_id, True)]
 
         repeated = await trial(sample, [employee_a], client=verifying)
         assert repeated.status_code == 200, repeated.text
         assert repeated.json()['task_id'] == separate_id and repeated.json()['reused_task'] is True
 
-        async with sample.factory.begin() as db:
-            person = await db.get(Employee, employee_a)
-            unused = Employee(employee_no=uuid4().hex, name='未试算的同部门员工',
-                              hire_date=person.hire_date, department_id=person.department_id, status='active')
-            db.add(unused)
-            await db.flush()
-            unused_id = unused.id
-        try:
-            overlap_with_unused = await trial(sample, [employee_a, unused_id], client=verifying)
-            assert overlap_with_unused.status_code == 409, overlap_with_unused.text
-            assert overlap_with_unused.json()['code'] == 'PAYROLL_TRIAL_SCOPE_OVERLAP'
-        finally:
-            async with sample.factory.begin() as db:
-                await db.execute(delete(Employee).where(Employee.id == unused_id))
-
     after_retrial = await read_payroll(sample, with_main)
     overlapping = await trial(sample, with_main)
-    assert overlapping.status_code == 409, overlapping.text
-    assert overlapping.json()['code'] == 'PAYROLL_TRIAL_SCOPE_OVERLAP'
+    assert overlapping.status_code == 404, overlapping.text
     assert await read_payroll(sample, with_main) == after_retrial
 
     tasks, details, starts, ledger = after_retrial
@@ -347,3 +350,25 @@ async def test_normal_mismatched_scope_still_refuses_to_make_a_second_batch(adja
     assert refused.status_code == 404, refused.text
     assert '已有不同的员工范围' in refused.json()['message']
     assert await read_payroll(sample, [sample.eid, employee_a]) == before
+
+
+@pytest.mark.asyncio
+async def test_even_cancelled_requests_cannot_duplicate_an_existing_batch(adjacent_payroll):
+    sample, employee_a, _, previous_id = adjacent_payroll
+    selected = [sample.eid, employee_a]
+    for employee_id in selected:
+        async with sample.factory.begin() as db:
+            revision = await register(sample, db, previous_id, employee_id)
+            revision_id = revision.id
+        cancelled = await sample.b.post(
+            f'/api/v1/payroll/tasks/{previous_id}/reopen/revisions/{revision_id}/cancel',
+            json={'employee_id': employee_id, 'reason': '本期工资已核对'},
+        )
+        assert cancelled.status_code == 200, cancelled.text
+    main = await trial(sample, [sample.eid])
+    assert main.status_code == 200, main.text
+    before = await read_payroll(sample, selected)
+    overlapping = await trial(sample, selected)
+    assert overlapping.status_code == 409, overlapping.text
+    assert overlapping.json()['code'] == 'PAYROLL_TRIAL_SCOPE_OVERLAP'
+    assert await read_payroll(sample, selected) == before

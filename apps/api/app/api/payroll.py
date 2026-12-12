@@ -890,7 +890,7 @@ async def calculate(
         if separate_task is not None:
             task, task_key = separate_task, separate_key
             existing_details = await _trial_detail_ids(db, task)
-        elif existing_details and await employees_with_previous_payroll_reopen(
+        elif existing_details and employee_ids == await employees_with_previous_payroll_reopen(
             db, start, employee_ids, review_status='cancelled',
         ):
             task, task_key, existing_details = None, separate_key, {}
@@ -1767,6 +1767,7 @@ async def list_tasks(
             "attendance_needs_refresh": t.id in freshness,
             "attendance_message": freshness.get(t.id),
             "id": t.id, "period": t.period, "status": t.status,
+            "reopen_followup": ':reopen=' in t.idempotency_key,
             "status_label": labels.get(t.status, t.status),
             "employee_count": summaries[t.id].employee_count if t.id in summaries else t.employee_count,
             "total_net": str(summaries[t.id].net) if t.id in summaries else (str(t.total_net) if t.total_net is not None else None),
