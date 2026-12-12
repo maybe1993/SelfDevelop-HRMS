@@ -14,13 +14,16 @@ from sqlalchemy import delete, select, text
 from app.api.auth import ApiError
 from app.api.deps import get_current_principal
 from app.models.attendance import PunchRecord, ShiftSchedule
-from app.models.payroll import PayrollDetail, PayrollMonthStart, PayrollTask, TaxLedger
+from app.models.hr import SalaryProfile
+from app.models.insurance import EmployeeInsurance
+from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollMonthStart, PayrollTask, TaxLedger
 from app.models.payroll_reopen import PayrollReopenRevision
 from app.models.payroll_tax_config import PayrollTaxInput
-from app.models.system import Employee
+from app.models.system import Department, Employee
 from app.services import payroll_month_start
 from app.services.payroll_reopen import register_payroll_reopen_revision
 from tests.test_payroll_transactions import accounts, payroll_transactions  # noqa: F401
+from tests.test_sick_leave_payroll_role_scope import another_department_account
 
 
 @pytest_asyncio.fixture
@@ -28,8 +31,16 @@ async def adjacent_payroll(payroll_transactions):
     sample = payroll_transactions
     employee_no = 'PENDING-' + uuid4().hex[:12]
     async with sample.factory.begin() as db:
+        department_a = Department(code=employee_no + '-A', name='补算测试部门甲')
+        department_b = Department(code=employee_no + '-B', name='补算测试部门乙')
+        db.add_all([department_a, department_b])
+        await db.flush()
+        department_ids = [department_a.id, department_b.id]
+        employee_b = await db.get(Employee, sample.eid)
+        prior_department = employee_b.department_id
+        employee_b.department_id = department_b.id
         other = Employee(employee_no=employee_no, name='重开保护合成员工', status='active',
-                         hire_date=datetime(2026, 11, 1, tzinfo=timezone.utc))
+                         hire_date=datetime(2026, 11, 1, tzinfo=timezone.utc), department_id=department_a.id)
         previous = PayrollTask(scheme_id=sample.schemes[0], period='2026-12', status='locked',
                                idempotency_key=uuid4().hex)
         db.add_all([other, previous])
@@ -44,21 +55,32 @@ async def adjacent_payroll(payroll_transactions):
         shift_id = await db.scalar(select(ShiftSchedule.shift_id).where(
             ShiftSchedule.employee_id == sample.eid,
         ).limit(1))
-        for offset in range(31):
-            day = date(2027, 1, 1) + timedelta(days=offset)
-            db.add(ShiftSchedule(employee_id=sample.eid, work_date=day, shift_id=shift_id))
-            db.add_all(PunchRecord(
-                employee_id=sample.eid, work_date=day, punch_type=side, punch_minute=minute,
-                source_system='csv', external_id=f'reopen-{sample.eid}-{day}-{side}', content_hash='a'*64,
-            ) for side, minute in [('punch_in', 540), ('punch_out', 1080)])
-        source = await db.scalar(select(PayrollTaxInput).where(PayrollTaxInput.employee_id == sample.eid))
-        db.add(PayrollTaxInput(
-            employee_id=sample.eid, period='2027-01', policy_id=source.policy_id, version=1,
-            created_by=sample.aid, reason='隔离测试新年期初', parameters=deepcopy(source.parameters),
+        original_enrollment = await db.scalar(select(EmployeeInsurance).where(
+            EmployeeInsurance.employee_id == sample.eid,
         ))
+        db.add_all([
+            SalaryProfile(employee_id=other_id, effective_from=date(2026, 1, 1),
+                          monthly_salary=Decimal('100000')),
+            EmployeeInsurance(employee_id=other_id, policy_id=original_enrollment.policy_id,
+                              effective_from=original_enrollment.effective_from,
+                              declared_base=original_enrollment.declared_base, base_year=original_enrollment.base_year),
+        ])
+        source = await db.scalar(select(PayrollTaxInput).where(PayrollTaxInput.employee_id == sample.eid))
+        for employee_id in (sample.eid, other_id):
+            for offset in range(31):
+                day = date(2027, 1, 1) + timedelta(days=offset)
+                db.add(ShiftSchedule(employee_id=employee_id, work_date=day, shift_id=shift_id))
+                db.add_all(PunchRecord(
+                    employee_id=employee_id, work_date=day, punch_type=side, punch_minute=minute,
+                    source_system='csv', external_id=f'reopen-{employee_id}-{day}-{side}', content_hash='a'*64,
+                ) for side, minute in [('punch_in', 540), ('punch_out', 1080)])
+            db.add(PayrollTaxInput(
+                employee_id=employee_id, period='2027-01', policy_id=source.policy_id, version=1,
+                created_by=sample.aid, reason='隔离测试新年期初', parameters=deepcopy(source.parameters),
+            ))
     try:
         refreshed = await sample.a.post('/api/v1/attendance/calculate', json={
-            'start_date': '2027-01-01', 'end_date': '2027-01-31', 'employee_ids': [sample.eid],
+            'start_date': '2027-01-01', 'end_date': '2027-01-31', 'employee_ids': [sample.eid, other_id],
         })
         assert refreshed.status_code == 200, refreshed.text
         yield sample, other_id, employee_no, previous_id
@@ -69,7 +91,15 @@ async def adjacent_payroll(payroll_transactions):
                 PayrollReopenRevision.original_detail_id.in_(originals),
             ))
             await db.execute(delete(PayrollTask).where(PayrollTask.id == previous_id))
+            await db.execute(delete(PayrollTask).where(
+                PayrollTask.scheme_id.in_(sample.schemes), PayrollTask.period == '2027-01',
+            ))
+            await db.execute(delete(PayrollTaxInput).where(PayrollTaxInput.employee_id == other_id))
             await db.execute(delete(Employee).where(Employee.id == other_id))
+            employee_b = await db.get(Employee, sample.eid)
+            employee_b.department_id = prior_department
+            await db.flush()
+            await db.execute(delete(Department).where(Department.id.in_(department_ids)))
 
 
 async def register(sample, db, task_id, employee_id):
@@ -82,8 +112,8 @@ async def register(sample, db, task_id, employee_id):
     )
 
 
-async def trial(sample, employee_ids):
-    return await sample.a.post('/api/v1/payroll/calculate', json={
+async def trial(sample, employee_ids, *, client=None):
+    return await (sample.a if client is None else client).post('/api/v1/payroll/calculate', json={
         'period': '2027-01', 'scheme_id': sample.schemes[0], 'employee_ids': employee_ids,
     })
 
@@ -225,3 +255,95 @@ async def test_only_pending_reopen_of_previous_locked_payroll_blocks_trial(adjac
     assert result.status_code == 200, result.text
     async with sample.factory() as db:
         assert await db.get(PayrollMonthStart, (sample.eid, '2027-01')) is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('main_locked', [False, True])
+async def test_cancelled_reopen_allows_disjoint_trial_without_changing_main_batch(adjacent_payroll, main_locked):
+    sample, employee_a, _, previous_id = adjacent_payroll
+    employee_b = sample.eid
+    with_main = [employee_a, employee_b]
+    async with sample.factory.begin() as db:
+        revision = await register(sample, db, previous_id, employee_a)
+        revision_id = revision.id
+
+    main = await trial(sample, [employee_b])
+    assert main.status_code == 200, main.text
+    main_id = main.json()['task_id']
+    if main_locked:
+        locked = await sample.a.post(f'/api/v1/payroll/tasks/{main_id}/lock', json={})
+        assert locked.status_code == 200, locked.text
+
+    main_tasks_before, main_details_before, _, ledger_before = await read_payroll(sample, with_main)
+    async with sample.factory() as db:
+        item_query = select(PayrollDetailItem.__table__).join(
+            PayrollDetail, PayrollDetail.id == PayrollDetailItem.detail_id,
+        ).where(PayrollDetail.task_id == main_id).order_by(PayrollDetailItem.id)
+        main_items_before = (await db.execute(item_query)).all()
+        assert main_items_before
+    cancelled = await sample.b.post(
+        f'/api/v1/payroll/tasks/{previous_id}/reopen/revisions/{revision_id}/cancel',
+        json={'employee_id': employee_a, 'reason': '原工资复核完毕，取消重开'},
+    )
+    assert cancelled.status_code == 200, cancelled.text
+
+    permissions = ['payroll:read', 'payroll:calculate']
+    async with another_department_account(sample, employee_id=employee_a, permissions=permissions) as login:
+        specialist = await login()
+        hidden = await specialist.get(f'/api/v1/payroll/tasks/{main_id}/details')
+        assert hidden.status_code == 404, hidden.text
+        retaken = await trial(sample, [employee_a], client=specialist)
+        assert retaken.status_code == 200, retaken.text
+        separate_id = retaken.json()['task_id']
+        assert separate_id != main_id and retaken.json()['reused_task'] is False
+
+        verifying = await login()
+        reread = await verifying.get(f'/api/v1/payroll/tasks/{separate_id}/details')
+        assert reread.status_code == 200, reread.text
+        rows = reread.json()['items']
+        assert len(rows) == 1 and rows[0]['employee_id'] == employee_a
+
+        repeated = await trial(sample, [employee_a], client=verifying)
+        assert repeated.status_code == 200, repeated.text
+        assert repeated.json()['task_id'] == separate_id and repeated.json()['reused_task'] is True
+
+        async with sample.factory.begin() as db:
+            person = await db.get(Employee, employee_a)
+            unused = Employee(employee_no=uuid4().hex, name='未试算的同部门员工',
+                              hire_date=person.hire_date, department_id=person.department_id, status='active')
+            db.add(unused)
+            await db.flush()
+            unused_id = unused.id
+        try:
+            overlap_with_unused = await trial(sample, [employee_a, unused_id], client=verifying)
+            assert overlap_with_unused.status_code == 409, overlap_with_unused.text
+            assert overlap_with_unused.json()['code'] == 'PAYROLL_TRIAL_SCOPE_OVERLAP'
+        finally:
+            async with sample.factory.begin() as db:
+                await db.execute(delete(Employee).where(Employee.id == unused_id))
+
+    after_retrial = await read_payroll(sample, with_main)
+    overlapping = await trial(sample, with_main)
+    assert overlapping.status_code == 409, overlapping.text
+    assert overlapping.json()['code'] == 'PAYROLL_TRIAL_SCOPE_OVERLAP'
+    assert await read_payroll(sample, with_main) == after_retrial
+
+    tasks, details, starts, ledger = after_retrial
+    assert [row for row in tasks if row.id != separate_id] == main_tasks_before
+    assert [row for row in details if row.task_id != separate_id] == main_details_before
+    assert {row.employee_id for row in starts if row.period == '2027-01'} == {employee_a, employee_b}
+    assert ledger == ledger_before
+    async with sample.factory() as db:
+        assert (await db.execute(item_query)).all() == main_items_before
+
+
+@pytest.mark.asyncio
+async def test_normal_mismatched_scope_still_refuses_to_make_a_second_batch(adjacent_payroll):
+    sample, employee_a, _, _ = adjacent_payroll
+    main = await trial(sample, [sample.eid])
+    assert main.status_code == 200, main.text
+    before = await read_payroll(sample, [sample.eid, employee_a])
+    refused = await trial(sample, [employee_a])
+    assert refused.status_code == 404, refused.text
+    assert '已有不同的员工范围' in refused.json()['message']
+    assert await read_payroll(sample, [sample.eid, employee_a]) == before
