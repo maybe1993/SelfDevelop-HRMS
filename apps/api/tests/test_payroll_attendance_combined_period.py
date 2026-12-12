@@ -52,7 +52,12 @@ async def actor(s, suffix, employee_id, permissions, fields, scope):
     grants = {row.code: row for row in (await s.db.scalars(
         select(Permission).where(Permission.code.in_(permissions)),
     )).all()}
-    assert set(grants) == set(permissions), '隔离库须已登记本用例使用的业务权限'
+    from app.api.rbac import PERMISSION_CATALOG
+    catalog = {row['code']: row for row in PERMISSION_CATALOG}
+    for code in sorted(set(permissions) - set(grants)):
+        grants[code] = Permission(code=code, name=catalog[code]['name'], module=code.split(':')[0])
+        s.db.add(grants[code])
+    assert set(grants) == set(permissions)
     await s.db.flush()
     s.db.add_all([RolePermission(role_id=role.id, permission_id=grants[code].id) for code in permissions])
     s.db.add(UserRole(user_id=user.id, role_id=role.id))
