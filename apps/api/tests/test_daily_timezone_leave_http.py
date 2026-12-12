@@ -128,7 +128,7 @@ async def leave_state(s):
     (date(2026,7,15),'-04:00','-04:00','full',0,480,False),
     (date(2026,7,15),'-04:00','-04:00','single',0,120,True),
 ])
-async def test_real_approved_leave_crosses_clock_change_and_preserves_sources(timezone_leave, day, offset, next_offset, mode, minutes, leave_minutes, missing):
+async def test_real_approved_leave_crosses_clock_change_and_preserves_sources(timezone_leave, accounts, day, offset, next_offset, mode, minutes, leave_minutes, missing):
     s = timezone_leave
     tomorrow = day + timedelta(days=1)
     punches = [('punch_in',f'{day}T22:00:00{offset}'), ('punch_out',f'{tomorrow}T06:00:00{next_offset}')]
@@ -160,6 +160,20 @@ async def test_real_approved_leave_crosses_clock_change_and_preserves_sources(ti
         assert result['is_missing_punch'] is missing and not result['is_absent']
         assert result['late_minutes'] == result['early_leave_minutes'] == 0
         assert result['workday_ot_minutes'] == result['restday_ot_minutes'] == result['holiday_ot_minutes'] == 0
+
+    path = f"/api/v1/attendance/records/{result['id']}/detail"
+    raw = result['normal_time_basis']
+    assert raw['approved_leave_utc_intervals'] and raw['approved_leave_basis']
+    limited = await s.leave_owner.get(path)
+    assert limited.status_code == 200 and limited.json()['leaves'] == []
+    assert limited.json()['record']['normal_time_basis'] == {k: raw[k] for k in (
+        'policy', 'attendance_source', 'local_timezone', 'standard_minutes', 'actual_minutes')}
+    observer, logged = await accounts.login(is_admin=True)
+    assert logged.status_code == 200
+    detail = await observer.get(path)
+    assert detail.status_code == 200 and detail.json()['record']['normal_time_basis'] == raw
+    assert detail.json()['leaves']
+    assert await leave_state(s) == after
 
 
 @pytest.mark.asyncio

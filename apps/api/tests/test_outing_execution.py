@@ -47,6 +47,12 @@ async def test_fixed_version_daily_basis_keeps_old_fields_and_self_only(executio
  own=await s.client.get('/api/v1/my/attendance/summary?period=2026-11');assert own.status_code==200 and own.json()['days'][0]['outing_minutes']==90,own.text
  assert 'outing_basis' not in own.json()['days'][0] and own.json()['summary']['worked_days']==0
  before=deepcopy(d.outing_basis);r=await s.erecalc();assert r.status_code==200 and (await daily(s)).outing_basis==before
+ s.set_scope('company', permissions=frozenset({'attendance:read'}))
+ limited=await s.client.get(f'/api/v1/attendance/records/{d.id}/detail')
+ assert limited.status_code==200 and limited.json()['leaves']==[]
+ shown=limited.json()['record']['outing_basis']
+ assert shown['coverage']=={'deducted_leave_minutes':60} and shown['calculation']['trial_minutes']==90
+ assert (await daily(s)).outing_basis==before
 
 @pytest.mark.asyncio
 async def test_pause_no_fallback_and_restore_changes_event(execution):

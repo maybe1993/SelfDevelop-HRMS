@@ -260,10 +260,47 @@ async def test_public_and_enabled_exemption_merge_without_changing_leave(public_
     await enabled(s);good(await s.precalc());r=(await rows(s))[0]
     assert r.public_result['actual_minutes']==expected and r.public_result['leave_minutes']==deducted
     assert r.leave_minutes==60 and r.exempt_result is not None
+    path = f'/api/v1/attendance/records/{r.id}/detail'
+    full_basis = deepcopy(r.public_basis)
+    original_exemption = deepcopy(r.exempt_basis)
+    coverage = full_basis['day']['coverage']
+    assert coverage['intervals']['exempt_leave' if keys else 'deducted_leave']
+    s.set_scope('company', permissions=frozenset({'attendance:read'}))
+    limited = good(await s.client.get(path))
+    assert limited['leaves'] == [] and limited['record']['leave_minutes'] == 60
+    assert limited['record']['exempt_basis'] is None
+    assert limited['record']['public_basis'] == {
+        'execution_name': full_basis['execution_name'], 'execution_version_id': full_basis['execution_version_id'],
+        'day': {'coverage': {key: coverage[key] for key in ('public_minutes', 'punch_public_overlap_minutes')}},
+    }
+    s.set_scope('company', permissions=frozenset({'attendance:read', 'leave:read'}))
+    authorized = good(await s.client.get(path))
+    assert authorized['leaves'] and authorized['record']['public_basis'] == full_basis
+    assert authorized['record']['exempt_basis'] == original_exemption
+    assert (await rows(s))[0].public_basis == full_basis
     leaves=(await s.db.scalars(select(LeaveRecord).execution_options(populate_existing=True))).all()
     usages=(await s.db.scalars(select(LeaveUsage).execution_options(populate_existing=True))).all()
     after=[[{c.name:getattr(r,c.name) for c in r.__table__.columns} for r in data] for data in [leaves,usages]]
     assert before==after
+
+
+@pytest.mark.asyncio
+async def test_public_hours_overlapping_approved_leave_return_totals_only(public_calc):
+    s = public_calc
+    await s.approved(start_time='13:00', end_time='16:00')
+    await s.approved('leave', start_time='14:00', end_time='15:00', days='.125')
+    await enabled(s)
+    good(await s.precalc())
+    row = (await rows(s))[0]
+    original = deepcopy(row.public_basis)
+    assert original['day']['coverage']['intervals']['deducted_leave'] == [[840, 900]]
+    s.set_scope('company', permissions=frozenset({'attendance:read'}))
+    data = good(await s.client.get(f'/api/v1/attendance/records/{row.id}/detail'))
+    assert data['leaves'] == []
+    assert data['record']['public_basis']['day'] == {
+        'coverage': {'public_minutes': 120, 'punch_public_overlap_minutes': 0}}
+    assert data['record']['attendance_result']['actual_minutes'] == 120
+    assert (await rows(s))[0].public_basis == original
 
 
 @pytest.mark.asyncio
