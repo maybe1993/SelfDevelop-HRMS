@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "scope": "ISOLATED_UPGRADE_OF_EXISTING_0091_BACKUP",
+  "date": "2026-12-12",
+  "source_revision": "ccb328a1fb6c70d1dd04bdde34f07d6bdf85ded6",
+  "source_manifest_sha256": "ffdcb959e3575296b865278d14bed9662e2cc7c36b3307a415176437478f3664",
+  "source_schema": "0091_attendance_period_review",
+  "target_schema": "0109_sick_leave_payroll_review",
+  "server_job": "isolated-0091-to-0109-ccb328a1-r2",
+  "runner_exit": 0,
+  "terminal_sha256": "3cc5e3c64d50e467ef7564544eafd5d1d0a841f78dabcc9b2a6fce6bf5d7f1fd",
+  "migration_verification_sha256": "72c01595876d81f27959da4f98c472419edb7bdde395df1145f0e838ca327d59",
+  "cleanup_sha256": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+  "original_tables_including_schema_revision": 160,
+  "old_business_tables_unchanged_in_old_column_projection": 159,
+  "old_business_rows_unchanged_in_old_column_projection": 678,
+  "protected_rows_preserved": {
+    "locked_payroll_details": 3,
+    "payslips": 3,
+    "tax_ledger_rows": 3,
+    "roles": 3
+  },
+  "original_constraints_preserved": true,
+  "original_indexes_preserved": true,
+  "original_employee_scopes_preserved": true,
+  "backfilled_employee_months_in_0106": 6,
+  "new_tables_empty_across_0107_to_0109": 5,
+  "actual_role_sign_in_verified_in_this_rehearsal": false,
+  "temporary_resources_cleaned": true,
+  "changes_to_production": false,
+  "previous_attempt": {
+    "status": "FAIL",
+    "server_job": "isolated-0091-to-0109-ccb328a1-r1",
+    "runner_exit": 1,
+    "target_schema_reached": true,
+    "terminal_sha256": "e0a929564f8f1d5bbcbd27274c84cfa7c998a4e99f87a19f3baab493e00171f6",
+    "temporary_resources_cleaned": true,
+    "failure_explanation": "已升级到 0109。读回 ck_payroll_month_start_valid_period 时，PostgreSQL 在约束表达式中显示的双引号导致核对误判。复验仅调整检查脚本对双引号显示差异的处理，源镜像保持。"
+  },
+  "scope_limit": "仅核对留存 0091 正式库备份恢复后的独立副本。实际角色登录、同版 Safari 和正式发布另行取证。"
+}

@@ -18,11 +18,26 @@
   "source_unchanged": true,
   "temporary_resources_cleaned": true,
   "empty_database_migration": [
+    "0107_sick_leave_pay",
     "0108_payroll_reopen_revision",
-    "0109_sick_leave_payroll_review",
-    "0108_payroll_reopen_revision",
+    "0107_sick_leave_pay",
     "0109_sick_leave_payroll_review"
   ],
+  "empty_database_migration_evidence": {
+    "original_reported_path": [
+      "0108_payroll_reopen_revision",
+      "0109_sick_leave_payroll_review",
+      "0108_payroll_reopen_revision",
+      "0109_sick_leave_payroll_review"
+    ],
+    "executed_commands": [
+      "alembic upgrade 0107_sick_leave_pay",
+      "alembic upgrade 0108_payroll_reopen_revision",
+      "alembic downgrade 0107_sick_leave_pay",
+      "alembic upgrade head"
+    ],
+    "scope": "本版专项沿用的服务器 targeted.sh 实际覆盖 0107 升至 0108、从 0108 降回 0107，再升至 0109。原报告迁移路径名称保留在 original_reported_path，原服务器回执、日志及指纹沿用原件。此次专项未执行从 0109 降级到 0108。"
+  },
   "cases": [
     "同时发出两份实际锁定请求，只锁定一份并新增一次个税累计。另一份仍为草稿。用例未采集数据库等待链。",
     "移除或缩短已锁工资时段，或整份病假依据缺失但原工资仍有非零病假差额，重算和锁定均要求先核对。独立登录读回原草稿和保留的工资、税费。",

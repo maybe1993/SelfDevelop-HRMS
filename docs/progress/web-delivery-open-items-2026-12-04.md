@@ -11,7 +11,8 @@
 | PAY-01、PAY-02 | 独立开发分支已有病假基数、工龄和地区分档。两种服务器设置各通过 7 项，其中 4 项检查病假配置。记录员工每个工资月是否已开始试算的独立检查两种设置各 18 项通过。Astra 已逐项复核两批证据。 [病假配置回执](../testing/payroll-demo-reconciliation/payroll-sick-config-c7d20bec.json) · [试算记录回执](../testing/payroll-demo-reconciliation/payroll-month-start-5e94ff27.json) · 新增病假差额、按发生日取社保参保地和只读重开资格，两种设置各通过 38 项，包含已有社保对工资的回归。 [服务器回执](../testing/payroll-demo-reconciliation/payroll-sick-and-reopen-45e2ea72.json) | 接入正常算薪、重开及重新锁定，核对角色、旧资料、原工资条和付款差额。 |
 | PAY-01、PAY-02、SEC-01 | 工资设置新增地区规则和员工核定。后台同版两种设置各通过 43 项，网页 3 份检查共 49 项。另一个版本核对病假发生日、参保地及差额依据，两种设置各通过 16 项。等待中撤掉核定或金额权限，另两种设置各通过 5 项，管理员重新登录确认原记录保持。 [同版前后台](../testing/payroll-demo-reconciliation/payroll-sick-attendance-and-revision-bd8fc023.json) · [工资依据](../testing/payroll-demo-reconciliation/payroll-sick-source-basis-42014a8e.json) · [等待中撤权](../testing/payroll-demo-reconciliation/payroll-sick-waiting-role-baab245a.json) · 回执不完整时的误报已修正并单独通过 5 项。 [网页复验](../testing/payroll-demo-reconciliation/payroll-sick-save-confirmation-bafefa58.json) | 继续将病假差额接到正常工资试算及锁定。工资修订档案目前只登记待核对，需实现重算与款项核对。按同版补 Safari 和发布证据。 |
 | UX-01、UAT-03 | 最新候选 13 份网页文件共 85 项服务器专项通过，涉及登录、申请、花名册、合同、社保、工资和审批提示。 [网页专项](../testing/plain-language/desktop-u6-web-a7a69108.json) | 50 条样本的 Safari 实测及整套网页验收待收齐。 |
-| UAT-02、UAT-04 | 最新候选的两个并发测试档位已准备。整套候选 ccb328a1 的三份专项均已通过，当前等待此前整套作业结束后启动。两档人数验收仍需实测。 [20 人和 200 人测试准备](../testing/portal-capacity-latency/baseline-a7a69108-staged.json) | 记录最新版实际完成结果，继续 Safari、正式发布和业务签认。 |
+| UAT-02、UAT-04 | 候选 `ccb328a1` 的三份专项均已通过，服务器整套检查 `combined-ccb328a1-r1` 已启动（`STARTED`，PID `4186357`），待收终态。暂停期间旧 `a7a69108` 排队作业过期，未启动，已由本版替代。 [20 人和 200 人测试准备](../testing/portal-capacity-latency/baseline-a7a69108-staged.json) | 两档并发仍需实测。同版 Safari、正式发布和业务签认待核对。 |
+| OPS-01、OPS-04 | 留存的 0091 正式库备份在独立副本中升级到 0109，复验退出 0。原 160 张表（含 1 张迁移标记表）中，159 张业务表的 678 条记录按原字段核对一致，含锁定工资明细、工资条、个税和角色各 3 条。0106 回填 6 条人员月份，0107 至 0109 新建的 5 张表为空。原约束、索引和人员范围已核对，临时资源已清理。首轮已升级，但核对约束表达式时因 PostgreSQL 的双引号显示差异误判而退出 1，保留原终态。 [隔离升级回执](../testing/server-candidate-check/0091-to-0109-ccb328a1.json) | 实际角色登录、Safari 和正式发布另行核对。 |
 
 ## 12 月 11 日新增检查记录
 
@@ -33,7 +34,7 @@
 
 - 当前后端候选两种设置各通过 19 项普通角色检查。已核对的 437 个登记入口与实际角色用例分别记录。 [角色专项](../testing/permissions/current-role-checks-2032d8e1.json) · [入口清单](../testing/permissions/current-api-route-inventory-2032d8e1.json)
 - 个人宽限和三次迟到的演示试算在两种后台设置下各通过 13 项。更改异常宽限后，三次实际迟到时长记录及原试算金额保持。另核对了部门权限、撤权后的独立登录和已有锁定工资。 [服务器回执](../testing/payroll-demo-reconciliation/pay-g03-and-punch-tolerance-2032d8e1.json)
-- 前版两组完整后台测试各通过 4,584 项。旧版整套作业还在收尾，新候选已在服务器排队，等待相关专项和已有完整任务。 [原资源调整](../testing/server-candidate-check/older-full-916fe008-resource-adjustment-20261211.json) · [两组后台结果](../testing/server-candidate-check/916fe008-backend-two-settings-20261212.json)
+- 前版 `combined-916fe008-r1` 的两组完整后台测试各通过 4,584 项，网页 138 份文件共通过 1,128 项。发布脚本的 `web-runtime-probe` 阶段失败，整套作业退出 1，清理通过，原终态保留为 `FAIL`（SHA-256 `f5e9aa840f556e15b8445aeb19c66d64d72741a49f05f30eebe8f508217d5f03`）。同源旧镜像已有改进探测的独立复验回执。 [原资源调整](../testing/server-candidate-check/older-full-916fe008-resource-adjustment-20261211.json) · [两组后台结果](../testing/server-candidate-check/916fe008-backend-two-settings-20261212.json) · [旧镜像独立复验](../testing/server-candidate-check/web-full-916fe008-20261211.json)
 - 0105 的 Safari 合成脚本已在服务器核验，尚未启动测试站。主分支和交付开发分支的可追溯历史未发现指定凭据特征。 [Safari 准备](../testing/server-candidate-check/safari-0105-staged-68930b38.json) · [Git 核对范围](../testing/server-candidate-check/git-credential-pattern-history-20261211.json)
 
 ## 网页提示与新确认的工资规则
