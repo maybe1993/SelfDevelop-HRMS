@@ -1474,8 +1474,8 @@
       "test_sick_leave_payroll_role_scope.py",
       "test_training_learning_real_role.py"
     ],
-    "status": "RUNNING",
-    "runner_exit": null,
+    "status": "PASS",
+    "runner_exit": 0,
     "initial_mode": {
       "tests_passed": 352,
       "operations_total": 453,
@@ -2036,5 +2036,159 @@
       "not_all_roles_verified": true
     },
     "independent_review": "PASS。G03 三次迟到的应发和个人宽限，G22 两种折算及只锁定排班天数方案。原失败保留。未核对公司实际扣款公式、两方案完整税后实发或全部权限。"
+  },
+  "role_result_57": {
+    "revision": "57c164bada598a0f62d0f632d3ece7d55bba0adc",
+    "job": "roles-business-57c164ba-api-r1",
+    "source_manifest_sha256": "fbc259506aa926ac31524a3a03f5706b7426dcc633f19e00518e1591a752d07e",
+    "audit_sha256": "a5a8dcf576d1828511c1162a324a95300f50b9b09147767dff9d8c87ba85c60a",
+    "report_sha256": "240a608cd4d12143cc4a6a8b661febaa8d8426a4860e9a843c272a4a6a7983b4",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      352,
+      352
+    ],
+    "files": [
+      "test_account_rule_roles.py",
+      "test_attendance_catalog_warning_read_roles.py",
+      "test_attendance_core_read_roles.py",
+      "test_attendance_named_read_roles.py",
+      "test_attendance_role_readback.py",
+      "test_attendance_setting_read_roles.py",
+      "test_contract_directory_read_real_role.py",
+      "test_contract_reminder_role_actions.py",
+      "test_financial_read_real_role_matrix.py",
+      "test_last_thirteen_settings_roles.py",
+      "test_normal_role_attendance_actions.py",
+      "test_normal_role_business_actions.py",
+      "test_normal_role_financial_operations.py",
+      "test_normal_role_inbox_transfer.py",
+      "test_normal_role_previews.py",
+      "test_normal_role_staff_operations.py",
+      "test_overtime_rule_management_role.py",
+      "test_payroll_attendance_combined_period.py",
+      "test_payroll_dst_real_role.py",
+      "test_rbac_read_real_role_matrix.py",
+      "test_read_role_scope_matrix.py",
+      "test_role_system.py",
+      "test_schedule_hours_real_role.py",
+      "test_sick_leave_payroll_role_scope.py",
+      "test_training_learning_real_role.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1231,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "8d104b2a293da3593e43b8c3293753638e4ee4ddca0da1c0671e40b054bb9b8c",
+    "role_observations": {
+      "each_mode": [
+        {
+          "entries": 453,
+          "any_observation": 302,
+          "counts": {
+            "role_accepted": 289,
+            "role_forbidden": 105,
+            "role_not_found": 58,
+            "super_accepted": 117,
+            "super_not_found": 2,
+            "unconfirmed_accepted": 27,
+            "unconfirmed_unauthenticated": 16,
+            "unconfirmed_forbidden": 22,
+            "unconfirmed_not_found": 7,
+            "role_conflict": 5
+          },
+          "role_success_and_denial": 105
+        },
+        {
+          "entries": 453,
+          "any_observation": 302,
+          "counts": {
+            "role_accepted": 289,
+            "role_forbidden": 105,
+            "role_not_found": 58,
+            "super_accepted": 117,
+            "super_not_found": 2,
+            "unconfirmed_accepted": 27,
+            "unconfirmed_unauthenticated": 16,
+            "unconfirmed_forbidden": 22,
+            "unconfirmed_not_found": 7,
+            "role_conflict": 5
+          },
+          "role_success_and_denial": 105
+        }
+      ],
+      "different_classification_count": 0,
+      "not_all_roles_verified": true
+    },
+    "independent_review": "PASS。两组各352项，453个入口的分类一致。289个入口有普通角色成功办理，其中105个也观察到拒绝。不能判为全部权限核验通过。"
+  },
+  "g02_and_retry": {
+    "revision": "995a4181d5882f8692fae1b12152a3f802e7c860",
+    "job": "verified-history-995a4181-api-r1",
+    "source_manifest_sha256": "9252b3b50347f68e044328c5319fd5f322424e073ae08ca9a58d702a9433ec11",
+    "audit_sha256": "c90b8a7c8e26a7f04699e2a8977761efb279f309631b7eecc5b60d7eb2f63fd0",
+    "report_sha256": "4597b99c7ee06dbb7af7819e10281d64e49a544669d80ef5224f4bab7fa1e296",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      18,
+      18
+    ],
+    "files": [
+      "test_payroll_golden_two_day_absence.py",
+      "test_pay_g15_missing_contribution.py",
+      "test_payroll_trial_repetition.py",
+      "test_payroll_transactions.py",
+      "test_insurance_payroll_months.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1239,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "2469b8d56902feba7b275018b450b4a05dd260e95cff2c7ce5d3965c593a8aee",
+    "role_observations": {
+      "each_mode": [
+        {
+          "entries": 453,
+          "any_observation": 17,
+          "counts": {
+            "unconfirmed_accepted": 2,
+            "super_accepted": 13,
+            "role_accepted": 7,
+            "role_not_found": 1,
+            "super_not_found": 1,
+            "super_conflict": 1
+          },
+          "role_success_and_denial": 0
+        },
+        {
+          "entries": 453,
+          "any_observation": 17,
+          "counts": {
+            "unconfirmed_accepted": 2,
+            "super_accepted": 13,
+            "role_accepted": 7,
+            "role_not_found": 1,
+            "super_not_found": 1,
+            "super_conflict": 1
+          },
+          "role_success_and_denial": 0
+        }
+      ],
+      "different_classification_count": 0,
+      "not_all_roles_verified": true
+    },
+    "independent_review": "PASS。G02 两天扣一次，G15 参保区间结束后两项缺失拒绝，G16 两个登录同时重试，G17 两个管理员登录重复锁定只登记一次。未覆盖所有缴费政策缺失情形。"
   }
 }
