@@ -171,6 +171,19 @@ async def test_second_annual_relock_december_uses_only_latest_november_carry(ann
         [stored_november] = raw[AnnualPayrollRecord]
         assert (stored_november.detail_id, stored_november.carry_balance) == (original.id, 600)
         assert adopted['2026-11']['detail_id'] == second.id and (annual['paid'], annual['carry']) == (0, 800)
+        from tests.test_annual_opening_native_sources import read
+        from app.api.annual_opening_sources import _wage_message
+        inspected = await read(sample)
+        assert [w['detail_id'] for w in inspected['wages']] == [original.id, first.id, second.id]
+        assert not any(w['issues'] or w['can_select_for_opening'] or w['can_confirm_no_annual_income']
+                       for w in inspected['wages'])
+        old, prior, current = inspected['wages']
+        assert len(old['annual_adoptions']) == 1 and not prior['annual_adoptions'] and not current['annual_adoptions']
+        assert old['replaced_by'] == prior['replaced_by'] == second.id
+        assert prior['prior_annual_id'] == current['prior_annual_id'] == stored_november.id
+        assert '已沿用原单' in _wage_message(current)
+        assert await read_annual(sample) == (raw, adopted, annual)
+
 
         await pension_rate(sample, '.01')
         await december(sample)
