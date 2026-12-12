@@ -22,13 +22,14 @@ interface Detail {
 }
 interface Props {
   detailId: number; name: string; employeeNo: string; period: string; close: () => void; saved: () => void
+  refreshed?: () => void
 }
 
-export function PayrollAdjustmentDialog({ detailId, name, employeeNo, period, close, saved }: Props) {
+export function PayrollAdjustmentDialog({ detailId, name, employeeNo, period, close, saved, refreshed }: Props) {
   const access = useRoleAccess(), alive = useCurrentPage()
   const allowed = access.can('payroll:read') && access.can('payroll:adjust') && access.canView('payroll:view_amount', 'payroll')
   const [detail, setDetail] = useState<Detail>(), [error, setError] = useState<unknown>()
-  const [attempt, setAttempt] = useState(0), [busy, setBusy] = useState(false)
+  const [retry, setRetry] = useState<{ onSuccess?: () => void }>(), [busy, setBusy] = useState(false)
   const [type, setType] = useState('supplement'), [amount, setAmount] = useState(''), [reason, setReason] = useState('')
   const sending = useRef(false)
   useEffect(() => {
@@ -36,7 +37,7 @@ export function PayrollAdjustmentDialog({ detailId, name, employeeNo, period, cl
     setDetail(undefined); setError(undefined)
     if (!allowed) { setAmount(''); setReason(''); setType('supplement'); return }
     api.get<Detail>(`/v1/payroll/details/${detailId}`).then(result => {
-      if (!active) return
+      if (!active || !alive()) return
       if (result.id !== detailId || result.period !== period || !['locked', 'adjusted'].includes(result.status)
           || result.amounts_hidden || typeof result.final_net_pay !== 'string' || !/^-?\d+(\.\d+)?$/.test(result.final_net_pay) || !Array.isArray(result.adjustments)
           || new Set(result.adjustments.map(row => row.id)).size !== result.adjustments.length
@@ -45,9 +46,10 @@ export function PayrollAdjustmentDialog({ detailId, name, employeeNo, period, cl
         throw new ApiError(200, { code: 'INCOMPLETE_RESPONSE', message: '这份工资的调整记录未读完整，请重新核对。' })
       }
       setDetail(result)
-    }).catch(e => { if (active) setError(e) })
+      retry?.onSuccess?.()
+    }).catch(e => { if (active && alive()) setError(e) })
     return () => { active = false }
-  }, [allowed, detailId, period, attempt])
+  }, [alive, allowed, detailId, period, retry])
   const valid = /^\d{1,12}(\.\d{1,2})?$/.test(amount) && /[1-9]/.test(amount) && !!reason.trim()
   async function save() {
     if (!allowed || !detail || !valid || sending.current) return
@@ -82,7 +84,7 @@ export function PayrollAdjustmentDialog({ detailId, name, employeeNo, period, cl
       loading={busy} disabled={!detail || !valid} onClick={() => void save()}>确认登记</Button></Space>}>
     {error ? <Space direction="vertical">
         <ErrorState title="请核对工资调整记录" error={error} />
-        <Button onClick={() => setAttempt(n => n + 1)}>查看最新调整记录</Button>
+        <Button onClick={() => setRetry({ onSuccess: refreshed })}>查看最新调整记录</Button>
       </Space> : !detail ? <p>正在读取原工资和调整记录…</p> :
       <Space direction="vertical" style={{width: '100%'}}>
         <Alert type="info" message={`目前实发合计 ${detail.final_net_pay} 元`}

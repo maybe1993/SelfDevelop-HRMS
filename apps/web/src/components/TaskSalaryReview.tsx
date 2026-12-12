@@ -91,6 +91,7 @@ export default function TaskSalaryReview({ task, refreshTotals }: { task: { id: 
     await load(page, true)
   }
   function close() { serial.current++; setRecipient(null); setAdjusting(null); setReopening(null); setSickLeaveRow(null); setNotice(null); token.current = ''; setOpen(false); setRows([]); setTotal(0); setError(null) }
+  function refreshAfterAdjustment() { void load(page, true); refreshTotals?.() }
   const amount = (v: string) => visible ? v : '***'
   return <>
     <Button type="link" size="small" onClick={() => void load(1, true)}>核对工资明细</Button>
@@ -151,7 +152,11 @@ export default function TaskSalaryReview({ task, refreshTotals }: { task: { id: 
       close={() => setReopening(null)} />}
     {open && mayAdjust && adjusting && <PayrollAdjustmentDialog key={adjusting.id} detailId={adjusting.id}
       name={adjusting.employee_name} employeeNo={adjusting.employee_no} period={task.period}
-      close={() => setAdjusting(null)} saved={() => { setAdjusting(null); setNotice({type: 'success', text: '工资调整已登记，请核对调整后的实发金额。'}); void load(page, true); refreshTotals?.() }} />}
+      close={() => setAdjusting(null)} refreshed={refreshAfterAdjustment} saved={() => {
+        setAdjusting(null)
+        setNotice({ type: 'success', text: '工资调整已登记，请核对调整后的实发金额。' })
+        refreshAfterAdjustment()
+      }} />}
     <Modal title="确认发放此人工资条？" open={open && mayIssue && !!recipient} onCancel={() => setRecipient(null)}
       okText="确认发放" cancelText="取消" onOk={() => void issue()} confirmLoading={sending}
       cancelButtonProps={{ disabled: sending }} closable={!sending} keyboard={!sending} maskClosable={!sending}>
