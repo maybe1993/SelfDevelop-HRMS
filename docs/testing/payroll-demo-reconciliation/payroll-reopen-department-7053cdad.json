@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_REOPEN_DEPARTMENT_ROLES_CANCELLATION_AND_READ_ONLY_TAX_DIFFERENCE",
+  "source_revision": "7053cdad3469b17c3800933b7199696e983c7b08",
+  "source_manifest_sha256": "4627b982964b45169ca5b751cb419528c1cfbf06c8f091846fc72b63918bc65b",
+  "source_files": 1188,
+  "backend": {
+    "status": "PASS",
+    "server_job": "verified-reopen-request-7053cdad-api-r1",
+    "api_image": "sha256:c323ab4292b062d0556f74673e50fd0758496a295e33572329ce86401a611a28",
+    "tests_passed_by_setting": {
+      "development": 48,
+      "production": 48
+    },
+    "runner_exit": 0,
+    "api_targeted_exit": 0,
+    "verification_sha256": "985ebb6c59e7c3ed8c4d6d8b8495ee7d19558bdeb766a07e34e0df08dbcdf0f3",
+    "audit_sha256": "d46033bd222e86576abad26d08509e246435444928dafbecd6db6a2f645d4c6e",
+    "log_sha256": "8b9ce7fcedfb8f4b458b359d0e9869ab35337f3a2f28de9d0c712d3e8cae3486"
+  },
+  "web": {
+    "status": "PASS",
+    "server_job": "verified-reopen-request-7053cdad-web-r1",
+    "test_files": 5,
+    "tests_passed": 59,
+    "runner_exit": 0,
+    "web_targeted_exit": 0,
+    "verification_sha256": "bc5224abda0c77e2191b8af20a213c4d2b0fc8cb2a25722a63fa31635fb70b5c",
+    "audit_sha256": "9c21dedb61a84fe5180decd9b1097d4abe4c8cbd6990f4c5ea31e35bdcec2b49",
+    "log_sha256": "b1f5a87921b31bafeaeb9931418a6e262fefaed4dc0eb5e9ded6267d24febeaa"
+  },
+  "covered": [
+    "实际普通部门角色请求整批工资时返回 HTTP 404，按人办理时仅显示本部门员工的姓名和工号，可以登记及取消重开。",
+    "原工资条和个税台账已逐字段核对保持。",
+    "跨月税差只在内部读取核对。"
+  ],
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "status": "PASS",
+    "scope": "本版前后台专项。"
+  },
+  "next_trial": {
+    "source_revision": "8f9169fc",
+    "server_checks": "试算专项正在服务器运行，待收终态。"
+  },
+  "scope_limit": "实际发放、重新锁定、同版整套检查、Safari、正式发布和业务验收另行取证。"
+}

@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "scope": "ISOLATED_UPGRADE_OF_EXISTING_0091_BACKUP",
+  "source_revision": "7053cdad3469b17c3800933b7199696e983c7b08",
+  "source_manifest_sha256": "4627b982964b45169ca5b751cb419528c1cfbf06c8f091846fc72b63918bc65b",
+  "source_files": 1188,
+  "source_schema": "0091_attendance_period_review",
+  "target_schema": "0110_payroll_reopen_request",
+  "server_job": "isolated-0091-to-0110-7053cdad-r1",
+  "terminal_sha256": "d90a2509446328436f055edbdef242249f286c0ead51bf8669744ea73b863251",
+  "migration_verification_sha256": "42e691b2bf28c593d2c425bfa27f65f40336a81644699baedd8a534c7cbf43db",
+  "cleanup_sha256": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+  "old_business_tables_unchanged_in_old_column_projection": 159,
+  "old_business_rows_unchanged_in_old_column_projection": 678,
+  "protected_rows_preserved": {
+    "payroll_rows": 3,
+    "payslips": 3,
+    "tax_ledger_rows": 3,
+    "roles": 3
+  },
+  "backfilled_employee_months_in_0106": 6,
+  "automatically_added_role_grants_in_0110": 0,
+  "scope_limit": "使用留存的 0091 备份在独立副本中执行升级。实际角色登录、同版整套检查和正式发布另行取证。"
+}
