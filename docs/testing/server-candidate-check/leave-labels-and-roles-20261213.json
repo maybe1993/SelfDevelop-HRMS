@@ -1,0 +1,247 @@
+{
+  "version": {
+    "job": "combined-7d4cbc15-r1",
+    "sha": "79a05369245576c5b1f99454207fcc0db699e3618946337493db1a067926ee0e",
+    "manifest": "7f9b2812b149b9a98dd6f5b623f8b353c74d0e2e3b39a0ab425bc3b66f64ec85",
+    "count": 1268,
+    "revision": "7d4cbc151ba077e81241531991860ca7695475cf"
+  },
+  "status": "PARTIAL",
+  "supplemental": [
+    {
+      "status": "PASS",
+      "job": "annual-group-final-7d4cbc15-r1",
+      "revision": "7d4cbc151ba077e81241531991860ca7695475cf",
+      "source_manifest_sha256": "7f9b2812b149b9a98dd6f5b623f8b353c74d0e2e3b39a0ab425bc3b66f64ec85",
+      "api_image": "sha256:57baa2ac264d0ffccd690d38ad4392443d08aa2797e047b5f864fae81a8d0bee",
+      "test_sha256": "262bcb6e2662e1b98bbc1bcd80391c4100e4798e90de29593f70a1b5ec7fd29a",
+      "log_sha256": "570b61e3204b42650533e9522aa2774afd44fb5aa6074713b699e7a0545c0392",
+      "supplemental": true,
+      "files_preserved": true,
+      "script_sha256": "5a2710e65bb538c5f3610ac84d7e200f904cde5a993e673de45bfa6963a75152",
+      "report_sha256": "5601e6e22a34dee891c24d1e9b8c10bb2e10a0a848753075543f661074891538",
+      "tests_each_mode": [
+        2,
+        2
+      ],
+      "temporary_resources_cleaned": true,
+      "summary_sha256": "6f44e67914f6209a08db227a702b10457c960e0bd6a7ece76f99c37371f31b28",
+      "reads": []
+    },
+    {
+      "status": "PASS",
+      "job": "department-scope-transfer-7d4cbc15-r1",
+      "revision": "7d4cbc151ba077e81241531991860ca7695475cf",
+      "source_manifest_sha256": "7f9b2812b149b9a98dd6f5b623f8b353c74d0e2e3b39a0ab425bc3b66f64ec85",
+      "api_image": "sha256:57baa2ac264d0ffccd690d38ad4392443d08aa2797e047b5f864fae81a8d0bee",
+      "test_sha256": "fb3856e4fe13183f97ab842fa3e52babe2b433a30a55b423b8b57b6919f179c1",
+      "log_sha256": "2c5b254cd57aac2a93970deae78b983d1a5e5c65fd004fc4612fbb65a7697cca",
+      "supplemental": true,
+      "files_preserved": true,
+      "script_sha256": "a8e030961511196c9e1d463b9d3186804301f667689717589572744b7ff820ef",
+      "report_sha256": "6bb046b50ba81f61ad80a745ca709ece6fb20a15eb66b7ff7ff4c78189f43c92",
+      "tests_each_mode": [
+        6,
+        6
+      ],
+      "temporary_resources_cleaned": true,
+      "summary_sha256": "215ca4c8bf1d59442fd3f99534273e433cf6f62615f0bde37a74e14c91f0cca7",
+      "reads": [
+        "DEPARTMENT_RECHECK dept_custom none 200 200 200 200",
+        "DEPARTMENT_RECHECK dept_and_children none 200 200 200 200",
+        "DEPARTMENT_RECHECK dept_custom actor 200 200 200 200",
+        "DEPARTMENT_RECHECK dept_and_children actor 200 404 404 200",
+        "DEPARTMENT_RECHECK dept_custom target 200 404 404 200",
+        "DEPARTMENT_RECHECK dept_and_children target 200 404 404 200",
+        "DEPARTMENT_RECHECK dept_custom none 200 200 200 200",
+        "DEPARTMENT_RECHECK dept_and_children none 200 200 200 200",
+        "DEPARTMENT_RECHECK dept_custom actor 200 200 200 200",
+        "DEPARTMENT_RECHECK dept_and_children actor 200 404 404 200",
+        "DEPARTMENT_RECHECK dept_custom target 200 404 404 200",
+        "DEPARTMENT_RECHECK dept_and_children target 200 404 404 200"
+      ]
+    },
+    {
+      "status": "PASS",
+      "scope": "SAFARI_SEED_SERVER_REHEARSAL",
+      "api_image": "sha256:57baa2ac264d0ffccd690d38ad4392443d08aa2797e047b5f864fae81a8d0bee",
+      "source_revision": "7d4cbc151ba077e81241531991860ca7695475cf",
+      "manifest": "7f9b2812b149b9a98dd6f5b623f8b353c74d0e2e3b39a0ab425bc3b66f64ec85",
+      "web_or_safari_started": false,
+      "business_inputs_synthetic": true,
+      "case_stages": {
+        "attendance": {
+          "status": "PASS",
+          "script_sha256": "1a5a6f5512893348e6ffb6d230a6d3062f31fcc906debbf886754fb6d7c937f0"
+        }
+      },
+      "temporary_resources_cleaned": true,
+      "job": "safari-attendance-review-7d4cbc15-r2",
+      "runner_exit": 0,
+      "reports": {
+        "seed-rehearsal.json": "105247085e5eef1f0af181e87b3d9539f78e1f6af4f8ddc92b593ccc3bd28299",
+        "run.py": "ef06dc83033601b946a6e8226401929b59f0686d897a6682ab1ad3ddefd59488",
+        "seed.py": "1a5a6f5512893348e6ffb6d230a6d3062f31fcc906debbf886754fb6d7c937f0",
+        "scripts.tgz": "64ba4b7f9881737966c7d9e6abc8748e53d5092a03dc5063c8628920458beb86"
+      },
+      "synthetic": {
+        "status": "READY_FIXTURES",
+        "batch": "safari-7d4cbc15-0118-r2",
+        "period": "2026-09",
+        "locked_day": "2026-09-28",
+        "detail_day": "2026-09-30",
+        "credited_minutes": 120,
+        "daily_totals": {
+          "actual_minutes": 480,
+          "leave_minutes": 60,
+          "is_missing_punch": false,
+          "is_absent": false
+        },
+        "month_totals": {
+          "should_come_days": 3,
+          "actual_days": 3,
+          "absent_days": 0,
+          "missing_punch_days": 0
+        },
+        "revoke_then_restore": true,
+        "independent_admin_readback": true
+      }
+    },
+    {
+      "status": "PASS",
+      "scope": "SAFARI_SEED_SERVER_REHEARSAL",
+      "api_image": "sha256:57baa2ac264d0ffccd690d38ad4392443d08aa2797e047b5f864fae81a8d0bee",
+      "source_revision": "7d4cbc151ba077e81241531991860ca7695475cf",
+      "manifest": "7f9b2812b149b9a98dd6f5b623f8b353c74d0e2e3b39a0ab425bc3b66f64ec85",
+      "web_or_safari_started": false,
+      "business_inputs_synthetic": true,
+      "case_stages": {
+        "payroll": {
+          "status": "PASS",
+          "script_sha256": "6123f30eb818fa46709207ce51b3b27a576e303e16b16b54e0edc97d7b31024a"
+        }
+      },
+      "temporary_resources_cleaned": true,
+      "job": "safari-payroll-review-7d4cbc15-r1",
+      "runner_exit": 0,
+      "reports": {
+        "seed-rehearsal.json": "2582123c72b1fe602c23779ac4ea58ce168825d1eb427d83b66b4ca37e3a92ff",
+        "run.py": "d83dda24f99c1c4a6fcfeaee44b6c59687adaf20e0659b9debdf1a8a2b177415",
+        "seed.py": "6123f30eb818fa46709207ce51b3b27a576e303e16b16b54e0edc97d7b31024a",
+        "scripts.tgz": "87de39805cf759c2f35636a3b74e2fe8a671584ad1f5b1390c1d2f25a4e925e1"
+      },
+      "synthetic": {
+        "status": "READY_FIXTURES",
+        "batch": "safari-7d4cbc15-0118-r1",
+        "period": "2026-11",
+        "target_original": {
+          "detail_id": 1,
+          "gross": "100000.0000",
+          "tax": "6920.0000",
+          "net": "92480.0000"
+        },
+        "control_original": {
+          "detail_id": 2,
+          "gross": "80000.0000",
+          "tax": "4920.0000",
+          "net": "74480.0000"
+        },
+        "original_payslip_verified": true,
+        "scoped_payroll_verified": true,
+        "salary_independent_readback": true,
+        "employee_admin_details_rejected": true,
+        "read_only_reopen_rejected": true,
+        "reopen_revisions": 0,
+        "moved": "actor",
+        "waiting_response_denied": true,
+        "payroll_and_tax_unchanged": true
+      }
+    },
+    {
+      "status": "PASS",
+      "scope": "SAFARI_SEED_SERVER_REHEARSAL",
+      "api_image": "sha256:57baa2ac264d0ffccd690d38ad4392443d08aa2797e047b5f864fae81a8d0bee",
+      "source_revision": "7d4cbc151ba077e81241531991860ca7695475cf",
+      "manifest": "7f9b2812b149b9a98dd6f5b623f8b353c74d0e2e3b39a0ab425bc3b66f64ec85",
+      "web_or_safari_started": false,
+      "business_inputs_synthetic": true,
+      "case_stages": {
+        "payroll": {
+          "status": "PASS",
+          "script_sha256": "6123f30eb818fa46709207ce51b3b27a576e303e16b16b54e0edc97d7b31024a"
+        }
+      },
+      "temporary_resources_cleaned": true,
+      "job": "safari-payroll-review-7d4cbc15-r2",
+      "runner_exit": 0,
+      "reports": {
+        "seed-rehearsal.json": "2582123c72b1fe602c23779ac4ea58ce168825d1eb427d83b66b4ca37e3a92ff",
+        "run.py": "d8b457602cbd952f9d0f82ecb18477204e241bf4ea6f668871bd91d5c1434d64",
+        "seed.py": "6123f30eb818fa46709207ce51b3b27a576e303e16b16b54e0edc97d7b31024a",
+        "scripts.tgz": "a3c8f03b09b488b64223125a4493fd0f2fd21e1ee2a4940a9ea86bc2170eaf02"
+      },
+      "synthetic": {
+        "status": "READY_FIXTURES",
+        "batch": "safari-7d4cbc15-0118-r2",
+        "period": "2026-11",
+        "target_original": {
+          "detail_id": 1,
+          "gross": "100000.0000",
+          "tax": "6920.0000",
+          "net": "92480.0000"
+        },
+        "control_original": {
+          "detail_id": 2,
+          "gross": "80000.0000",
+          "tax": "4920.0000",
+          "net": "74480.0000"
+        },
+        "original_payslip_verified": true,
+        "scoped_payroll_verified": true,
+        "salary_independent_readback": true,
+        "employee_admin_details_rejected": true,
+        "read_only_reopen_rejected": true,
+        "reopen_revisions": 0,
+        "moved": "target",
+        "waiting_response_denied": true,
+        "payroll_and_tax_unchanged": true
+      }
+    }
+  ],
+  "capacity": {
+    "status": "STAGED_NOT_RUN",
+    "candidate": "combined-7d4cbc15-r1",
+    "expected_manifest": "7f9b2812b149b9a98dd6f5b623f8b353c74d0e2e3b39a0ab425bc3b66f64ec85",
+    "package_sha256": "287c2199554cd3651d7061fdf6dfd9221913b933cd3f46fb0acdbc9496538727",
+    "preparation": "uat02-7d4cbc15-prep-r1",
+    "verification": [
+      "hrms-portal-7d4cbc15-prep-r1.tar.gz: OK",
+      "tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'",
+      "tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'",
+      "tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'",
+      "tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'",
+      "tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'",
+      "tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'",
+      "tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'",
+      "tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'",
+      "tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'",
+      "tar: Ignoring unknown extended header keyword 'LIBARCHIVE.xattr.com.apple.provenance'",
+      "README.md: OK",
+      "drive.py: OK",
+      "fixture.py: OK",
+      "freeze-target.py: OK",
+      "run-baseline.py: OK",
+      "source-manifest.json: OK",
+      "source-review.json: OK",
+      "summarize.py: OK",
+      "target_config.py: OK",
+      "source-manifest.json: OK",
+      "8b57521014b6c90aecb7769c9f90b84ef9b3d914ee19dd3d366c7f6f51832400  SHA256SUMS",
+      "2026-12-12T20:16:28Z"
+    ]
+  },
+  "queued_after_targeted": {
+    "script_sha256": "9bca47b76568e2330437ea5e0db73b17a25911983b23c7c09c6680f1469c3c40",
+    "scope": "两项专项均通过后优先检查新版。会等正在运行的上一版结束，不会自动发布。"
+  }
+}
