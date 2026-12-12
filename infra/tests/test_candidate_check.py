@@ -204,3 +204,42 @@ while True:
     assert runner.interrupt_signal == signal.SIGINT
     with pytest.raises(candidate.CheckError, match='完整收尾'):
         candidate.verify_release(state, 'api', 'web')
+
+
+@pytest.mark.parametrize('missing', ['receipt', 'attempt_and_receipt', 'link', 'rollback', 'env'])
+def test_activation_requires_original_candidate_record_and_rollback_files(source_case, missing):
+    state, images, record = prepare_gate(source_case)
+    web = state / 'web-tests.json'
+    candidate.write_json(web, dict(json.loads(web.read_text()), tested_builder_image=images['tested_web_builder']))
+    record['report_sha256'][web.name] = candidate.digest(web)
+    receipt = state / 'candidate-run.json'
+    candidate.write_json(receipt, record)
+    (state / 'env.before').write_text('IMAGE_TAG=previous')
+    (state / 'rollback.json').write_text('{}')
+    candidate.verify_activation(state, images['api'], images['web'])
+    if missing in ('receipt', 'attempt_and_receipt', 'link'):
+        original = receipt.rename(state / 'elsewhere')
+        if missing == 'attempt_and_receipt':
+            (state / 'candidate-attempt').rename(state / 'archived')
+        if missing == 'link':
+            receipt.symlink_to(original)
+    else:
+        (state / ('env.before' if missing == 'env' else 'rollback.json')).unlink()
+    with pytest.raises(candidate.CheckError, match='收尾记录|回退资料'):
+        candidate.verify_activation(state, images['api'], images['web'])
+
+
+def test_legacy_activation_keeps_separate_reports_but_rejects_targeted_only(source_case):
+    state, images, _ = prepare_gate(source_case)
+    (state / 'candidate-run.json').unlink()
+    attempt = state / 'candidate-attempt'
+    (state / 'env.before').write_text('IMAGE_TAG=previous')
+    (state / 'rollback.json').write_text('{}')
+    with pytest.raises(candidate.CheckError, match='收尾记录'):
+        candidate.verify_activation(state, images['api'], images['web'])
+    attempt.rename(state / 'archived')
+    candidate.verify_activation(state, images['api'], images['web'])
+    report = state / 'api-tests.json'
+    candidate.write_json(report, dict(json.loads(report.read_text()), not_full_regression=True))
+    with pytest.raises(candidate.CheckError, match='专项检查'):
+        candidate.verify_activation(state, images['api'], images['web'])

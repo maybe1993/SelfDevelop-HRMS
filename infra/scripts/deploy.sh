@@ -171,18 +171,8 @@ case "${1:-}" in
     verify_source
     api_image=$(docker image inspect "hrms-api:$IMAGE_TAG" --format '{{.Id}}')
     web_image=$(docker image inspect "hrms-web:$IMAGE_TAG" --format '{{.Id}}')
-    python3 - "$state" "$api_image" "$web_image" <<'PYGATE'
-import json,pathlib,sys
-p=pathlib.Path(sys.argv[1])
-for name,image in [("api-audit.json",sys.argv[2]),("api-tests.json",sys.argv[2]),("web-audit.json",sys.argv[3]),("web-tests.json",sys.argv[3])]:
-    d=json.loads((p/name).read_text());assert d["status"]=="PASS" and d["image"]==image, "验证记录与发布镜像不一致："+name
-assert (p/"rollback.json").is_file() and (p/"env.before").is_file(), "缺少回退资料"
-PYGATE
-    # 新的一次性候选检查还须完整收尾；中断、部分通过和记录被改写均不能切换。
-    if [ -f "$state/candidate-run.json" ]; then
-      python3 infra/scripts/check-candidate.py verify-release --state "$state" \
-        --api-image "$api_image" --web-image "$web_image"
-    fi
+    # 先核对发布和回退资料，再改版本。收尾文件丢失的新候选仍按新规则检查。
+    python3 infra/scripts/check-candidate.py verify-release --for-activation --state "$state" --api-image "$api_image" --web-image "$web_image"
     on_failure() { local result=$?; trap - ERR; echo '切换失败，开始恢复旧发布。' >&2; rollback || echo '自动恢复失败，请检查服务器。' >&2; exit "$result"; }
     trap on_failure ERR
     python3 - "$IMAGE_TAG" <<'PYTAG'
