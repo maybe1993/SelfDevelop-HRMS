@@ -96,7 +96,49 @@ def validate_vitest(report):
             '网页检查文件尚未全部通过')
 
 
-def verify_activation(state, api_image, web_image):
+def verify_full_checks(reports, *, legacy=False):
+    api, web = reports['api-tests.json'], reports['web-tests.json']
+    require(api.get('modes') == ['development', 'production'] and api.get('migration') == 'head'
+            and all(api.get(key) is True for key in ('application_probes', 'payroll_basis', 'temporary_resources_cleaned')),
+            '请补齐后台两种设置、升级、工资和清理检查记录')
+    if legacy:
+        fields = ('frontend_full_tests', 'frontend_full_files', 'static_files_checked')
+        require(web.get('build_and_unit_tests') is True and web.get('full_suite_rerun') is True
+                and web.get('unhandled_errors') == 0, '旧版网页整套检查资料不足，请重新检查')
+    else:
+        fields = ('tests', 'test_files', 'artifact_files')
+        require(web.get('runtime_exit') == 0 and web.get('unhandled_errors') == 0
+                and all(web.get(key) is True for key in ('full_suite', 'artifacts_match', 'runtime_nginx_probe')),
+                '网页完整检查、运行结果或发布文件核对未通过')
+    require(all(type(web.get(key)) is int and web[key] > 0 for key in fields)
+            and web[fields[0]] >= web[fields[1]], '网页用例、文件或产物的数量不完整')
+
+
+def verify_rollback(state, current_env, inspect):
+    for name in ('env.before', 'rollback.json'):
+        target = state / name
+        require(target.is_file() and not target.is_symlink() and target.stat().st_size > 0, '缺少回退资料')
+    require(digest(state / 'env.before') == digest(current_env), '运行配置已变化，请重新备份再切换')
+    services = json.loads((state / 'rollback.json').read_text()).get('services')
+    require(isinstance(services, dict), '请补齐回退资料中的后台和网页版本')
+    for service in ('api', 'web'):
+        old = services.get(service, {}).get('image')
+        require(isinstance(old, str) and old and not old.startswith('-'), '缺少原版本的回退镜像')
+        image = inspect('image', '{{.Id}}', old)
+        require(re.fullmatch(r'sha256:[a-f0-9]{64}', image)
+                and image == inspect('container', '{{.Image}}', 'hrms-' + service + '-1'),
+                '回退资料与当前运行版本不符，请重新核对')
+
+
+def local_image_id(kind, fmt, name):
+    try:
+        return subprocess.check_output(['docker', kind, 'inspect', '--format', fmt, name],
+                                       text=True, stderr=subprocess.DEVNULL).strip()
+    except subprocess.CalledProcessError:
+        raise CheckError('无法核对原版本，请确认回退镜像和当前服务均可用') from None
+
+
+def verify_activation(state, api_image, web_image, *, current_env=Path('.env'), inspect=local_image_id):
     """新候选缺少收尾记录时不能按旧版发布。保留早期分步检查的资料格式。"""
     checked = {}
     for name in REPORTS:
@@ -106,11 +148,17 @@ def verify_activation(state, api_image, web_image):
         require(not report.get('not_full_regression') and report.get('full_suite', True) is True,
                 '专项检查不能作为整套发布依据：' + name)
         checked[name] = report
-    require((state / 'rollback.json').is_file() and (state / 'env.before').is_file(), '缺少回退资料')
+    verify_rollback(state, current_env, inspect)
     if (any(os.path.lexists(state / name) for name in ('candidate-run.json', 'candidate-attempt'))
             or 'tested_builder_image' in checked['web-tests.json']
             or 'runtime_nginx_probe' in checked['web-tests.json']):
         verify_release(state, api_image, web_image)
+    else:
+        verify_full_checks(checked, legacy=True)
+        manifest = digest(state / 'source-manifest.json')
+        for name, report in checked.items():
+            if name.endswith('-audit.json') or 'source_manifest_sha256' in report:
+                require(report.get('source_manifest_sha256') == manifest, '旧版验证报告与本次源码不符')
 
 
 def verify_release(state, api_image, web_image):
@@ -122,17 +170,22 @@ def verify_release(state, api_image, web_image):
     require(record.get('images', {}).get('api') == api_image and record.get('images', {}).get('web') == web_image,
             '候选检查与待启用镜像不同')
     require(digest(state / 'source-manifest.json') == record['source_manifest_sha256'], '候选源码清单已变化')
+    checked = {}
     for name in REPORTS:
         require(digest(state / name) == record.get('report_sha256', {}).get(name), '候选验证记录已变化：' + name)
         report = json.loads((state / name).read_text())
         require(report.get('status') == 'PASS' and report.get('image') == (api_image if name.startswith('api') else web_image),
                 '候选验证记录与镜像不一致：' + name)
         require(report.get('source_manifest_sha256') == record['source_manifest_sha256'], '候选记录来源不一致')
+        checked[name] = report
+    verify_full_checks(checked)
     artifact_path = state / 'candidate-attempt/web-artifacts.json'
     require(digest(artifact_path) == record.get('web_artifact_manifest_sha256'), '已测试网页产物清单已变化')
     artifact = json.loads(artifact_path.read_text())
     require(artifact.get('runtime_image') == web_image
             and artifact.get('tested_builder') == record['images'].get('tested_web_builder')
+            and checked['web-tests.json'].get('tested_builder_image') == artifact.get('tested_builder')
+            and checked['web-tests.json']['artifact_files'] == len(artifact.get('files', {}))
             and 'index.html' in artifact.get('files', {}) and len(artifact['files']) > 1,
             '已测试网页产物清单与候选镜像不一致')
 

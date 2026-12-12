@@ -154,7 +154,9 @@ it('换人后只显示新选员工，旧员工的迟到响应不能刷新当前�
   const batchReadsBefore = reads(tasksPath)
   const detailReadsBefore = reads(peoplePath)
 
-  fireEvent.click(first.getByRole('button', { name: '关闭' }))
+  const close = first.getByRole('button', { name: /^关\s*闭$/ })
+  expect(close).toBeEnabled()
+  fireEvent.click(close)
   const second = await openAdjustment(table, employeeB)
   expect(await second.findByText('乙的原调整')).toBeInTheDocument()
   await finish()
