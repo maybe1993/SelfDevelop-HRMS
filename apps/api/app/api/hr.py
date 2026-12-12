@@ -1004,9 +1004,17 @@ def _salary_profile_values(profile: SalaryProfile) -> dict:
     }
 
 
-def _salary_configuration_token(employee_id: int, profiles: list[SalaryProfile]) -> str:
+async def _last_rehire(db, employee_id):
+    return await db.scalar(select(LifecycleEvent).where(
+        LifecycleEvent.employee_id == employee_id, LifecycleEvent.action == 'rehire'
+    ).order_by(LifecycleEvent.id.desc()).limit(1))
+
+
+def _salary_configuration_token(employee_id: int, profiles: list[SalaryProfile], rehire=None) -> str:
     from app.core.config import get_settings
-    payload = json.dumps({"employee_id": employee_id, "profiles": [_salary_profile_values(p) for p in sorted(profiles, key=lambda p: p.id)]},
+    payload = json.dumps({"employee_id": employee_id,
+                          **({"rehire": [rehire.id, rehire.effective_date.isoformat()]} if rehire else {}),
+                          "profiles": [_salary_profile_values(p) for p in sorted(profiles, key=lambda p: p.id)]},
                          sort_keys=True, separators=(",", ":")).encode()
     # 内容被隐藏时也可返回版本凭据；使用密钥，避免凭公开摘要猜测工资金额。
     return hmac.new(get_settings().SECRET_KEY.encode(), payload, hashlib.sha256).hexdigest()
@@ -1027,7 +1035,7 @@ async def salary_profile_history(
     from app.services.field_visibility import payroll_management_view
     return payroll_management_view({
         "total": len(ordered), "employee_id": employee_id,
-        "configuration_token": _salary_configuration_token(employee_id, profiles),
+        "configuration_token": _salary_configuration_token(employee_id, profiles, await _last_rehire(db, employee_id)),
         "items": [_salary_profile_values(p) for p in ordered[(page - 1) * page_size:page * page_size]],
     }, principal)
 
@@ -1055,7 +1063,8 @@ async def upsert_salary_profile(
     await access.employee(db, employee_id)
     profiles = list((await db.scalars(select(SalaryProfile).where(
         SalaryProfile.employee_id == employee_id).order_by(SalaryProfile.id))).all())
-    current_token = _salary_configuration_token(employee_id, profiles)
+    rehire = await _last_rehire(db, employee_id)
+    current_token = _salary_configuration_token(employee_id, profiles, rehire)
     if not payload.expected_configuration_token or not hmac.compare_digest(
         payload.expected_configuration_token, current_token
     ):
@@ -1087,7 +1096,7 @@ async def upsert_salary_profile(
         "id": profile.id,
         "employee_id": employee_id,
         "effective_from": profile.effective_from.isoformat(),
-        "configuration_token": _salary_configuration_token(employee_id, [*profiles, profile]),
+        "configuration_token": _salary_configuration_token(employee_id, [*profiles, profile], rehire),
         "message": "薪资档案已保存（带生效日期，历史不被覆盖）",
     }
 

@@ -50,7 +50,7 @@ async def books_for(db, employee_id):
                     or event.request_key!=data.get('id')
                     or event.digest!=signed(event_values(event)) or event.request_key in requests):
                 raise AnnualPaymentError('年度收回处理历史无法完整核对，请联系HR检查')
-            expected_receipt = receipt_key(data.get('reference', '')) if data.get('action')=='receipt' else None
+            expected_receipt = receipt_key(data.get('reference', '')) if data.get('action') in ('receipt', 'prior_refund') else None
             if event.receipt_key!=expected_receipt or (expected_receipt and expected_receipt in receipts):
                 raise AnnualPaymentError('实际归还凭据无法核对或重复采用，请联系HR检查')
             if expected_receipt: receipts.add(expected_receipt)
@@ -115,15 +115,21 @@ async def preview_for(db, employee, year, *, include_zero=False):
 async def state_for(db, employee, year):
     rows, events, books = await books_for(db, employee.id)
     all_choices, source_token, ledger = await preview_for(db, employee, year,include_zero=True)
+    # 只按原工资归属区分任期。事后登记的还款日期不能改变原任期。
+    from app.services.annual_recovery_payroll import current_books
+    current_books((rows, events, books), ledger)
+    prior = {f'annual-record:{wage.id}': old['rows'][-1].period
+             for old in ledger['prior_terms'] for wage in old['rows']}
     choices=[c for c in all_choices if Decimal(c['source_overpayment'])>0]
     locked = list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee.id,
         PayrollDetail.status.in_(['locked','adjusted'])))).all())
     latest = max(locked) if locked else None
     token = signed(dict(employee_id=employee.id, year=year, source=source_token,
+        **({'prior':prior, 'rehire': ledger['rehire_event_id']} if ledger['rehire_event_id'] else {}),
         registrations=[dict(id=r.id,digest=r.digest) for r in rows],
         events=[dict(id=e.id,digest=e.digest) for e in events], latest_locked=latest,
         wage_history=ledger['previous'], ordinary_review_events=ledger['review_events']))
-    return dict(rows=rows, events=events, books=books, candidates=choices, source_token=source_token,
+    return dict(rows=rows, events=events, books=books, candidates=choices, source_token=source_token, prior=prior,
         configuration_token=token, latest_locked=latest, ledger=ledger, source_bases=all_choices)
 
 

@@ -1,11 +1,11 @@
 import { api, ApiError } from './client'
 export interface RecoveryCandidate { employee_id: number; year: number; source_id: string; original_period: string; annual_entitlement: string; annual_paid: string
   gross_overpayment: string; source_overpayment: string; source_revision: string; already_registered: boolean }
-export interface RecoveryEvent { id: string; action: 'receipt' | 'payroll_repayment' | 'cancel' | 'recheck' | 'payroll_refund'; basis?: Omit<RecoveryCandidate, 'already_registered'>; locked_through?: string; amount: string; period: string; reason: string; reference: string }
+export interface RecoveryEvent { id: string; action: 'receipt' | 'payroll_repayment' | 'cancel' | 'recheck' | 'payroll_refund' | 'prior_refund'; basis?: Omit<RecoveryCandidate, 'already_registered'>; locked_through?: string; amount: string; period: string; reason: string; reference: string }
 export interface RecoveryState { registration: Omit<RecoveryCandidate, 'already_registered'> & { id: string; receivable_amount: string; effective_period: string; locked_through: string; reason: string; verification_basis: string }
   format?: 'annual-recovery-recheck-v1'; assessment?: Omit<RecoveryState['registration'], 'id'>;
-  balance: { remaining: string; received: string; payroll_collected: string; cancelled: string; payroll_refunded?: string; refund_due?: string }; status: 'open' | 'settled' | 'cancelled' | 'refund_due'; version: number; events: RecoveryEvent[]; used_by_wages: string[] }
-export interface RecoveryBook { record_id: number; state: RecoveryState; source_changed: boolean; recheck_basis?: Omit<RecoveryCandidate, 'already_registered'> | null }
+  balance: { remaining: string; received: string; payroll_collected: string; cancelled: string; payroll_refunded?: string; manual_refunded?: string; refund_due?: string }; status: 'open' | 'settled' | 'cancelled' | 'refund_due'; version: number; events: RecoveryEvent[]; used_by_wages: string[] }
+export interface RecoveryBook { record_id: number; state: RecoveryState; source_changed: boolean; prior_period?: string | null; recheck_basis?: Omit<RecoveryCandidate, 'already_registered'> | null }
 export interface RecoveryResult { employee_id: number; year: number; configuration_token: string; amounts_hidden: boolean; can_manage: boolean
   candidates: RecoveryCandidate[]; books: RecoveryBook[]; latest_locked: string | null; payroll_integration: boolean }
 export const recoveryError = (message: string) => new ApiError(409, { code: 'ANNUAL_RECOVERY_CHANGED', message })
@@ -37,8 +37,14 @@ export async function loadRecoveries(employee: number, year: number): Promise<Re
       || !['open', 'settled', 'cancelled', 'refund_due'].includes(s.status) || !Array.isArray(s.events) || s.version !== s.events.length
       || !Array.isArray(s.used_by_wages) || s.used_by_wages.some(v => !text(v))
       || s.events.some(e => !e || typeof e !== 'object') || new Set(s.events.map(e => e.id)).size !== s.events.length || s.events.some(e => !text(e.id) || !money(e.amount) || !period(e.period)
-        || !['receipt', 'payroll_repayment', 'cancel', 'recheck', 'payroll_refund'].includes(e.action) || !text(e.reason) || typeof e.reference !== 'string'))
+        || !['receipt', 'payroll_repayment', 'cancel', 'recheck', 'payroll_refund', 'prior_refund'].includes(e.action) || !text(e.reason) || typeof e.reference !== 'string'))
       throw recoveryError('年度收回余额或处理历史未读完整，请重新读取。')
+    const priorRefunds = s.events.filter(e => e.action === 'prior_refund')
+    if ((book.prior_period != null && (!period(book.prior_period) || book.source_changed || book.recheck_basis !== null))
+      || (priorRefunds.length === 0 && s.balance.manual_refunded !== undefined)
+      || (priorRefunds.length > 0 && (!book.prior_period || !money(s.balance.manual_refunded) || s.balance.manual_refunded === '0.00'
+        || priorRefunds.some(e => e.amount === '0.00' || !text(e.reference) || e.reference.trim() === '***'))))
+      throw recoveryError('原任期或工资外退还记录未读完整，请重新读取。')
     const assessment = s.assessment
     const sameOrigin = (b: Omit<RecoveryCandidate, 'already_registered'>) => candidate(b, employee, year) && b.source_id === v.source_id && b.original_period === v.original_period
     if ((book.recheck_basis !== undefined && book.recheck_basis !== null && !sameOrigin(book.recheck_basis))

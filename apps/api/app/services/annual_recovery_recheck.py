@@ -50,6 +50,13 @@ def normalize_event(value, registration):
         return dict(id=old._text(value['id'],'重新核对编号',128),action=action,amount=format(amount,'.2f'),period=period,
             locked_through=through,reason=old._text(value['reason'],'重新核对原因',500),
             reference=old._text(value['reference'],'税款及个人缴费核对依据',500),basis=updated)
+    if action == 'prior_refund':
+        if set(value) != old.EVENT_FIELDS:
+            raise AnnualPaymentError('原任期退还记录不完整，请核对凭据。')
+        return dict(id=old._text(value['id'], '处理编号', 128), action=action,
+                    amount=format(old.money(value['amount'], '原任期实际退还金额', positive=True), '.2f'),
+                    period=old._period(value['period']), reason=old._text(value['reason'], '退还说明', 500),
+                    reference=old._text(value['reference'], '实际退还凭据', 200))
     if action=='payroll_refund':
         if set(value)!=old.EVENT_FIELDS:raise AnnualPaymentError('工资退还记录未读完整，请重新核对')
         return dict(id=old._text(value['id'],'退还处理编号',128),action=action,
@@ -60,7 +67,7 @@ def normalize_event(value, registration):
 
 def _recalculate(state):
     balance=state['balance'];entry=effective_registration(state)
-    held=Decimal(balance['received'])+Decimal(balance['payroll_collected'])-Decimal(balance['payroll_refunded'])
+    held=Decimal(balance['received'])+Decimal(balance['payroll_collected'])-Decimal(balance['payroll_refunded'])-Decimal(balance.get('manual_refunded', '0.00'))
     if held<0:raise AnnualPaymentError('工资累计退还超过原已收款，请核对历史')
     due=Decimal(entry['receivable_amount'])
     balance['remaining']=format(max(Decimal(0),due-held),'.2f')
@@ -82,7 +89,7 @@ def _apply(state,event):
         _recalculate(state)
     elif 'format' not in state:
         # 无重新核对记录时，旧结构及每项金额完整保留，不额外写入默认退款字段。
-        if event['action']=='payroll_refund':raise AnnualPaymentError('原登记尚无重新核定的待退金额，不能登记工资退还')
+        if event['action'] in ('payroll_refund', 'prior_refund'):raise AnnualPaymentError('原登记尚无重新核定的待退金额，不能登记退还')
         return old._apply(state,event)
     else:
         balance=state['balance'];amount=Decimal(event['amount']);action=event['action']
@@ -95,9 +102,10 @@ def _apply(state,event):
                 raise AnnualPaymentError('同一份工资依据已经用于本登记，不能重复收回或退还')
             if any(e['action']==action and e['reference']==event['reference'] for e in state['events']):
                 raise AnnualPaymentError('这份归还或工资依据已经采用，不能重复处理')
-            if action=='payroll_refund':
+            if action in ('payroll_refund', 'prior_refund'):
                 if amount>Decimal(balance['refund_due']):raise AnnualPaymentError('本期退还超过已核定待退金额，不能重复退还')
-                balance['payroll_refunded']=format(Decimal(balance['payroll_refunded'])+amount,'.2f')
+                field = 'manual_refunded' if action == 'prior_refund' else 'payroll_refunded'
+                balance[field] = format(Decimal(balance.get(field, '0.00')) + amount, '.2f')
             else:
                 if amount>Decimal(balance['remaining']):raise AnnualPaymentError('本次金额超过剩余待收款，不能重复收回')
                 field='received' if action=='receipt' else 'payroll_collected'
