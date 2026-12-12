@@ -196,6 +196,9 @@ async def test_trial_reports_later_locked_month_even_if_amounts_match(payroll_tr
 async def test_save_trial_rechecks_current_salary_and_retains_review_history(payroll_transactions):
     s = payroll_transactions
     original = await _lock(s, s.tids[0])
+    reviewer = await role_login(s, ['payroll:read', 'payroll:reopen', 'payroll:calculate'],
+                                {'payroll:view_amount': {'payroll': 'visible'}})
+    assert (await reviewer.get('/api/v1/auth/me')).json()['user_id'] == s.uid != s.aid
     base = f'/api/v1/payroll/tasks/{s.tids[0]}/reopen/revisions'
     selected = {'employee_id': s.eid}
     try:
@@ -243,7 +246,7 @@ async def test_save_trial_rechecks_current_salary_and_retains_review_history(pay
         first_receipt = {**selected, 'request_key': 'save-1'}
         previous = await s.a.get(saved_url, params=first_receipt)
         assert previous.status_code == 200 and previous.json() == first
-        unrelated_receipt = await s.b.get(saved_url, params=first_receipt)
+        unrelated_receipt = await reviewer.get(saved_url, params=first_receipt)
         assert unrelated_receipt.status_code == 200 and unrelated_receipt.json() is None
         key_changed = await s.a.post(save_url, json={**first_receipt, 'calculation_ref': second['calculation_ref']})
         assert key_changed.status_code == 409 and key_changed.json()['code'] == 'PAYROLL_REOPEN_TRIAL_REQUEST_CHANGED'

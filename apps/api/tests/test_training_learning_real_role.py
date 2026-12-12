@@ -1,17 +1,22 @@
 """在服务器用正常角色核对培训学习办理、计划设置及保存范围。"""
 from datetime import datetime, timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import delete, select
 
+from app.core.security import hash_password
+from app.core.session import invalidate_sessions_for_users
+from app.models.system import User, UserRole
 from app.models.training import TrainingEnrollment
 from app.models.training_learning import (
+    TrainingCertificate,
     TrainingCheckIn,
     TrainingLearningAssignment,
     TrainingLearningPlanPolicy,
     TrainingLearningRecord,
 )
-from app.services.training_learning import SHANGHAI
+from app.services.training_learning import SHANGHAI, business_date
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_training_learning import ok
 from tests.test_training_write_access import login_role, training_writer  # noqa: F401
@@ -182,3 +187,107 @@ async def test_only_company_training_writer_can_save_plan_learning_policy(traini
     finally:
         async with s.factory.begin() as db:
             await db.execute(delete(TrainingLearningPlanPolicy).where(TrainingLearningPlanPolicy.plan_id == s.plan))
+
+
+@pytest.mark.asyncio
+async def test_department_training_manager_cannot_review_own_learning_record(training_writer):
+    s = training_writer
+    own = f'/api/v1/my/training/learning/{s.entry}'
+    managed = f'/api/v1/training/enrollments/{s.entry}/learning'
+    policy_path = f'/api/v1/training/plans/{s.plan}/learning-policy'
+    permissions = ['portal:access', 'training:read', 'training:write']
+    reviewer_id = None
+
+    try:
+        ok(await s.admin.put(policy_path, json={
+            'certificate_enabled': True,
+            'certificate_requires_minutes': True,
+        }))
+        minutes = 20
+        configured = ok(await s.admin.put(managed, json={
+            'target_minutes': minutes,
+            'due_on': (business_date() + timedelta(days=1)).isoformat(),
+        }))
+        assignment = configured['assignment']
+
+        submitter = await login_role(s, permissions, 'dept')
+        submitter_identity = ok(await submitter.get('/api/v1/auth/me'))
+        assert (submitter_identity['user_id'], submitter_identity['employee_id']) == (s.uid, s.people[0])
+        assert not submitter_identity['is_super'] and set(submitter_identity['permissions']) == set(permissions)
+
+        reviewer_login = 'training-review-' + uuid4().hex
+        async with s.factory.begin() as db:
+            reviewer_user = User(username=reviewer_login, password_hash=hash_password(s.password),
+                employee_id=s.people[1], status='active', must_change_password=False)
+            db.add(reviewer_user)
+            await db.flush()
+            reviewer_id = reviewer_user.id
+            db.add(UserRole(user_id=reviewer_id, role_id=s.rid))
+
+        record = ok(await submitter.post(own + '/records', json={
+            'study_on': assignment['assigned_on'],
+            'minutes': 30,
+            'detail': '已完成课件练习',
+        }))
+        assert record['status'] == 'pending' and record['reported_minutes'] == 30
+        original_employee = ok(await submitter.get(own))
+        original_management = ok(await submitter.get(managed))
+        for initial in (original_employee, original_management):
+            assert initial['records'] == [record]
+            assert initial['progress']['effective_minutes'] == 0
+            assert initial['certificate'] is None
+
+        review_path = f"{managed}/records/{record['id']}/review"
+        review = {'effective_minutes': minutes, 'note': '按学习材料确认有效时间'}
+        denied = await submitter.post(review_path, json=review)
+        assert denied.status_code == 403, denied.text
+        assert denied.json()['message'] == '请由其他培训管理员复核这条学习记录。'
+
+        employee_reader, login = await s.login()
+        ok(login)
+        assert ok(await employee_reader.get(own)) == original_employee
+        reviewer = s.client()
+        ok(await reviewer.post('/api/v1/auth/login', json={'username': reviewer_login, 'password': s.password}))
+        reviewer.headers['X-CSRF-Token'] = reviewer.cookies['csrf_token']
+        reviewer_identity = ok(await reviewer.get('/api/v1/auth/me'))
+        assert (reviewer_identity['user_id'], reviewer_identity['employee_id']) == (reviewer_id, s.people[1])
+        assert not reviewer_identity['is_super'] and set(reviewer_identity['permissions']) == set(permissions)
+        assert ok(await reviewer.get(managed)) == original_management
+        async with s.factory() as db:
+            pending = await db.get(TrainingLearningRecord, record['id'])
+            assert (pending.submitted_by, pending.reviewed_by, pending.status) == (s.uid, None, 'pending')
+
+        confirmed = ok(await reviewer.post(review_path, json=review))
+        assert (confirmed['id'], confirmed['status'], confirmed['effective_minutes']) == (record['id'], 'confirmed', minutes)
+        employee_result = ok(await employee_reader.get(own))
+        management_result = ok(await reviewer.get(managed))
+        for result in (employee_result, management_result):
+            assert result['records'] == [confirmed]
+            assert result['progress']['effective_minutes'] == minutes
+            assert result['certificate']['effective_minutes'] == minutes
+        assert employee_result['certificate'] == management_result['certificate']
+        async with s.factory() as db:
+            stored = await db.get(TrainingLearningRecord, record['id'])
+            assert (stored.submitted_by, stored.reviewed_by, stored.review_note) == (
+                s.uid, reviewer_id, review['note'],
+            )
+            certificate = await db.scalar(select(TrainingCertificate).where(
+                TrainingCertificate.enrollment_id == s.entry,
+            ))
+            assert (certificate.triggering_user_id, certificate.issued_from, certificate.certificate_no) == (
+                reviewer_id, 'record_review', employee_result['certificate']['number'],
+            )
+    finally:
+        async with s.factory.begin() as db:
+            enrollment = TrainingLearningAssignment.enrollment_id == s.entry
+            await db.execute(delete(TrainingCertificate).where(TrainingCertificate.enrollment_id == s.entry))
+            await db.execute(delete(TrainingLearningRecord).where(TrainingLearningRecord.assignment_id.in_(
+                select(TrainingLearningAssignment.id).where(enrollment),
+            )))
+            await db.execute(delete(TrainingLearningAssignment).where(enrollment))
+            await db.execute(delete(TrainingLearningPlanPolicy).where(TrainingLearningPlanPolicy.plan_id == s.plan))
+            if reviewer_id is not None:
+                await db.execute(delete(UserRole).where(UserRole.user_id == reviewer_id))
+                await db.execute(delete(User).where(User.id == reviewer_id))
+        if reviewer_id is not None:
+            await invalidate_sessions_for_users(s.redis, [reviewer_id])
