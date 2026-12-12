@@ -2,12 +2,10 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.payroll import PayrollDetail, PayrollTask
+from app.models.payroll import PayrollDetail
 from app.services import payroll_reopen_tax as sealed
-from app.services.payroll_current_detail import current_payroll_detail
 from app.services.payroll_tax_settlement import BALANCES, digest
 
 
@@ -91,21 +89,13 @@ async def _project(db, original_detail_id, draft):
     original = await db.get(PayrollDetail, original_detail_id, populate_existing=True)
     replacement = _replacement_basis(draft, original)
     year = sealed._month(original.period).year
-    sealed_year_entries = await sealed.legacy_tax_year_entries(db, original.employee_id, year, checked.current_ledger)
+    sealed_year_entries = checked.generation_entries or await sealed.legacy_tax_year_entries(
+        db, original.employee_id, year, checked.current_ledger)
+    start = [entry['effective_detail_id'] for entry in sealed_year_entries].index(original_detail_id)
     rows = [original]
-    if checked.status == 'replay_required':
-        successors = await db.scalars(select(PayrollDetail).join(PayrollTask).where(
-            PayrollDetail.employee_id == original.employee_id,
-            PayrollDetail.period > original.period,
-            PayrollDetail.period <= f'{year:04d}-12',
-            PayrollDetail.period == PayrollTask.period,
-            current_payroll_detail(),
-            PayrollDetail.status.in_(sealed._LOCKED_DETAIL), PayrollTask.status == 'locked',
-        ).execution_options(populate_existing=True))
-        # 同月可有不同方案。封存的前置台账版本确定实际入账次序。
-        rows.extend(sorted(successors, key=lambda row: (row.period, row.tax_snapshot['ledger_before']['version'])))
-
-    balances = sealed._balances(original.tax_snapshot['opening'])
+    for entry in sealed_year_entries[start + 1:]:
+        rows.append(await db.get(PayrollDetail, entry['effective_detail_id'], populate_existing=True))
+    balances = sealed._balances(sealed_year_entries[start]['opening'])
     months = []
     for row in rows:
         inputs, policy = await sealed._sealed_tax_settings(db, row, sealed._month(row.period))

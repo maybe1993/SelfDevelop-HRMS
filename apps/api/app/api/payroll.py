@@ -1438,7 +1438,12 @@ async def lock_task(
 
     # 个税台账只在锁定时累加（P3/P4）——试算绝不写入。
     # 否则反复试算会让累计收入虚高，次月个税被多扣。
-    await _accumulate_tax_ledger(db, task, details)
+    try:
+        await _accumulate_tax_ledger(db, task, details)
+    except TaxSettlementError as exc:
+        await db.rollback()
+        from app.api.auth import ApiError
+        raise ApiError('PAYROLL_TAX_CHANGED', str(exc), status=409) from None
 
     for d in details:
         d.status = DETAIL_LOCKED

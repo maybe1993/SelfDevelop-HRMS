@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Index, String, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -18,9 +18,17 @@ class PayrollReopenRevision(Base):
         UniqueConstraint('replacement_detail_id', name='uq_payroll_reopen_replacement_detail'),
         UniqueConstraint('actor_user_id', 'request_key', name='uq_payroll_reopen_actor_request'),
         CheckConstraint('revision_no >= 2', name='revision_number'),
-        CheckConstraint("review_status IN ('pending_review', 'cancelled') AND replacement_detail_id IS NULL",
-                        name='registered_original_only'),
-        CheckConstraint("(review_status = 'pending_review' AND cancelled_at IS NULL AND cancel_reason IS NULL "
+        UniqueConstraint('locked_by_user_id', 'lock_request_key', name='uq_payroll_relock_actor_key'),
+        ForeignKeyConstraint(['id', 'saved_trial_id'], ['payroll_reopen_trial.revision_id', 'payroll_reopen_trial.id'],
+                             name='fk_relock_own_trial', deferrable=True, initially='DEFERRED', use_alter=True),
+        CheckConstraint("""(review_status IN ('pending_review','cancelled') AND replacement_detail_id IS NULL
+            AND saved_trial_id IS NULL AND locked_at IS NULL AND locked_by_user_id IS NULL
+            AND locked_by_login IS NULL AND lock_request_key IS NULL)
+        OR (review_status = 'locked' AND replacement_detail_id IS NOT NULL
+            AND original_detail_id <> replacement_detail_id AND saved_trial_id IS NOT NULL
+            AND locked_at IS NOT NULL AND locked_by_user_id IS NOT NULL AND locked_by_login IS NOT NULL
+            AND lock_request_key IS NOT NULL AND btrim(lock_request_key) <> '')""", name='lock_audit'),
+        CheckConstraint("(review_status IN ('pending_review','locked') AND cancelled_at IS NULL AND cancel_reason IS NULL "
                         "AND cancelled_by_user_id IS NULL AND cancelled_by_login IS NULL) OR "
                         "(review_status = 'cancelled' AND cancelled_at IS NOT NULL AND cancel_reason IS NOT NULL "
                         "AND btrim(cancel_reason) <> '' AND cancelled_by_user_id IS NOT NULL "
@@ -46,3 +54,8 @@ class PayrollReopenRevision(Base):
     cancel_reason: Mapped[str | None] = mapped_column(String(300))
     cancelled_by_user_id: Mapped[int | None] = mapped_column()
     cancelled_by_login: Mapped[str | None] = mapped_column(String(64))
+    saved_trial_id: Mapped[int | None] = mapped_column()
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    locked_by_user_id: Mapped[int | None] = mapped_column()
+    locked_by_login: Mapped[str | None] = mapped_column(String(64))
+    lock_request_key: Mapped[str | None] = mapped_column(String(160))

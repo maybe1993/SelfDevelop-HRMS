@@ -38,6 +38,7 @@ class PayrollReopenTaxCheck:
     reason: str
     ledger_before: TaxLedgerCheckpoint | None = None
     current_ledger: TaxLedgerCheckpoint | None = None
+    generation_entries: tuple[dict, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -311,7 +312,7 @@ async def check_payroll_reopen_tax(db: AsyncSession, detail_id: int) -> PayrollR
 
     payroll_rows = select(PayrollDetail, PayrollTask.period, PayrollTask.status).join(
         PayrollTask, PayrollTask.id == PayrollDetail.task_id,
-    ).where(PayrollDetail.employee_id == employee_id).execution_options(populate_existing=True)
+    ).where(PayrollDetail.employee_id == employee_id, current_payroll_detail()).execution_options(populate_existing=True)
     original = (await db.execute(payroll_rows.where(
         PayrollDetail.id == detail_id, PayrollTask.status == 'locked',
         PayrollDetail.status.in_(_LOCKED_DETAIL),
@@ -322,7 +323,6 @@ async def check_payroll_reopen_tax(db: AsyncSession, detail_id: int) -> PayrollR
 
     try:
         tax_year = _month(period).year
-        settlement = await _settlement(db, detail, period)
         ledger = await db.scalar(select(TaxLedger).where(
             TaxLedger.employee_id == employee_id, TaxLedger.tax_year == tax_year,
         ).execution_options(populate_existing=True))
@@ -339,6 +339,17 @@ async def check_payroll_reopen_tax(db: AsyncSession, detail_id: int) -> PayrollR
         current_period = current.basis['period']
         if _month(current_period).year != tax_year:
             raise ValueError('台账依据的税年不一致')
+        from app.services.payroll_tax_generation_store import current_tax_generation
+        generation = await current_tax_generation(db, ledger)
+        if generation is not None:
+            from app.services.payroll_tax_generation_replay import verified_entries
+            entries = await verified_entries(db, ledger, generation)
+            index = [e['effective_detail_id'] for e in entries].index(detail.id)
+            later = index + 1 < len(entries)
+            return PayrollReopenTaxCheck('replay_required' if later else 'direct',
+                '已核对本年个税记录，后续月份将按顺序重新核对。' if later else '本期工资与当前累计个税一致。',
+                current_ledger=current, generation_entries=tuple(entries))
+        settlement = await _settlement(db, detail, period)
     except _INVALID_EVIDENCE:
         return PayrollReopenTaxCheck('manual_review', '请核对封存个税明细与当前台账，部分资料缺失或不一致。')
 

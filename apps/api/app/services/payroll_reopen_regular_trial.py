@@ -100,7 +100,13 @@ async def _calculate(db, original, items, fields, attendance, restored):
     # 保留本期有效的封存依据，更新本期的新结果；隔月差额另随 projection 返回。
     month = sealed._month(original.period)
     inputs, policy = await sealed._sealed_tax_settings(db, original, month)
-    tax = sealed._rebuild_tax(draft, month.year, sealed._balances(snapshot['opening']), inputs, policy)
+    entry = next(e for e in projection.sealed_year_entries if e['effective_detail_id'] == original.id)
+    if 'history_version' in projection.current_ledger.basis:
+        snapshot['opening'] = {**entry['opening'], 'months_paid': entry['opening_months_paid']}
+        snapshot['ledger_before'] = dict(id=projection.current_ledger.id, version=projection.current_ledger.version,
+            basis=projection.current_ledger.basis, months_paid=projection.current_ledger.months_paid,
+            values={key: money_text(value) for key, value in projection.current_ledger.values.items()})
+    tax = sealed._rebuild_tax(draft, month.year, projection.months[0].projected_opening, inputs, policy)
     if tax.month_tax != summary.tax:
         raise ValueError('封存个税依据发生变化')
     snapshot.update(month_tax=money_text(tax.month_tax),

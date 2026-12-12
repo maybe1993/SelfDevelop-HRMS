@@ -12,6 +12,7 @@ class PayrollReopenTrial(Base):
 
     __tablename__ = 'payroll_reopen_trial'
     __table_args__ = (
+        UniqueConstraint('revision_id', 'id', name='uq_trial_revision_identity'),
         UniqueConstraint('revision_id', 'actor_user_id', 'request_key', name='uq_payroll_reopen_trial_actor_request'),
         CheckConstraint("calculation_ref ~ '^[0-9a-f]{64}$'", name='calculation_ref_format'),
         CheckConstraint("json_typeof(snapshot) = 'object'", name='snapshot_object'),

@@ -1,0 +1,353 @@
+"""在服务器隔离库核对单人重开后的重新锁定和原工资保护。"""
+
+from datetime import datetime
+from decimal import Decimal
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import delete, select
+
+from app.models.hr import SalaryProfile
+from app.models.payroll import PayrollCurrentDetail, PayrollDetail, PayrollMonthStart, PayslipIssue, TaxLedger
+from app.models.payroll_reopen import PayrollReopenRevision
+from app.models.payroll_reopen_trial import PayrollReopenTrial
+from app.models.payroll_tax_generation import PayrollTaxGeneration
+from tests.test_insurance_piecework_visibility import role_login
+from tests.test_payroll_reopen_tax import _lock
+from tests.test_payroll_reopen_tax_projection import protected_rows
+from tests.test_payroll_transactions import accounts, payroll_transactions  # noqa: F401
+from tests.test_sick_leave_payroll_role_scope import another_department_account
+
+
+TRIAL_GRANTS = ['payroll:read', 'payroll:reopen', 'payroll:calculate']
+VISIBLE = {'payroll:view_amount': {'payroll': 'visible'}}
+
+
+def ledger_ids(employee_id):
+    return select(TaxLedger.id).where(TaxLedger.employee_id == employee_id)
+
+
+@pytest_asyncio.fixture
+async def relock_case(payroll_transactions):
+    sample = payroll_transactions
+    task_id = sample.tids[0]
+    try:
+        original = await _lock(sample, task_id)
+        yield sample, original, f'/api/v1/payroll/tasks/{task_id}/reopen'
+    finally:
+        async with sample.factory.begin() as db:
+            revisions = select(PayrollReopenRevision.id).join(
+                PayrollDetail, PayrollDetail.id == PayrollReopenRevision.original_detail_id,
+            ).where(PayrollDetail.task_id == task_id, PayrollDetail.employee_id == sample.eid)
+            await db.execute(delete(PayrollTaxGeneration).where(
+                PayrollTaxGeneration.ledger_id.in_(ledger_ids(sample.eid)),
+            ))
+            # 修订的 saved_trial_id 会在事务提交时核对，先删除试算，再删除修订。
+            await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revisions)))
+            await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.id.in_(revisions)))
+
+
+async def register(client, base, employee_id, key):
+    response = await client.post(base + '/revisions', json={
+        'employee_id': employee_id, 'reason': '核对合成月薪标准', 'request_key': key,
+    })
+    assert response.status_code == 201, response.text
+    entry = response.json()
+    assert entry['status'] == 'pending_review'
+    return entry
+
+
+async def change_salary(sample, monthly_salary):
+    async with sample.factory.begin() as db:
+        row = await db.scalar(select(SalaryProfile).where(SalaryProfile.employee_id == sample.eid))
+        row.monthly_salary = Decimal(monthly_salary)
+
+
+async def save_trial(client, trial_url, employee_id, key):
+    selected = {'employee_id': employee_id}
+    preview = await client.post(trial_url, json=selected)
+    assert preview.status_code == 200, preview.text
+    saved = await client.post(trial_url + '/save', json={
+        **selected, 'calculation_ref': preview.json()['calculation_ref'], 'request_key': key,
+    })
+    assert saved.status_code == 201, saved.text
+    return saved.json()
+
+
+def lock_request(saved, key):
+    return dict(employee_id=saved['employee_id'], saved_trial_id=saved['saved_trial']['id'],
+                calculation_ref=saved['calculation_ref'], request_key=key)
+
+
+async def read_receipt(client, lock_url, employee_id):
+    response = await client.get(lock_url, params={'employee_id': employee_id})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def relock_storage(sample, task_id):
+    async with sample.factory() as db:
+        queries = dict(
+            current=select(PayrollCurrentDetail.detail_id).where(
+                PayrollCurrentDetail.employee_id == sample.eid,
+            ).order_by(PayrollCurrentDetail.task_id),
+            revisions=select(PayrollReopenRevision.__table__).join(
+                PayrollDetail, PayrollDetail.id == PayrollReopenRevision.original_detail_id,
+            ).where(PayrollDetail.task_id == task_id, PayrollDetail.employee_id == sample.eid)
+            .order_by(PayrollReopenRevision.id),
+            payslips=select(PayslipIssue.__table__).where(
+                PayslipIssue.employee_id == sample.eid,
+            ).order_by(PayslipIssue.id),
+            generations=select(PayrollTaxGeneration.__table__).where(
+                PayrollTaxGeneration.ledger_id.in_(ledger_ids(sample.eid)),
+            ).order_by(PayrollTaxGeneration.ledger_version),
+        )
+        return {name: (await db.execute(query)).all() for name, query in queries.items()}
+
+
+@pytest.mark.asyncio
+async def test_relock_keeps_original_payroll_and_payslip_and_posts_tax_once(relock_case):
+    sample, original, base = relock_case
+    issue = await sample.a.post(f'/api/v1/payroll/details/{original.id}/payslip')
+    assert issue.status_code == 201, issue.text
+    payslip_url = f'/api/v1/payroll/my/payslips/{original.id}'
+    async with another_department_account(sample, employee_id=sample.eid, permissions=['portal:access']) as login:
+        employee = await login()
+        acknowledged = await employee.post(payslip_url + '/acknowledge')
+        assert acknowledged.status_code == 200, acknowledged.text
+        issued = await employee.get(payslip_url)
+        assert issued.status_code == 200, issued.text
+        original_payslip = issued.json()
+        assert original_payslip['acknowledged'] and original_payslip['payslip_id'] == issue.json()['payslip_id']
+
+        writer = await role_login(sample, [*TRIAL_GRANTS, 'payroll:lock'], VISIBLE)
+        identity = (await writer.get('/api/v1/auth/me')).json()
+        assert identity['is_super'] is False and identity['user_id'] == sample.uid
+        registered = await register(writer, base, sample.eid, 'request-relock')
+        assert registered['original_detail_id'] == original.id
+        trial_url = f'{base}/revisions/{registered["id"]}/trial'
+        lock_url = trial_url + '/lock'
+        await change_salary(sample, '110000')
+        saved = await save_trial(writer, trial_url, sample.eid, 'save-relock')
+        assert await read_receipt(sample.b, lock_url, sample.eid) is None
+        before = await protected_rows(sample)
+        storage_before = await relock_storage(sample, original.task_id)
+
+        payload = lock_request(saved, 'lock-once')
+        locked = await writer.post(lock_url, json=payload)
+        assert locked.status_code == 200, locked.text
+        receipt = locked.json()
+        replacement_id = receipt['replacement_detail_id']
+        assert replacement_id > 0 and replacement_id != original.id
+        assert {key: receipt[key] for key in (
+            'status', 'revision_id', 'original_detail_id', 'employee_id', 'period', 'saved_trial_id',
+            'calculation_ref', 'payment_status', 'locked_by',
+        )} == dict(status='locked', revision_id=registered['id'], original_detail_id=original.id,
+                   employee_id=sample.eid, period=original.period, saved_trial_id=saved['saved_trial']['id'],
+                   calculation_ref=saved['calculation_ref'], payment_status='unconfirmed',
+                   locked_by=identity['username'])
+        assert isinstance(receipt['net_difference'], str) and Decimal(receipt['net_difference']) == 9000
+        assert datetime.fromisoformat(receipt['locked_at']).tzinfo is not None
+
+        reader, logged = await sample.login(is_admin=True)
+        assert logged.status_code == 200, logged.text
+        assert reader.cookies['session_id'] != writer.cookies['session_id']
+        assert await read_receipt(reader, lock_url, sample.eid) == receipt
+        read_task = await reader.get(f'/api/v1/payroll/tasks/{original.task_id}/details')
+        assert read_task.status_code == 200, read_task.text
+        [shown] = read_task.json()['items']
+        assert (shown['id'], shown['employee_id'], shown['status']) == (replacement_id, sample.eid, 'locked')
+        assert Decimal(shown['gross_pay']) == 110000 and Decimal(shown['tax']) == original.tax + 1000
+        assert Decimal(shown['net_pay']) == original.net_pay + 9000 and shown['payslip_issued'] is False
+        assert {(item['name'], item['item_type']): Decimal(item['amount']) for item in shown['items']} == {
+            ('核对应发工资', 'income'): Decimal('110000'), ('个人社保公积金', 'deduction'): Decimal('600'),
+        }
+        employee_reader = await login()
+        assert employee_reader.cookies['session_id'] != employee.cookies['session_id']
+        kept = await employee_reader.get(payslip_url)
+        assert kept.status_code == 200 and kept.json() == original_payslip
+        listed = await employee_reader.get('/api/v1/payroll/my/payslips')
+        assert listed.status_code == 200 and [row['detail_id'] for row in listed.json()] == [original.id]
+
+        after = await protected_rows(sample)
+        assert after[0] == before[0]
+        assert [row for row in after[1] if row.id != replacement_id] == before[1]
+        assert [row for row in after[2] if row.detail_id != replacement_id] == before[2]
+        [replacement] = [row for row in after[1] if row.id == replacement_id]
+        assert (replacement.task_id, replacement.original_detail_id, replacement.revision_no) == (
+            original.task_id, original.id, original.revision_no + 1,
+        )
+        assert replacement.tax == original.tax + 1000 and replacement.net_pay == original.net_pay + 9000
+        assert replacement.locked_at == datetime.fromisoformat(receipt['locked_at'])
+        [ledger_before], [ledger_after] = before[3], after[3]
+        assert ledger_after.id == ledger_before.id and ledger_after.version == ledger_before.version + 1
+        assert ledger_after.months_paid == ledger_before.months_paid
+        assert ledger_after.cumulative_income == ledger_before.cumulative_income + 10000
+        assert ledger_after.cumulative_tax_paid == ledger_before.cumulative_tax_paid + 1000
+        storage_after = await relock_storage(sample, original.task_id)
+        assert storage_after['current'] == [
+            (replacement_id if detail_id == original.id else detail_id,) for detail_id, in storage_before['current']
+        ]
+        assert storage_after['payslips'] == storage_before['payslips']
+        assert storage_after['generations'][:-1] == storage_before['generations']
+        generation = storage_after['generations'][-1]
+        assert (generation.ledger_version, generation.cause_revision_id) == (ledger_after.version, registered['id'])
+        [month] = generation.snapshot['entries']
+        assert (month['period'], month['effective_detail_id']) == (original.period, replacement_id)
+        [closed] = storage_after['revisions']
+        assert (closed.review_status, closed.replacement_detail_id, closed.saved_trial_id) == (
+            'locked', replacement_id, saved['saved_trial']['id'],
+        )
+
+        retry = await writer.post(lock_url, json=payload)
+        assert retry.status_code == 200 and retry.json() == receipt
+        conflicting = await writer.post(lock_url, json={**payload, 'calculation_ref': '0' * 64})
+        assert conflicting.status_code == 409, conflicting.text
+        assert await protected_rows(sample) == after
+        assert await relock_storage(sample, original.task_id) == storage_after
+
+        preview = await reader.post(base + '/preview', json={'employee_ids': [sample.eid]})
+        assert preview.status_code == 200, preview.text
+        [target] = preview.json()['items']
+        assert target['detail_id'] == replacement_id and target['can_register'] is True
+        assert target['previous_locks'] == [receipt]
+        next_revision = await register(writer, base, sample.eid, 'request-relock-again')
+        assert next_revision['id'] != registered['id'] and next_revision['original_detail_id'] == replacement_id
+        assert await read_receipt(reader, lock_url, sample.eid) == receipt
+        assert await protected_rows(sample) == after
+
+
+@pytest.mark.asyncio
+async def test_relock_checks_permissions_latest_saved_trial_and_current_sources(relock_case):
+    sample, original, base = relock_case
+    registered = await register(sample.a, base, sample.eid, 'request-checks')
+    trial_url = f'{base}/revisions/{registered["id"]}/trial'
+    lock_url = trial_url + '/lock'
+    older = await save_trial(sample.a, trial_url, sample.eid, 'older')
+    newer = await save_trial(sample.a, trial_url, sample.eid, 'newer')
+    assert older['calculation_ref'] == newer['calculation_ref']
+    assert older['saved_trial']['id'] != newer['saved_trial']['id']
+    latest = lock_request(newer, 'latest')
+    before = await protected_rows(sample)
+    storage_before = await relock_storage(sample, original.task_id)
+
+    for permissions in (TRIAL_GRANTS, ['payroll:read', 'payroll:reopen', 'payroll:lock']):
+        specialist = await role_login(sample, permissions, VISIBLE)
+        denied = await specialist.post(lock_url, json=latest)
+        assert denied.status_code == 403, denied.text
+    stale = await sample.a.post(lock_url, json=lock_request(older, 'older'))
+    assert stale.status_code == 409, stale.text
+    await change_salary(sample, '115000')
+    changed = await sample.a.post(lock_url, json=latest)
+    assert changed.status_code == 409, changed.text
+    assert await read_receipt(sample.b, lock_url, sample.eid) is None
+    assert await protected_rows(sample) == before
+    assert await relock_storage(sample, original.task_id) == storage_before
+
+
+@pytest.mark.asyncio
+async def test_relock_rechecks_durable_next_month_trial_marker(relock_case):
+    sample, original, base = relock_case
+    registered = await register(sample.a, base, sample.eid, 'request-before-december')
+    trial_url = f'{base}/revisions/{registered["id"]}/trial'
+    lock_url = trial_url + '/lock'
+    saved = await save_trial(sample.a, trial_url, sample.eid, 'save-before-december')
+    # 正常下月试算会先查待办。这里构造已成功试算的持久记录，单独验证锁定入口也会查。
+    async with sample.factory.begin() as db:
+        db.add(PayrollMonthStart(employee_id=sample.eid, period='2026-12'))
+    before = await protected_rows(sample)
+    storage_before = await relock_storage(sample, original.task_id)
+
+    denied = await sample.a.post(lock_url, json=lock_request(saved, 'lock-after-december'))
+    assert denied.status_code == 409, denied.text
+    preview = await sample.b.post(base + '/preview', json={'employee_ids': [sample.eid]})
+    assert preview.status_code == 200, preview.text
+    [target] = preview.json()['items']
+    assert (target['detail_id'], target['status'], target['can_register']) == (original.id, 'next_month_started', False)
+    assert target['previous_locks'] == []
+    assert await protected_rows(sample) == before
+    assert await relock_storage(sample, original.task_id) == storage_before
+
+
+@pytest.mark.asyncio
+async def test_relock_gap_and_later_insert_keep_locked_march_and_chain_actual_balances(payroll_transactions):
+    from app.models.insurance import SiPolicyRate, EmployeeInsurance
+    from tests.test_payroll_reopen_tax import _trial_period
+    s = payroll_transactions
+    async with s.factory.begin() as db:
+        policy_id = await db.scalar(select(EmployeeInsurance.policy_id).where(EmployeeInsurance.employee_id == s.eid))
+        for rate in await db.scalars(select(SiPolicyRate).where(SiPolicyRate.policy_id == policy_id)):
+            rate.employee_rate = 0
+    await change_salary(s, '10000')
+    january = await _lock(s, await _trial_period(s, '2027-01'))
+    await change_salary(s, '40000')
+    march = await _lock(s, await _trial_period(s, '2027-03'))
+    assert (january.tax, march.tax) == (150, 900)
+    base = f'/api/v1/payroll/tasks/{january.task_id}/reopen'
+    try:
+        # 首次修改后继续重开同月，不能再次从旧一月的累计开始扣。
+        for seq, salary, tax, cumulative in [(1, '13000', 240, 1280), (2, '14000', 270, 1380)]:
+            await change_salary(s, salary)
+            revision = await register(s.a, base, s.eid, f'jan-{seq}')
+            url = f"{base}/revisions/{revision['id']}/trial"
+            saved = await save_trial(s.a, url, s.eid, f'jan-save-{seq}')
+            assert saved['later_tax_review_required'] and Decimal(saved['proposed']['tax']) == tax
+            response = await s.a.post(url + '/lock', json=lock_request(saved, f'jan-lock-{seq}'))
+            assert response.status_code == 200, response.text
+            async with s.factory() as db:
+                ledger = await db.scalar(select(TaxLedger).where(TaxLedger.employee_id == s.eid, TaxLedger.tax_year == 2027))
+                assert ledger.cumulative_income == Decimal(salary) + 40000 and ledger.months_paid == 3
+                assert ledger.cumulative_tax_paid == cumulative
+                assert (await db.get(PayrollDetail, march.id)).tax_snapshot == march.tax_snapshot
+        await change_salary(s, '12000')
+        february = await _lock(s, await _trial_period(s, '2027-02'))
+        assert Decimal(february.tax_snapshot['opening']['cumulative_income']) == 14000
+        assert february.tax == 210
+        async with s.factory() as db:
+            ledger = await db.scalar(select(TaxLedger).where(TaxLedger.employee_id == s.eid, TaxLedger.tax_year == 2027))
+            assert (ledger.months_paid, ledger.cumulative_income, ledger.cumulative_tax_paid) == (3, 66000, 2580)
+            generation = await db.scalar(select(PayrollTaxGeneration).where(
+                PayrollTaxGeneration.ledger_id == ledger.id, PayrollTaxGeneration.ledger_version == ledger.version))
+            assert [(e['period'], Decimal(e['tax'])) for e in generation.snapshot['entries']] == [
+                ('2027-01', 270), ('2027-02', 210), ('2027-03', 2100)]
+            assert (await db.get(PayrollDetail, march.id)).tax == 900
+            assert (await db.get(PayrollDetail, january.id)).tax == 150
+        await change_salary(s, '10000')
+        april = await _lock(s, await _trial_period(s, '2027-04'))
+        assert Decimal(april.tax_snapshot['opening']['cumulative_tax_paid']) == 2580 and april.tax == 500
+    finally:
+        async with s.factory.begin() as db:
+            revisions = select(PayrollReopenRevision.id).join(
+                PayrollDetail, PayrollDetail.id == PayrollReopenRevision.original_detail_id,
+            ).where(PayrollDetail.task_id == january.task_id, PayrollDetail.employee_id == s.eid)
+            await db.execute(delete(PayrollTaxGeneration).where(PayrollTaxGeneration.ledger_id.in_(ledger_ids(s.eid))))
+            await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revisions)))
+            await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.id.in_(revisions)))
+
+
+@pytest.mark.asyncio
+async def test_relock_failure_after_tax_persists_nothing_and_same_request_can_retry(relock_case, monkeypatch):
+    from app.services import payroll_relock
+    from app.services.payroll_tax_settlement import TaxSettlementError
+    s, original, base = relock_case
+    revision = await register(s.a, base, s.eid, 'rollback')
+    await change_salary(s, '110000')
+    url = f"{base}/revisions/{revision['id']}/trial"
+    payload = lock_request(await save_trial(s.a, url, s.eid, 'save'), 'lock')
+    before, storage = await protected_rows(s), await relock_storage(s, original.task_id)
+    apply = payroll_relock.apply_tax_generation
+
+    async def fail_after_posting(*args, **kwargs):
+        await apply(*args, **kwargs)
+        raise TaxSettlementError('合成用例在保存个税后中断')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(payroll_relock, 'apply_tax_generation', fail_after_posting)
+        refused = await s.a.post(url + '/lock', json=payload)
+        assert refused.status_code == 409 and '合成用例' in refused.text
+    assert await protected_rows(s) == before
+    assert await relock_storage(s, original.task_id) == storage
+    assert await read_receipt(s.b, url + '/lock', s.eid) is None
+    retry = await s.a.post(url + '/lock', json=payload)
+    assert retry.status_code == 200, retry.text
+    assert await read_receipt(s.b, url + '/lock', s.eid) == retry.json()
