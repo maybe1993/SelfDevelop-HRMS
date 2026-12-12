@@ -59,7 +59,7 @@ async def trial_regular_payroll_reopen(
     db: AsyncSession, *, original_detail_id: int, employee_id: int, period: str,
     items: list[SalaryItem], fields: dict, attendance_snapshot: dict,
     restored_fields: dict | None, annual_context: dict | None,
-    approved_piecework: dict | None = None,
+    approved_piecework: dict | None = None, confirmed_hours: dict | None = None,
 ) -> RegularReopenTrial:
     """调用方承担授权、来源锁及来源准备。本函数只返回未加入会话的修订结果。"""
     with db.no_autoflush:
@@ -80,15 +80,24 @@ async def trial_regular_payroll_reopen(
         except SickLeavePayConfigError as exc:
             raise RegularTrialError(str(exc)) from None
         special_fields = ('annual_payment', 'annual_prior_repayment', 'annual_overpayment_repayment',
-                          'annual_recovery_refund', 'annual_monthly_basis', 'sick_leave_adjustment',
-                          'comprehensive_overtime_minutes')
+                          'annual_recovery_refund', 'annual_monthly_basis', 'sick_leave_adjustment')
         if (annual_context is not None or original.annual_payroll_basis is not None
-                or original.comprehensive_hours_basis is not None
                 or any(Decimal(str(fields.get(key, 0))) != 0 for key in special_fields)):
-            raise RegularTrialError('本次工资需单独核对年度款、病假或综合工时来源。')
+            raise RegularTrialError('本次工资需单独核对年度款或病假来源。')
         try:
+            from app.services.comprehensive_hours_payroll import REOPEN_REVIEW, verify_amount
+            minutes = confirmed_hours['salary_minutes'] if confirmed_hours else 0
+            if confirmed_hours != original.comprehensive_hours_basis or any(
+                Decimal(str(values.get('comprehensive_overtime_minutes', 0))) != minutes
+                for values in (fields, restored_fields) if values is not None
+            ):
+                raise RegularTrialError(REOPEN_REVIEW)
             await _keep_piecework(db, original, items, fields, restored_fields, approved_piecework)
             result = await _calculate(db, original, items, fields, attendance_snapshot, restored_fields)
+            if confirmed_hours is not None:
+                verify_amount(result.summary, confirmed_hours)
+                result.draft.comprehensive_hours_basis = deepcopy(confirmed_hours)
+                result.calculation_basis['comprehensive_hours'] = deepcopy(confirmed_hours)
             if approved_piecework is not None:
                 # 试算、保存、锁定都核对同一份审核依据，包括金额为零的记录。
                 result.draft.piecework_payroll_basis = deepcopy(approved_piecework)

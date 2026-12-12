@@ -1053,7 +1053,15 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
     try:
         hours_proofs = {employee.id: hours_basis(await pending_hours(db, employee.id, payload.period), hours_item)
                         for employee in employees}
+        if reopen_original is not None:
+            from app.services.comprehensive_hours_payroll import reopen_basis, REOPEN_REVIEW
+            if hours_proofs[reopen_original.employee_id] is not None:
+                raise PayrollRuleError(REOPEN_REVIEW)
+            hours_proofs[reopen_original.employee_id] = await reopen_basis(db, reopen_original, hours_item)
     except PayrollRuleError as exc:
+        if reopen_original is not None:
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW', str(exc), 409) from None
         raise NotFound(str(exc)) from exc
 
     # 试算结果用 UPSERT 覆盖草稿（幂等）
@@ -1146,7 +1154,8 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
                     result = await trial_regular_payroll_reopen(db, original_detail_id=reopen_original.id,
                         employee_id=emp.id, period=payload.period, items=calc_items, fields=fields,
                         attendance_snapshot=attendance_snapshots[emp.id], restored_fields=restored_fields,
-                        annual_context=annual_ctx, approved_piecework=piecework_basis)
+                        annual_context=annual_ctx, approved_piecework=piecework_basis,
+                        confirmed_hours=comprehensive_hours_basis)
                 except RegularTrialError as exc:
                     from app.api.auth import ApiError
                     raise ApiError('PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW', str(exc), 409) from None
