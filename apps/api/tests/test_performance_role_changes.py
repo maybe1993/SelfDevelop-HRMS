@@ -64,7 +64,8 @@ async def test_performance_permission_changed_while_saving(training_writer, acti
             if scoring:
                 await gate.execute(select(Employee.id).where(Employee.id == s.people[1]).with_for_update())
             else:
-                gate.add(PerformancePeriod(name=name, start_date=day, end_date=day, actor_id=s.aid, **weights))
+                # 占用同名考核期，不占用稍后办理撤权的管理员账号。
+                gate.add(PerformancePeriod(name=name, start_date=day, end_date=day, actor_id=s.uid, **weights))
                 await gate.flush()
             pid = await gate.scalar(text('SELECT pg_backend_pid()'))
             pending = asyncio.create_task(worker.post(path, json=payload))
@@ -72,7 +73,14 @@ async def test_performance_permission_changed_while_saving(training_writer, acti
                 await wait_for_holder(s, pid, pending)
                 if remove:
                     keep = permissions[1:] if remove == 'read' else permissions[:1]
-                    ok(await asyncio.wait_for(patch_role(s.admin, s.rid, {'permission_codes': keep}), 20))
+                    change_role = asyncio.create_task(patch_role(s.admin, s.rid, {'permission_codes': keep}))
+                    done, _ = await asyncio.wait({change_role}, timeout=20)
+                    if not done:
+                        # 先释放本例制造的等待，再等请求自行退出，避免取消后事务仍占用连接。
+                        await gate.rollback()
+                        await change_role
+                        pytest.fail('在释放本次占用前未能完成撤权')
+                    ok(change_role.result())
                     assert not pending.done()
             finally:
                 await gate.rollback()
