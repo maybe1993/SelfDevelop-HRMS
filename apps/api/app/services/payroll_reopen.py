@@ -1,5 +1,7 @@
 """在现有锁顺序内登记逐人工资修订档案。后续入口负责重算及过账。"""
 
+from datetime import datetime, timezone
+
 from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
@@ -20,17 +22,9 @@ MISSING_PAYROLL = '没有找到可查看的原锁定工资。'
 REQUEST_CONFLICT = '本次请求编号已用于其他内容，请重新打开后核对。'
 
 
-async def register_payroll_reopen_revision(
-    db: AsyncSession, request: Request, principal: Principal, *,
-    task_id: int, employee_id: int, request_key: str, reason: str,
-) -> PayrollReopenRevision:
-    """保存待核对的修订档案。调用方提交事务，并负责后续完整的办理规程。"""
+async def _locked_target(db, request, principal, task_id, employee_id):
     if not principal.has_permission(REOPEN_PERMISSION):
         raise Forbidden(REOPEN_PERMISSION)
-    request_key, reason = request_key.strip(), reason.strip()
-    if not 1 <= len(request_key) <= 160 or not 1 <= len(reason) <= 300:
-        raise ApiError('PAYROLL_REOPEN_REQUEST_INVALID', '请填写重开原因（最多 300 字）后重试。', 422)
-
     rows = await preview_payroll_reopen(db, principal, task_id, [employee_id])
     if not rows:
         raise NotFound(MISSING_PAYROLL)
@@ -51,7 +45,20 @@ async def register_payroll_reopen_revision(
     rows = await preview_payroll_reopen(db, principal, task_id, [employee_id])
     if not rows:
         raise NotFound(MISSING_PAYROLL)
-    target = rows[0]
+    return principal, rows[0]
+
+
+async def register_payroll_reopen_revision(
+    db: AsyncSession, request: Request, principal: Principal, *,
+    task_id: int, employee_id: int, request_key: str, reason: str,
+) -> PayrollReopenRevision:
+    """保存待核对的修订档案。调用方提交事务，并负责后续完整的办理规程。"""
+    if not principal.has_permission(REOPEN_PERMISSION):
+        raise Forbidden(REOPEN_PERMISSION)
+    request_key, reason = request_key.strip(), reason.strip()
+    if not 1 <= len(request_key) <= 160 or not 1 <= len(reason) <= 300:
+        raise ApiError('PAYROLL_REOPEN_REQUEST_INVALID', '请填写重开原因（最多 300 字）后重试。', 422)
+    principal, target = await _locked_target(db, request, principal, task_id, employee_id)
     request_match = select(PayrollReopenRevision).where(
         PayrollReopenRevision.actor_user_id == principal.user_id,
         PayrollReopenRevision.request_key == request_key,
@@ -81,3 +88,30 @@ async def register_payroll_reopen_revision(
     if await db.scalar(request_match):
         raise ApiError('PAYROLL_REOPEN_REQUEST_CONFLICT', REQUEST_CONFLICT, 409)
     raise ApiError('PAYROLL_REOPEN_ALREADY_REGISTERED', '原工资已有待核对的修订档案，请查看该员工的原记录。', 409)
+
+
+async def cancel_payroll_reopen_revision(
+    db: AsyncSession, request: Request, principal: Principal, *,
+    task_id: int, employee_id: int, revision_id: int, reason: str,
+) -> PayrollReopenRevision:
+    principal, target = await _locked_target(db, request, principal, task_id, employee_id)
+    reason = reason.strip()
+    if not 1 <= len(reason) <= 300:
+        raise ApiError('PAYROLL_REOPEN_CANCEL_INVALID', '请填写取消原因（最多 300 字）后重试。', 422)
+    row = await db.scalar(select(PayrollReopenRevision).where(
+        PayrollReopenRevision.id == revision_id,
+        PayrollReopenRevision.original_detail_id == target.detail_id,
+    ).execution_options(populate_existing=True))
+    if row is None:
+        raise NotFound('找不到可办理的工资重开记录。')
+    if row.review_status == 'cancelled' and row.cancel_reason == reason and row.cancelled_by_user_id == principal.user_id:
+        return row
+    if row.review_status != 'pending_review' or row.replacement_detail_id is not None:
+        raise ApiError('PAYROLL_REOPEN_CANCEL_CHANGED', '这条工资重开记录已变化，请重新打开后核对。', 409)
+    row.review_status = 'cancelled'
+    row.cancel_reason = reason
+    row.cancelled_at = datetime.now(timezone.utc)
+    row.cancelled_by_user_id = principal.user_id
+    row.cancelled_by_login = principal.username
+    await db.flush()
+    return row

@@ -8,7 +8,7 @@ import PayrollPage from '../pages/PayrollPage'
 const user=(permissions:string[]):CurrentUser=>({user_id:7,username:'合成自定义薪资账号',employee_id:3,roles:['custom'],permissions,field_visibility:{'payroll:view_amount':{payroll:'visible'}}})
 const read=['payroll:read'], issue=[...read,'payroll:issue_payslip']
 let status:string
-let lockEvidence: { whole_task_visible?: boolean; locked_by_login?: string | null; locked_at?: string }
+let lockEvidence: { whole_task_visible?: boolean; locked_by_login?: string | null; locked_at?: string; reopen_followup?: boolean }
 beforeEach(()=>{
  status='locked'
  lockEvidence = {whole_task_visible:true}
@@ -21,6 +21,11 @@ beforeEach(()=>{
 })
 afterEach(()=>{cleanup();vi.restoreAllMocks()})
 const page=(permissions=issue)=>render(<ConfigProvider locale={zhCN}><App><PayrollPage user={user(permissions)} /></App></ConfigProvider>)
+it('同一工资月的补算记录有单独的批次说明', async () => {
+ lockEvidence.reopen_followup = true
+ page(read)
+ expect(await screen.findByText('补算批次')).toBeInTheDocument()
+})
 it('有独立发放权限时按所选记录的月份人数确认，取消不提交',async()=>{
  page();fireEvent.click(await screen.findByRole('button',{name:'发放工资条'}))
  const dialog=await screen.findByRole('dialog')

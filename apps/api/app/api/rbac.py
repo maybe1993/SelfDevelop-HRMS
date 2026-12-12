@@ -117,6 +117,8 @@ PERMISSION_CATALOG: list[dict] = [
      "description": "执行试算。"},
     {"code": "payroll:lock", "name": "锁定工资", "group": "薪资",
      "description": "锁定算薪任务（不可逆）。"},
+    {"code": "payroll:reopen", "name": "办理工资重开", "group": "薪资",
+     "description": "按员工核对重开资格，登记或取消工资重开，保留原工资。"},
     {"code": "payroll:adjust", "name": "调整单", "group": "薪资",
      "description": "为已锁定工资追加补发/冲回。"},
     {"code": "payroll:issue_payslip", "name": "发放工资条", "group": "薪资",

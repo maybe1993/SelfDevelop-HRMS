@@ -58,6 +58,7 @@ export interface PayrollTask {
   id: number
   period: string
   status: 'draft' | 'calculated' | 'locked' | 'void' | string
+  reopen_followup?: boolean
   status_label: string
   employee_count: number
   total_net: string | null

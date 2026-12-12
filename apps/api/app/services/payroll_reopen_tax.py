@@ -14,7 +14,7 @@ from app.services.annual_payment_ledger import check_basis as check_annual_basis
 from app.services.attendance_freshness import lock_employees
 from app.services.payroll_calc import PayrollRuleError, SalaryItem
 from app.services.payroll_tax import TaxBracket, TaxInput, TaxLedgerState, TaxResult, TaxRuleError, compute_tax
-from app.services.payroll_tax_settlement import BALANCES, amount, digest, input_parameters, policy_parameters
+from app.services.payroll_tax_settlement import BALANCES, amount, digest, input_parameters, money_text, policy_parameters
 
 
 _LOCKED_DETAIL = ('locked', 'adjusted')
@@ -50,8 +50,10 @@ class _Settlement:
         return self.before.version + 1 if self.before else 1
 
     def matches(self, ledger: TaxLedgerCheckpoint, period: str) -> bool:
+        basis = ledger.basis
         return (
-            ledger.basis == {'version': 1, 'period': period, 'input_id': self.input_id}
+            basis is not None and type(basis.get('version')) is int and type(basis.get('input_id')) is int
+            and basis == {'version': 1, 'period': period, 'input_id': self.input_id}
             and ledger.months_paid == int(period[5:7])
             and ledger.version == self.ledger_version
             and (self.before is None or ledger.id == self.before.id)
@@ -236,7 +238,29 @@ async def _settlement(db: AsyncSession, detail: PayrollDetail, task_period: str)
     rebuilt = _rebuild_tax(detail, period.year, opening, inputs, policy)
     if rebuilt.month_tax != detail.tax or any(getattr(rebuilt.ledger_after, key) != after[key] for key in BALANCES):
         raise ValueError('封存工资与累计个税的增量不一致')
+    if snapshot['explanation'] != {key: money_text(value) for key, value in rebuilt.to_dict().items()}:
+        raise ValueError('封存工资条的个税说明与原工资推算结果不一致')
     return _Settlement(snapshot['input_id'], before, after)
+
+
+async def _sealed_successors_match(db, rows, original, original_period, current):
+    """Follow each recorded successor and verify that no settlement was omitted or changed."""
+    successors = []
+    for detail, period, task_status in rows:
+        if period <= original_period or task_status != 'locked' or detail.status not in _LOCKED_DETAIL:
+            return False
+        entry = await _settlement(db, detail, period)
+        successors.append((period, entry))
+    if not successors:
+        return False
+
+    period, previous = original_period, original
+    for following_period, following in sorted(successors, key=lambda entry: (entry[0], entry[1].ledger_version)):
+        before = following.before
+        if before is None or before.id != current.id or not previous.matches(before, period):
+            return False
+        period, previous = following_period, following
+    return previous.matches(current, period)
 
 
 async def check_payroll_reopen_tax(db: AsyncSession, detail_id: int) -> PayrollReopenTaxCheck:
@@ -293,20 +317,11 @@ async def check_payroll_reopen_tax(db: AsyncSession, detail_id: int) -> PayrollR
         current_period > period and current.version > settlement.ledger_version
         and (settlement.before is None or current.id == settlement.before.id)
     ):
-        matching_successors = 0
-        for successor, successor_period, task_status in other_rows:
-            if (
-                successor_period != current_period or task_status != 'locked'
-                or successor.status not in _LOCKED_DETAIL
-            ):
-                continue
-            try:
-                successor_settlement = await _settlement(db, successor, successor_period)
-                if successor_settlement.matches(current, successor_period):
-                    matching_successors += 1
-            except _INVALID_EVIDENCE:
-                continue
-        if matching_successors == 1:
+        try:
+            successors_match = await _sealed_successors_match(db, other_rows, settlement, period, current)
+        except _INVALID_EVIDENCE:
+            successors_match = False
+        if successors_match:
             return PayrollReopenTaxCheck(
                 'replay_required', '本税年已有后续锁定工资，须保留当前台账并核对后续月份。',
                 settlement.before, current,

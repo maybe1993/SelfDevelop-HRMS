@@ -5,7 +5,7 @@
 两条硬约束在这里落地：
 - **锁定后只增不改**：锁定接口只改 status，绝不碰任何金额；
   修正只能走 /payroll/details/{id}/adjustments 追加。
-- **幂等**：同一 (方案, 期间, 规则版本) 重复触发返回既有任务，
+- **幂等**：同方案同月的正常试算和按范围登记的补算分别复用既有任务，
   个税台账只在锁定时累加一次。
 
 易用性：每次操作返回人话消息说明"做了什么、为什么"，
@@ -14,9 +14,10 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime, timezone
 from dataclasses import replace
+from datetime import date, datetime, timezone
 from decimal import Decimal
+from hashlib import sha256
 from typing import Literal
 from app.core.employment_dates import employment_day
 from app.services.payroll_employment import (
@@ -834,11 +835,13 @@ async def calculate(
     except PayrollRuleError as e:
         raise NotFound(f"薪资项配置有误，无法算薪：{e}")
 
-    # 幂等：同 (方案, 期间, 版本) 返回既有任务
+    # 方案同月的主批和补算批共用试算闸门，校验重叠和保存处于同一事务。
     key = idempotency_key(scheme.id, payload.period, "v1")
     from app.services.attendance_freshness import lock_payroll_key, lock_employees
     from app.services.payroll_employment import checked_snapshot
-    from app.services.payroll_month_start import record_payroll_month_starts
+    from app.services.payroll_month_start import (
+        employees_with_previous_payroll_reopen, record_payroll_month_starts,
+    )
     from app.services.attendance_freshness import lock_sources
     await lock_sources(db)
     await lock_payroll_key(db, key)
@@ -861,33 +864,79 @@ async def calculate(
     except ValueError as exc:
         from app.api.auth import ApiError
         raise ApiError('PAYROLL_EMPLOYMENT_REVIEW_REQUIRED',str(exc),409) from None
-    task = (
-        await db.execute(select(PayrollTask).where(PayrollTask.idempotency_key == key))
-    ).scalar_one_or_none()
+
+    employee_ids = set(windows)
+    pending_reopen = await employees_with_previous_payroll_reopen(
+        db, start, employee_ids, review_status='pending_review',
+    )
+    if pending_reopen:
+        from app.api.auth import ApiError
+
+        employee_nos = '、'.join(employee.employee_no for employee in employees if employee.id in pending_reopen)
+        raise ApiError(
+            'PAYROLL_PREVIOUS_REOPEN_PENDING',
+            f'工号为 {employee_nos} 的员工上月工资正在办理重开。请在修订完成或取消后重新试算。'
+            '本次所选员工均未保存试算，可缩小员工范围先试算其他员工。',
+            409,
+        )
+
+    task = await db.scalar(select(PayrollTask).where(PayrollTask.idempotency_key == key))
+    existing_details = await _trial_detail_ids(db, task)
+    task_key = key
+    if existing_details.keys() != employee_ids:
+        stable_scope = ','.join(str(employee_id) for employee_id in sorted(employee_ids))
+        separate_key = f'{key}:reopen={sha256(stable_scope.encode()).hexdigest()}'
+        separate_task = await db.scalar(select(PayrollTask).where(PayrollTask.idempotency_key == separate_key))
+        if separate_task is not None:
+            task, task_key = separate_task, separate_key
+            existing_details = await _trial_detail_ids(db, task)
+        elif existing_details and employee_ids == await employees_with_previous_payroll_reopen(
+            db, start, employee_ids, review_status='cancelled',
+        ):
+            task, task_key, existing_details = None, separate_key, {}
 
     if task is not None:
         await _accessible_task(db, principal, access, task.id)
+        if task.status == TASK_LOCKED:
+            raise NotFound(
+                f"{payload.period} 的工资已锁定，不能重新试算覆盖。"
+                f"如需修正请使用调整单追加补发或冲回。"
+            )
+        if task.status not in (TASK_DRAFT, TASK_CALCULATED):
+            raise NotFound('该任务已作废，不能重新试算')
+        if existing_details and existing_details.keys() != employee_ids:
+            raise NotFound('该任务已有不同的员工范围，请按原范围重新试算，本次未覆盖工资')
+
+    if task_key != key or not existing_details:
+        overlap = select(PayrollDetail.id).join(PayrollTask, PayrollTask.id == PayrollDetail.task_id).where(
+            PayrollTask.scheme_id == scheme.id,
+            PayrollTask.period == payload.period,
+            PayrollTask.status.in_((TASK_DRAFT, TASK_CALCULATED, TASK_LOCKED)),
+            PayrollDetail.employee_id.in_(employee_ids),
+        )
+        if task_key == key:
+            # 主批首次创建时，也须避开仍存在的同方案补算明细。
+            overlap = overlap.where(PayrollTask.idempotency_key.startswith(f'{key}:reopen='))
+        elif task is not None:
+            overlap = overlap.where(PayrollTask.id != task.id)
+        if await db.scalar(overlap.limit(1)) is not None:
+            from app.api.auth import ApiError
+
+            raise ApiError(
+                'PAYROLL_TRIAL_SCOPE_OVERLAP',
+                '所选员工中有人已在本方案本月的其他批次试算。请按原范围重试，或缩小员工范围。'
+                '本次试算未保存。',
+                409,
+            )
 
     reused = task is not None
     if task is None:
         task = PayrollTask(
             period=payload.period, scheme_id=scheme.id, status=TASK_DRAFT,
-            rule_version="v1", idempotency_key=key, created_by=principal.employee_id,
+            rule_version="v1", idempotency_key=task_key, created_by=principal.employee_id,
         )
         db.add(task)
         await db.flush()
-    elif task.status == TASK_LOCKED:
-        raise NotFound(
-            f"{payload.period} 的工资已锁定，不能重新试算覆盖。"
-            f"如需修正请使用调整单追加补发或冲回。"
-        )
-
-    if task.status not in (TASK_DRAFT, TASK_CALCULATED):
-        raise NotFound('该任务已作废，不能重新试算')
-    existing_details = dict((await db.execute(select(PayrollDetail.employee_id, PayrollDetail.id)
-                            .where(PayrollDetail.task_id == task.id))).all())
-    if existing_details and existing_details.keys() != {e.id for e in employees}:
-        raise NotFound('该任务已有不同的员工范围，请按原范围重新试算，本次未覆盖工资')
     # 取薪资档案（年薪逐人配置）
     profiles = (
         await db.execute(
@@ -1718,6 +1767,7 @@ async def list_tasks(
             "attendance_needs_refresh": t.id in freshness,
             "attendance_message": freshness.get(t.id),
             "id": t.id, "period": t.period, "status": t.status,
+            "reopen_followup": ':reopen=' in t.idempotency_key,
             "status_label": labels.get(t.status, t.status),
             "employee_count": summaries[t.id].employee_count if t.id in summaries else t.employee_count,
             "total_net": str(summaries[t.id].net) if t.id in summaries else (str(t.total_net) if t.total_net is not None else None),
@@ -2075,6 +2125,14 @@ async def task_details(task_id:int,db:DbSession,principal:CurrentPrincipal,page:
             items=[dict(name=r.item_name,amount=str(r.amount),item_type=r.item_type) for r in item_rows if r.detail_id==detail.id],
             **({'sick_leave': sick_leave} if sick_leave is not None else {})))
     return payroll_management_view(dict(task_id=task_id,total=total,read_token=token,items=values),principal)
+
+
+async def _trial_detail_ids(db, task):
+    if task is None:
+        return {}
+    rows = await db.execute(select(PayrollDetail.employee_id, PayrollDetail.id)
+                            .where(PayrollDetail.task_id == task.id))
+    return dict(rows.all())
 
 
 async def _accessible_task(db, principal, access, task_id):

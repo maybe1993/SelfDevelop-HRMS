@@ -3,17 +3,21 @@ import { SalaryRateExplanation, type SalaryRateBasis } from './SalaryRateExplana
 import { useMemo, useRef, useState } from 'react'
 import { Alert, Button, Modal, Space } from 'antd'
 import { payrollApi } from '../api/payroll'
+import { PAYROLL_REOPEN } from '../api/payroll-reopen'
 import { api, ApiError } from '../api/client'
 import AnnualPayExplanation, { type AnnualExplanation } from './AnnualPayExplanation'
 import { ErrorState } from './States'
 import { useRoleAccess } from './RoleAccess'
 import { useCurrentPage } from '../utils/use-current-page'
 import { PayrollAdjustmentDialog } from './PayrollAdjustmentDialog'
+import { PayrollReopenReview } from './PayrollReopenReview'
 import { VirtualizedTable } from './VirtualizedTable'
 import { SickLeavePayrollReview, sickLeaveStatus } from './SickLeavePayrollReview'
 import { SICK_LEAVE_ASSESS } from './SickLeavePaySettings'
 import type { SickLeaveDraft } from '../api/sick-leave-pay'
 interface Row { id: number; employee_no: string; employee_name: string; gross_pay: string; tax: string; final_net_pay: string
+  employee_id?: number
+  period?: string
   payslip_issued?: boolean
   status?: string
   sick_leave?: SickLeaveDraft | null
@@ -39,6 +43,8 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
   const [rows, setRows] = useState<Row[]>([]), [total, setTotal] = useState(0), [page, setPage] = useState(1)
   const mayIssue = task.status === 'locked' && visible && access.can('payroll:issue_payslip')
   const mayAdjust = task.status === 'locked' && visible && access.can('payroll:adjust')
+  const mayReopen = task.status === 'locked' && visible && access.can('payroll:read') && access.can(PAYROLL_REOPEN)
+  const [reopening, setReopening] = useState<(Row & { employee_id: number }) | null>(null)
   const [adjusting, setAdjusting] = useState<Row | null>(null)
   const [sickLeaveRow, setSickLeaveRow] = useState<Row | null>(null)
   const canAssessSickLeave = access.can('payroll:read') && access.can(SICK_LEAVE_ASSESS)
@@ -84,7 +90,7 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
     setRecipient(null)
     await load(page, true)
   }
-  function close() { serial.current++; setRecipient(null); setAdjusting(null); setSickLeaveRow(null); setNotice(null); token.current = ''; setOpen(false); setRows([]); setTotal(0); setError(null) }
+  function close() { serial.current++; setRecipient(null); setAdjusting(null); setReopening(null); setSickLeaveRow(null); setNotice(null); token.current = ''; setOpen(false); setRows([]); setTotal(0); setError(null) }
   const amount = (v: string) => visible ? v : '***'
   return <>
     <Button type="link" size="small" onClick={() => void load(1, true)}>核对工资明细</Button>
@@ -108,6 +114,13 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
           } }] : []),
           ...(mayAdjust ? [{ title: '工资调整', render: (_: unknown, r: Row) =>
             <Button size="small" disabled={loading} onClick={() => setAdjusting(r)}>办理工资调整</Button> }] : []),
+          ...(mayReopen ? [{ title: '工资重开', render: (_: unknown, row: Row) => {
+            const employeeId = row.employee_id
+            if (row.period !== task.period || (row.status !== 'locked' && row.status !== 'adjusted')
+              || typeof employeeId !== 'number' || !Number.isSafeInteger(employeeId) || employeeId <= 0) return '—'
+            return <Button size="small" disabled={loading}
+              onClick={() => setReopening({ ...row, employee_id: employeeId })}>办理工资重开</Button>
+          } }] : []),
           ...(mayIssue ? [{ title: '工资条', render: (_: unknown, r: Row) => {
             if (r.payslip_issued === true) return '已发放'
             if (r.payslip_issued !== false) return '发放情况待核对'
@@ -131,6 +144,10 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
           setNotice({ type: 'success', text: '病假核对已保存。请返回算薪页，用原方案、月份和人员重新试算。' })
           void load(page, true)
         }} />}
+    {open && mayReopen && reopening && <PayrollReopenReview key={`${task.id}-${reopening.id}`}
+      taskId={task.id} employeeId={reopening.employee_id} detailId={reopening.id}
+      title={`${task.period} ${reopening.employee_name}（${reopening.employee_no}）工资重开`}
+      close={() => setReopening(null)} />}
     {open && mayAdjust && adjusting && <PayrollAdjustmentDialog key={adjusting.id} detailId={adjusting.id}
       name={adjusting.employee_name} employeeNo={adjusting.employee_no} period={task.period}
       close={() => setAdjusting(null)} saved={() => { setAdjusting(null); setNotice({type: 'success', text: '工资调整已登记，请核对调整后的实发金额。'}); void load(page, true) }} />}

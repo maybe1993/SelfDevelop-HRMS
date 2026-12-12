@@ -6,6 +6,8 @@ import { ApiError, isWriteResultUnconfirmed, type CurrentUser } from '../api/cli
 import { RoleAccessProvider, RoleButton, RoleModal, useRoleConfirm, useRoleAccess } from '../components/RoleAccess'
 import PayrollTaxPanel from '../components/PayrollTaxPanel'
 import TaskSalaryReview from '../components/TaskSalaryReview'
+import { ScopedPayrollReopen } from '../components/ScopedPayrollReopen'
+import { PAYROLL_REOPEN } from '../api/payroll-reopen'
 /**
  * 薪资管理页（HR 端）：方案配置 → 校验 → 发布 → 试算 → 锁定。
  *
@@ -89,6 +91,7 @@ function PayrollContent() {
   const isCurrentPage = useCurrentPage()
   const access = useRoleAccess()
   const amountsVisible = access.canView('payroll:view_amount', 'payroll')
+  const canReopen = amountsVisible && access.can('payroll:read') && access.can(PAYROLL_REOPEN)
   const canCalculate = access.can('payroll:calculate')
   const canCreateScheme = access.can()
   const [people, setPeople] = useState<StaffOption[]>([])
@@ -497,7 +500,12 @@ function PayrollContent() {
   ]
 
   const taskColumns: ColumnsType<PayrollTask> = [
-    { title: '期间', dataIndex: 'period', width: 100 },
+    { title: '期间', dataIndex: 'period', width: 100, render: (period: string, task: PayrollTask) => (
+      <Space direction="vertical" size={0}>
+        <Text>{period}</Text>
+        {task.reopen_followup && <Text type="secondary">补算批次</Text>}
+      </Space>
+    ) },
     {
       title: '状态', dataIndex: 'status', width: 100,
       render: (s: string, task: PayrollTask) => <Space direction="vertical"><StatusTag status={s} />{task.attendance_needs_refresh && <Text type="danger">{task.attendance_message}</Text>}</Space>,
@@ -513,24 +521,31 @@ function PayrollContent() {
     },
     {
       title: '操作', width: 170,
-      render: (_, t) =>
-        <Space direction="vertical" size={0}><TaskSalaryReview task={t} />{t.status === 'calculated' && t.whole_task_visible ? (
-          <RoleButton permission="payroll:lock" size="small" danger onClick={() => doLock(t)}>
-            锁定
-          </RoleButton>
-        ) : t.status === 'locked' ? (
-          <Space direction="vertical" size={4}>
-            <Text type="secondary">已锁定</Text>
-            {t.whole_task_visible && <>
-              <Text type="secondary">{t.locked_by_login ? '锁定账号：' + t.locked_by_login : '历史记录未登记锁定账号'}</Text>
-              {t.locked_at && <Text type="secondary">锁定时间：{dayjs(t.locked_at).format('YYYY-MM-DD HH:mm')}</Text>}
-              <BankExportButton key={t.id} task={t} />
-              <RoleButton permission="payroll:issue_payslip" size="small" disabled={busy} onClick={() => doIssuePayslips(t)}>
-                发放工资条
-              </RoleButton>
-            </>}
-          </Space>
-        ) : null}</Space>,
+      render: (_, t) => {
+        const partiallyVisibleLocked = t.status === 'locked' && t.whole_task_visible === false
+        return <Space direction="vertical" size={0}>
+          {partiallyVisibleLocked
+            ? canReopen && <ScopedPayrollReopen key={t.id} taskId={t.id} period={t.period} />
+            : <TaskSalaryReview task={t} />}
+          {t.status === 'calculated' && t.whole_task_visible ? (
+            <RoleButton permission="payroll:lock" size="small" danger onClick={() => doLock(t)}>
+              锁定
+            </RoleButton>
+          ) : t.status === 'locked' ? (
+            <Space direction="vertical" size={4}>
+              <Text type="secondary">已锁定</Text>
+              {t.whole_task_visible && <>
+                <Text type="secondary">{t.locked_by_login ? '锁定账号：' + t.locked_by_login : '历史记录未登记锁定账号'}</Text>
+                {t.locked_at && <Text type="secondary">锁定时间：{dayjs(t.locked_at).format('YYYY-MM-DD HH:mm')}</Text>}
+                <BankExportButton key={t.id} task={t} />
+                <RoleButton permission="payroll:issue_payslip" size="small" disabled={busy} onClick={() => doIssuePayslips(t)}>
+                  发放工资条
+                </RoleButton>
+              </>}
+            </Space>
+          ) : null}
+        </Space>
+      },
     },
   ]
 

@@ -2,23 +2,29 @@
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
 
 
 class PayrollReopenRevision(Base):
-    """每个原锁定明细可登记一次修订，人员及工资月份以原明细为准。"""
+    """每个原锁定明细同一时间只有一条待处理修订，已取消的记录继续保留。"""
 
     __tablename__ = 'payroll_reopen_revision'
     __table_args__ = (
-        UniqueConstraint('original_detail_id', name='uq_payroll_reopen_original_detail'),
+        Index('uq_payroll_reopen_active_original', 'original_detail_id', unique=True,
+              postgresql_where=text("review_status = 'pending_review'")),
         UniqueConstraint('replacement_detail_id', name='uq_payroll_reopen_replacement_detail'),
         UniqueConstraint('actor_user_id', 'request_key', name='uq_payroll_reopen_actor_request'),
         CheckConstraint('revision_no >= 2', name='revision_number'),
-        CheckConstraint("review_status = 'pending_review' AND replacement_detail_id IS NULL",
-                        name='pending_original_only'),
+        CheckConstraint("review_status IN ('pending_review', 'cancelled') AND replacement_detail_id IS NULL",
+                        name='registered_original_only'),
+        CheckConstraint("(review_status = 'pending_review' AND cancelled_at IS NULL AND cancel_reason IS NULL "
+                        "AND cancelled_by_user_id IS NULL AND cancelled_by_login IS NULL) OR "
+                        "(review_status = 'cancelled' AND cancelled_at IS NOT NULL AND cancel_reason IS NOT NULL "
+                        "AND btrim(cancel_reason) <> '' AND cancelled_by_user_id IS NOT NULL "
+                        "AND cancelled_by_login IS NOT NULL)", name='cancel_audit'),
         CheckConstraint("btrim(reason) <> '' AND btrim(request_key) <> ''", name='nonempty_request'),
     )
 
@@ -36,3 +42,7 @@ class PayrollReopenRevision(Base):
     actor_user_id: Mapped[int] = mapped_column()
     actor_login: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_reason: Mapped[str | None] = mapped_column(String(300))
+    cancelled_by_user_id: Mapped[int | None] = mapped_column()
+    cancelled_by_login: Mapped[str | None] = mapped_column(String(64))
