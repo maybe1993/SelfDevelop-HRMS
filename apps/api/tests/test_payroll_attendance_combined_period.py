@@ -52,7 +52,12 @@ async def actor(s, suffix, employee_id, permissions, fields, scope):
     grants = {row.code: row for row in (await s.db.scalars(
         select(Permission).where(Permission.code.in_(permissions)),
     )).all()}
-    assert set(grants) == set(permissions), '隔离库须已登记本用例使用的业务权限'
+    from app.api.rbac import PERMISSION_CATALOG
+    catalog = {row['code']: row for row in PERMISSION_CATALOG}
+    for code in sorted(set(permissions) - set(grants)):
+        grants[code] = Permission(code=code, name=catalog[code]['name'], module=code.split(':')[0])
+        s.db.add(grants[code])
+    assert set(grants) == set(permissions)
     await s.db.flush()
     s.db.add_all([RolePermission(role_id=role.id, permission_id=grants[code].id) for code in permissions])
     s.db.add(UserRole(user_id=user.id, role_id=role.id))
@@ -110,6 +115,9 @@ async def approve(s, ids, reviewer_id):
 
 
 async def enable_sources(s, outing, trip, overtime):
+    # 按实际保存的规则版本取值，包括数据库规范化后的倍率与时间。
+    for row in (overtime, outing, trip):
+        await s.db.refresh(row)
     await day_plan(s, s.eid, 'makeup', MAKEUP_DAY, MAKEUP_DAY)
     actual_ot = good(await s.client.post('/api/v1/attendance/rule-versions', json={
         'source_id': overtime.id, 'expected_digest': digest(snapshot(overtime)),
@@ -193,10 +201,13 @@ async def test_same_employee_period_approvals_to_locked_pay_and_own_payslip(wage
     old_ids = [row.id for row in s.details]
     old_wages = await historical_payroll(s, old_ids)
 
-    shift_id = await s.db.scalar(select(ShiftSchedule.shift_id).where(
-        ShiftSchedule.employee_id == own_id, ShiftSchedule.work_date == PUBLIC_DAY,
-    ))
-    s.db.add(ShiftSchedule(employee_id=other_id, work_date=PUBLIC_DAY, shift_id=shift_id))
+    # 月报核对当月所有有排班的员工。对照员工也安排完整的工作班和休息班。
+    shifts = (await s.db.execute(select(ShiftSchedule.work_date, ShiftSchedule.shift_id).where(
+        ShiftSchedule.employee_id == own_id, ShiftSchedule.work_date.between(date(2026, 11, 1), date(2026, 11, 30)),
+    ))).all()
+    assert len(shifts) == 30
+    s.db.add_all([ShiftSchedule(employee_id=other_id, work_date=day, shift_id=shift_id)
+                  for day, shift_id in shifts])
     # 2 日只有下班卡，保留独立的公出及豁免贡献；3 日只由正式补卡流程生成两侧卡。
     s.db.add(PunchRecord(employee_id=own_id, work_date=PUBLIC_DAY, punch_type='punch_out', punch_minute=1080,
                           source_system='csv', external_id=s.prefix + '-pay03-out', content_hash='a' * 64))

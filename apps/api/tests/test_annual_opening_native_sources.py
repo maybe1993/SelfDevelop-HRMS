@@ -168,7 +168,7 @@ async def test_normal_annual_adoption_including_zero_is_not_reused_as_legacy_inc
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('damage', ['task_formula', 'item_formula', 'tax_snapshot', 'income_item', 'annual_basis', 'task_period', 'mixed_annual_formula'])
+@pytest.mark.parametrize('damage', ['task_formula', 'item_formula', 'tax_snapshot', 'income_item', 'annual_basis', 'task_period', 'late_detail', 'next_year_detail', 'mixed_annual_formula'])
 async def test_explicit_legacy_missing_original_data_is_pending_and_never_default_zero(native_wages, damage):
     s = native_wages
     await normal_lock(s)
@@ -184,6 +184,8 @@ async def test_explicit_legacy_missing_original_data_is_pending_and_never_defaul
         if damage == 'income_item': await db.delete(item)
         if damage == 'annual_basis': detail.annual_payroll_basis = {'unverified_old_basis': True}
         if damage == 'task_period': task.period = '2026-10'
+        if damage == 'late_detail': detail.period = '2026-12'
+        if damage == 'next_year_detail': detail.period = '2027-01'
         if damage == 'mixed_annual_formula':
             item.formula_used = 'base_salary + annual_payment'
             snapshot = json.loads(task.rule_snapshot)
@@ -194,6 +196,8 @@ async def test_explicit_legacy_missing_original_data_is_pending_and_never_defaul
     value = await read(s)
     wage, = value['wages']
     assert value['status'] == 'NEEDS_REVIEW' and wage['issues']
+    if damage in ('late_detail', 'next_year_detail', 'task_period'):
+        assert 'TASK_PERIOD_MISMATCH' in {issue['code'] for issue in wage['issues']}
     assert not wage['can_select_for_opening'] and not wage['can_confirm_no_annual_income']
     assert wage['no_annual_income'] is None and wage['candidate_annual_amount'] is None
     assert await sources(s) == before
