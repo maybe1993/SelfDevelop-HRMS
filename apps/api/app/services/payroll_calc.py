@@ -161,18 +161,7 @@ def validate_item(item: SalaryItem, all_codes: set[str]) -> None:
     if not item.code:
         raise PayrollRuleError("薪资项编码不能为空")
 
-    try:
-        refs = collect_references(item.formula)
-    except ExpressionError as e:
-        raise PayrollRuleError(f"薪资项「{item.name}」公式语法错误：{e}")
-
-    known = all_codes | set(FIELD_SPECS.keys())
-    missing = refs - known
-    if missing:
-        raise PayrollRuleError(
-            f"薪资项「{item.name}」引用了无法解析的名称：{sorted(missing)}。"
-            f"请检查拼写，或确认该薪资项已创建。"
-        )
+    validate_fields(item, all_codes)
 
 
 def _edit_distance(a: str, b: str) -> int:
@@ -204,36 +193,80 @@ def _closest_field(name: str) -> str | None:
     return best if best_d <= limit else None
 
 
+def _check_formula(node: tuple) -> object:
+    """只核对能确定的数值。None 表示要等到试算才知道，不能拿零替代。"""
+    kind = node[0]
+    if kind == "var":
+        return None
+    if kind == "num":
+        return node[1]
+    if kind == "call":
+        name, args = node[1:]
+        count = {"IF": 3, "CLAMP": 3, "ABS": 1, "ROUND": 2}.get(name)
+        if count and len(args) != count:
+            raise ExpressionError(f"请在 {name} 的括号里填写 {count} 项内容")
+        if not args:
+            raise ExpressionError(f"请在 {name} 的括号里填写要计算的内容")
+        if name == "COALESCE":
+            # 和试算一致，只有计算失败时才采用下一项。遇到变量则留待试算。
+            for arg in args:
+                try:
+                    return _check_formula(arg)
+                except ExpressionError:
+                    continue
+            raise ExpressionError("请至少提供一个可以计算的备选值")
+        values = [_check_formula(arg) for arg in args]
+        if None in values:
+            return None
+        return evaluate(("call", name, [("num", v) for v in values]), {})
+    if kind == "neg":
+        value = _check_formula(node[1])
+        return None if value is None else evaluate(("neg", ("num", value)), {})
+
+    _, op, left, right = node
+    a = _check_formula(left)
+    if kind == "logic":
+        if a is None:
+            return None
+        if op == "not":
+            return not a
+        if (op == "and" and not a) or (op == "or" and a):
+            return bool(a)
+    b = _check_formula(right)
+    if op == "/" and b == 0:
+        raise ExpressionError("除数不能为 0，请检查除号后面的数字或算式")
+    if a is None or b is None:
+        return None
+    return evaluate((kind, op, ("num", a), ("num", b)), {})
+
+
 def validate_fields(item: SalaryItem, all_codes: set[str] | None = None) -> None:
-    """校验公式引用的变量都在字段白名单或已声明薪资项内。
-
-    白名单外的名字在求值时会变成 0——那会让 HR 拼错字段后
-    **静默算成 0**，因此必须在发布时拦住并给出近似提示。
-
-    公式可以引用其他薪资项（同样是裸变量名），因此 all_codes 里的
-    编码不视为未知。
-    """
+    """保存、发布和试算采用同样的公式检查。"""
     try:
-        unknown = collect_references(item.formula)
-    except ExpressionError as e:
-        raise PayrollRuleError(f"薪资项「{item.name}」公式语法错误：{e}")
-
-    known = set(FIELD_SPECS.keys()) | set(all_codes or set())
-    bad = unknown - known
-    if bad:
-        suggestion: dict[str, str] = {}
-        for b in bad:
-            best = _closest_field(b)
-            if best:
-                suggestion[b] = f"{best}（{FIELD_SPECS[best]}）"
-        extra = (
-            f"你是否想用：{suggestion}"
-            if suggestion
-            else f"可用字段：{sorted(FIELD_SPECS)[:8]} …（共 {len(FIELD_SPECS)} 个）"
-        )
+        node = parse(item.formula)
+        names: set[str] = set()
+        _walk_vars(node, names)
+    except (ExpressionError, RecursionError) as e:
         raise PayrollRuleError(
-            f"薪资项「{item.name}」引用了未知变量：{sorted(bad)}。{extra}"
+            f"薪资项「{item.name}」的公式写法有误，请检查括号、运算符和函数名。"
+        ) from e
+    bad = sorted(names - set(FIELD_SPECS) - set(all_codes or ()))
+    if bad:
+        hints = []
+        for name in bad:
+            best = _closest_field(name)
+            if best:
+                hints.append(f"「{name}」是否应为「{FIELD_SPECS[best]}（{best}）」？")
+        extra = "".join(hints) or "请从可用字段中选择。如需引用其他薪资项，请先创建该项。"
+        raise PayrollRuleError(
+            f"薪资项「{item.name}」的公式中找不到「{'、'.join(bad)}」。{extra}"
         )
+    try:
+        _check_formula(node)
+    except ExpressionError as e:
+        raise PayrollRuleError(f"薪资项「{item.name}」的公式有误。{e}。") from e
+    except (ArithmeticError, ValueError, RecursionError, IndexError) as e:
+        raise PayrollRuleError(f"薪资项「{item.name}」无法计算，请核对数值和小数位数。") from e
 
 
 def piecework_item(items: list[SalaryItem]) -> SalaryItem | None:
@@ -309,7 +342,6 @@ def validate_graph(items: list[SalaryItem]) -> list[SalaryItem]:
 
     for i in items:
         validate_item(i, codes)
-        validate_fields(i, codes)
 
     piecework_item(items)
     comprehensive_hours_item(items)
@@ -343,9 +375,9 @@ def validate_graph(items: list[SalaryItem]) -> list[SalaryItem]:
         remaining.pop(code, None)
 
     if remaining:
-        cycle = sorted(remaining)
+        cycle = "、".join(by_code[c].name for c in sorted(remaining))
         raise PayrollRuleError(
-            f"薪资项依赖存在循环：{cycle}。循环依赖无法计算，请在发布前修正。"
+            f"薪资项之间有循环引用，无法计算。请检查「{cycle}」，去掉对自身或彼此的引用。"
         )
 
     # 拓扑序必须与 calc_order 一致性检查（可自动重排，仅提示）
@@ -500,11 +532,15 @@ def run_payroll(
                 if item.item_type == 'statistical' and references & prorating_names:
                     prorating_names.add(item.code)
         except ExpressionError as e:
+            if "除数不能为 0" in str(e):
+                raise PayrollRuleError(
+                    f"薪资项「{item.name}」本次计算的除数为 0，请核对当期数据和公式后重新试算。"
+                ) from e
             raise PayrollRuleError(
-                f"薪资项「{item.name}」求值失败：{e}。"
-                f"公式：{item.formula}。"
-                f"若该字段本月本就应为 0，请在计算入参中显式传 0。"
+                f"薪资项「{item.name}」无法计算，请核对公式中各项的当期数据。"
             ) from e
+        except (ArithmeticError, ValueError, RecursionError, IndexError) as e:
+            raise PayrollRuleError(f"薪资项「{item.name}」无法计算，请核对当期数值和小数位数。") from e
 
         if raw is None:
             amount = Decimal("0")

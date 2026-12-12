@@ -322,7 +322,7 @@ class TestFailSafeGuards:
                 [item("X", "actual_minutes", item_type="income")],
                 {"base_salary": D("10000")},
             )
-        assert "求值失败" in str(e.value)
+        assert "无法计算" in str(e.value) and "当期数据" in str(e.value)
 
     def test_explicit_zero_works(self):
         """显式传 0 表示"本月无加班"是可以的。"""
@@ -345,3 +345,31 @@ class TestFailSafeGuards:
         """白名单外的函数必须拒绝——安全底线。"""
         with pytest.raises(PayrollRuleError):
             validate_graph([item("X", "__import__('os')")])
+
+
+@pytest.mark.parametrize("formula", [
+    "base_salary / 0", "base_salary / (2 - 2)", "ROUND(base_salary / ABS(-0), 2)",
+    "base_salary / COALESCE(0, 1)", "base_salary / ROUND(0.001, 2)",
+    "base_salary / (1 / (4 - 4))", "base_salary / IF(1, 0, 2)",
+])
+def test_known_zero_divisor_rejected_before_publication(formula):
+    row = item("BASE", formula, name="基本工资")
+    for check in (lambda: validate_fields(row), lambda: validate_graph([row])):
+        with pytest.raises(PayrollRuleError, match="基本工资.*除数不能为 0"):
+            check()
+
+
+@pytest.mark.parametrize("formula", ["ABS()", "MIN()", "ROUND(1)", "base_salary +", "MAX(1, )"])
+def test_invalid_formula_explained_by_name(formula):
+    with pytest.raises(PayrollRuleError, match="全勤奖金"):
+        validate_fields(item("BONUS", formula, name="全勤奖金"))
+
+
+def test_dynamic_denominator_uses_real_values_and_preserves_valid_fallbacks():
+    rows = [item("AVERAGE", "base_salary / actual_minutes")]
+    validate_graph(rows)
+    assert run_payroll(rows, {"base_salary": D(100), "actual_minutes": D(4)}).gross_pay == D(25)
+    with pytest.raises(PayrollRuleError, match="当期数据"):
+        run_payroll(rows, {"base_salary": D(100), "actual_minutes": D(0)})
+    for formula in ("COALESCE(1 / 0, 1)", "1 or (1 / 0)", "1 / COALESCE(1 / 0, 1)"):
+        assert run_payroll([item("ONE", formula)], {}).gross_pay == D(1)
