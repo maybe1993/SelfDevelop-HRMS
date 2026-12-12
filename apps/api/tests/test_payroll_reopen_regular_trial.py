@@ -310,6 +310,9 @@ async def test_trial_snapshot_keeps_original_issue_and_adjustment_outside_calcul
         async with s.factory() as db:
             snapshot = (await db.get(PayrollReopenTrial, saved.json()['saved_trial']['id'])).snapshot
         records = snapshot['original_records']
+        assert snapshot['insurance_basis'] == original.insurance_basis
+        assert snapshot['attendance_period_basis'] == original.attendance_period_basis
+        assert snapshot['salary_rate_basis'] == original.salary_rate_basis
         assert [row['id'] for row in records['payslip_issues']] == [issued.json()['payslip_id']]
         [before] = records['adjustments']
         assert (before['id'], Decimal(before['amount'])) == (adjustment.json()['id'], Decimal('125.50'))

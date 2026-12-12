@@ -27,6 +27,8 @@ def reopen_trial_snapshot(revision_id, task, original, result, original_records)
         summary=summary, original_rule_snapshot=task.rule_snapshot, original_tax_snapshot=original.tax_snapshot,
         original_records=original_records,
         calculation=result.calculation_basis, draft_tax_snapshot=result.draft.tax_snapshot,
+        insurance_basis=result.draft.insurance_basis, attendance_period_basis=result.draft.attendance_period_basis,
+        salary_rate_basis=result.draft.salary_rate_basis,
         attendance_snapshot=result.draft.attendance_snapshot, absence_basis=result.draft.absence_payroll_basis,
         current_tax_ledger=dict(id=tax_ledger.id, version=tax_ledger.version, months_paid=tax_ledger.months_paid,
                                 basis=tax_ledger.basis, balances=balances(tax_ledger.values)),
