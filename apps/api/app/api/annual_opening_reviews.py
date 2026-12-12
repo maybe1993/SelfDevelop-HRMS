@@ -80,6 +80,13 @@ async def _final_access(request, db, principal, employee_id, *, write=False):
     return fresh
 
 
+UPLOADER_NOTICE = '只有上传本次所用原表的薪资专员才能确认。请核对原表的上传人。'
+
+
+def _uploader_allowed(value, user_id):
+    return not value.get('uploaders') or value['uploaders'] == {user_id}
+
+
 async def _state(db, employee_id, year):
     plans = list((await db.scalars(select(AnnualPaymentPlan).where(
         AnnualPaymentPlan.employee_id == employee_id, AnnualPaymentPlan.year == year)
@@ -112,7 +119,7 @@ async def _state(db, employee_id, year):
         plan_digest=plan.digest, opening_digest=opening_digest, native_revision=native['revision'],
         external=external, document_links=choice['links'], reviews=[dict(id=row.id, digest=row.digest) for row in reviews]))
     return dict(plan=plan, opening=opening, opening_digest=opening_digest, reviews=reviews,
-        native=native, external=external, external_months=choice['months'], previous=previous, configuration_token=token,
+        native=native, external=external, external_months=choice['months'], uploaders=choice['uploaders'], previous=previous, configuration_token=token,
         status=status, message=message)
 
 
@@ -209,7 +216,8 @@ async def read_reviews(employee_id: int, request: Request, db: DbSession, princi
             and latest[0].opening_digest == value['opening_digest']
             and (await store.source_status(db, latest[0]))['sources_current'])
         fresh = await _final_access(request, db, principal, employee_id)
-        can_save = fresh.has_permission('salary:write') and value['status'] == 'REVIEW_REQUIRED'
+        different = value['status'] == 'REVIEW_REQUIRED' and not _uploader_allowed(value, fresh.user_id)
+        can_save = fresh.has_permission('salary:write') and value['status'] == 'REVIEW_REQUIRED' and not different
         return dict(employee_id=employee_id, year=year, plan_id=value['plan'].id if value['plan'] else None,
             plan_version=value['plan'].version if value['plan'] else None, plan_digest=value['plan'].digest if value['plan'] else None,
             opening=dict(through_period=value['opening']['through_period'], paid_annual=value['opening']['paid_annual']) if value['opening'] else None,
@@ -218,7 +226,7 @@ async def read_reviews(employee_id: int, request: Request, db: DbSession, princi
             status=value['status'], can_save=can_save, total=len(latest), items=items,
             external_documents_pending=value['status'] == 'PENDING_EXTERNAL_DOCUMENTS',
             external_months=value.get('external_months', []) if can_save else [],
-            adoption_available=can_save, payroll_integration=current, message=value['message'])
+            adoption_available=can_save, payroll_integration=current, message=UPLOADER_NOTICE if different else value['message'])
     except DOMAIN_ERRORS as exc:
         # 登录在业务等待中失效时，优先按真实登录失效处理，不伪装成资料错误。
         await current_login(request, db)
@@ -247,6 +255,8 @@ async def create_review(employee_id: int, payload: ReviewCreate, request: Reques
             await _final_access(request, db, principal, employee_id, write=True)
             return dict(id=existing.id, idempotent=True, review=item, payroll_integration=item['payroll_integration'],
                 message='这份核对已经保存，本次只回读原记录，没有重复保存。')
+        if payload.adopt_for_payroll and not _uploader_allowed(value, principal.user_id):
+            raise Forbidden('salary:write', UPLOADER_NOTICE)
         _check_current(value, payload)
         if not payload.adopt_for_payroll and (value['external'] or any(row.sources.get('adoption') for row in value['reviews'])):
             raise store.OpeningReviewStoreError('请重新打开逐月核对，确认本次采用的工资来源。')

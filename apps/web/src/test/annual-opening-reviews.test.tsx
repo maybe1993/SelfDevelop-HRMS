@@ -319,6 +319,8 @@ it('混合来源按月份核对，同月外部原件跳过，系统工资仍逐�
     { period: skippedNovember.period, amount: '100.25', wage_count: 2 },
   ]) as never)
   const dialog = await openAdoption()
+  expect(screen.getByText('用于补缺的原表须由上传这些原表的同一位薪资专员确认。', { exact: false })).toBeInTheDocument()
+  expect(screen.getByText('跳过的原表无需核对上传人。', { exact: false })).toBeInTheDocument()
   const skipped = (await within(dialog).findByText('该月已有系统工资，外部原件已跳过')).closest('tr')
   expect(skipped).not.toBeNull()
   expect(within(skipped!).getByText('0.00')).toBeInTheDocument()
@@ -390,4 +392,36 @@ it('只读历史保留曾确认用于后续算薪且来源有变化的记录', a
   await screen.findByText('这份历史记录曾确认用于后续算薪。')
   expect(screen.queryByText('本接续期已确认用于后续算薪。')).not.toBeInTheDocument()
   expect(vi.mocked(api.get).mock.calls.some(([path]) => path.includes('/native?'))).toBe(false)
+})
+
+const uploaderRequired = '只有上传本次所用原表的薪资专员才能确认。请核对原表的上传人。'
+
+function uploaderBlockedState(): OpeningReviewState {
+  return { ...state(false), adoption_available: false, external_months: [], message: uploaderRequired }
+}
+
+it('有工资维护权限的薪资专员不是本次所用原表的上传人时只可查核对历史', async () => {
+  saved = [row()]
+  vi.mocked(api.get).mockResolvedValue(uploaderBlockedState() as never)
+  render(component())
+  await screen.findByText(uploaderRequired)
+  expect(screen.queryByRole('button', { name: '开始核对已发年度款' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '开始逐单核对' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '查看记录501的核对明细' }))
+  await screen.findByText('原工资与核对记录一致；尚未用于计算工资。')
+  expect(vi.mocked(api.get).mock.calls.some(([path]) => path.includes('/native?'))).toBe(false)
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+it('打开核对前重新读取到上传人限制时，返回历史并隐藏确认入口', async () => {
+  vi.mocked(api.get).mockResolvedValue(uploaderBlockedState() as never)
+  vi.mocked(api.get).mockResolvedValueOnce({ ...state(), adoption_available: true, external_months: [] } as never)
+  render(component())
+  fireEvent.click(await screen.findByRole('button', { name: '开始核对已发年度款' }))
+  await screen.findByText(uploaderRequired)
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(screen.queryByRole('button', { name: '开始核对已发年度款' })).not.toBeInTheDocument()
+  expect(vi.mocked(api.get).mock.calls.some(([path]) => path.includes('/native?'))).toBe(false)
+  expect(api.post).not.toHaveBeenCalled()
 })

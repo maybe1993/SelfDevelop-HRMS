@@ -89,7 +89,9 @@ async def preview_for(db, employee, year, *, include_zero=False):
             opening = None
     if legacy and (not opening or opening['through_period']<max(legacy)):
         raise AnnualPaymentError('原年度旧工资尚未核对接续，不能按0登记多发款')
-    from app.services.annual_opening_adoption import payroll_review
+    from app.services.annual_opening_adoption import payroll_review, require_coverage
+    await require_coverage(db, employee.id, year, opening,
+                           start=ledger['rehire_date'][:7] if ledger['rehire_date'] else None)
     review = await payroll_review(db, plans[-1], opening) if opening else None
     evidence = {'opening_review': review} if review else {}
     projection = year_entitlement(employee, profiles, year)

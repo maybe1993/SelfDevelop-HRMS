@@ -7,10 +7,12 @@ import pytest
 import pytest_asyncio
 from sqlalchemy import delete, select
 
+from app.core.security import hash_password
+from app.core.session import invalidate_sessions_for_users
 from app.models.annual_opening_review import AnnualOpeningReview
 from app.models.legacy_payroll_document import LegacyPayrollDocumentCell, LegacyPayrollDocumentLink
 from app.models.payroll_source_document import PayrollSourceBlob, PayrollSourceDocument
-from app.models.system import Employee
+from app.models.system import Employee, User, UserRole
 from app.services.payroll_source_documents import original_bytes
 from tests.rbac_client import patch_user
 from tests.test_annual_opening_native_api import native_api  # noqa: F401
@@ -31,6 +33,7 @@ async def adoption_api(review_api):
     s = review_api
     s.admin = s.a
     s.adoption_documents = []
+    s.adoption_peer_ids = []
     assert (await patch_user(s.a, s.uid, {'employee_id': s.native_api_other})).status_code == 200
     try:
         s.specialist = await role_client(s, permissions=WRITE)
@@ -52,7 +55,35 @@ async def adoption_api(review_api):
             await db.execute(delete(PayrollSourceDocument).where(PayrollSourceDocument.id.in_(s.adoption_documents)))
             await db.execute(delete(PayrollSourceBlob).where(PayrollSourceBlob.digest.in_(digests),
                 ~PayrollSourceBlob.digest.in_(select(PayrollSourceDocument.blob_digest))))
+            if s.adoption_peer_ids:
+                await db.execute(delete(AnnualOpeningReview).where(AnnualOpeningReview.created_by.in_(s.adoption_peer_ids)))
+                await db.execute(delete(UserRole).where(UserRole.user_id.in_(s.adoption_peer_ids)))
+                await db.execute(delete(User).where(User.id.in_(s.adoption_peer_ids)))
             await db.commit()
+        if s.adoption_peer_ids:
+            await invalidate_sessions_for_users(s.redis, s.adoption_peer_ids)
+
+
+async def login_peer_specialist(s):
+    username, password = f'adoption-{uuid4().hex[:16]}', uuid4().hex
+    async with s.factory() as db:
+        peer = User(username=username, password_hash=hash_password(password), status='active', must_change_password=False)
+        db.add(peer)
+        await db.flush()
+        db.add(UserRole(user_id=peer.id, role_id=s.rid))
+        await db.commit()
+        s.adoption_peer_ids.append(peer.id)
+    client = s.client()
+    login = await client.post('/api/v1/auth/login', json={'username': username, 'password': password})
+    assert login.status_code == 200 and client.cookies.get('session_id')
+    client.headers['X-CSRF-Token'] = client.cookies['csrf_token']
+    response = await client.get('/api/v1/auth/me')
+    assert response.status_code == 200
+    identity = response.json()
+    assert identity['user_id'] == peer.id != s.uid and not identity['is_super']
+    assert set(identity['permissions']) == set(WRITE)
+    assert identity['field_visibility']['payroll:view_amount']['payroll'] == 'visible'
+    return client, peer.id
 
 
 async def read_review(client, path):
@@ -99,23 +130,31 @@ async def external_wage(s, employee_mapping, employee_id, *, period, amount, kin
     return wage_version, positions, content
 
 
-async def link_original(s, employee_id, original, kind):
-    wage_version, positions, content = original
+async def upload_original(s, original, kind, *, client=None, uploader_id=None):
+    _, _, content = original
     mime = 'text/csv' if kind == 'csv' else 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    registration = await s.specialist.post('/api/v1/payroll/source-documents', data={'request_key': str(uuid4())},
-        files={'file': (f'合成原工资.{kind}', content, mime)})
+    registration = await (client or s.specialist).post('/api/v1/payroll/source-documents',
+        data={'request_key': str(uuid4())}, files={'file': (f'合成原工资.{kind}', content, mime)})
     assert registration.status_code == 201, registration.text
     document_id = UUID(registration.json()['document_id'])
     s.adoption_documents.append(document_id)
-    path = f'/api/v1/hr/employees/{employee_id}/legacy-payroll-document-links'
-    response = await s.specialist.post(path, params=YEAR, json=create_body(wage_version, document_id, positions))
-    assert response.status_code == 201, response.text
-    link = response.json()['link']
-    assert link['created_by'] == s.uid and link['integrity_verified'] and link['current_for_review']
+    async with s.factory() as db:
+        document = await db.get(PayrollSourceDocument, document_id)
+        assert document.created_by == (s.uid if uploader_id is None else uploader_id)
     return document_id
 
 
-async def assert_original(s, employee_id, document_id, original):
+async def link_original(s, employee_id, original, document_id, *, client=None, linker_id=None):
+    wage_version, positions, _ = original
+    path = f'/api/v1/hr/employees/{employee_id}/legacy-payroll-document-links'
+    response = await (client or s.specialist).post(path, params=YEAR, json=create_body(wage_version, document_id, positions))
+    assert response.status_code == 201, response.text
+    link = response.json()['link']
+    assert link['created_by'] == (s.uid if linker_id is None else linker_id)
+    assert link['integrity_verified'] and link['current_for_review']
+
+
+async def assert_original(s, employee_id, document_id, original, *, uploader_id=None, linker_id=None):
     wage_version, positions, content = original
     path = f'/api/v1/hr/employees/{employee_id}/legacy-payroll-document-links'
     response = await s.b.get(path, params=YEAR)
@@ -123,10 +162,12 @@ async def assert_original(s, employee_id, document_id, original):
     item = next(item for item in response.json()['items'] if item['wage_version_id'] == wage_version.id)
     link, = item['links']
     assert link['document_id'] == str(document_id) and link['positions'] == positions
+    assert link['created_by'] == (s.uid if linker_id is None else linker_id)
     assert link['integrity_verified'] and link['current_for_review']
     async with s.factory() as db:
         document = await db.get(PayrollSourceDocument, document_id)
-        assert document.created_by == s.uid and await original_bytes(db, document) == content
+        assert document.created_by == (s.uid if uploader_id is None else uploader_id)
+        assert await original_bytes(db, document) == content
 
 
 @pytest.mark.asyncio
@@ -171,13 +212,17 @@ async def test_specialist_adopts_system_only_and_keeps_the_original_review(adopt
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('kind', ['csv', 'xlsx'])
-async def test_external_original_only_fills_a_month_without_system_wages(adoption_api, kind):
+@pytest.mark.parametrize('kind, link_skipped_month', [('csv', False), ('xlsx', True)], ids=['csv', 'xlsx'])
+async def test_external_original_only_fills_a_month_without_system_wages(adoption_api, kind, link_skipped_month):
     s = adoption_api
     employee_mapping, _ = await mapping(s)
     missing_month = await external_wage(s, employee_mapping, s.eid, period='2026-09', amount='150.00', kind=kind)
-    await external_wage(s, employee_mapping, s.eid, period='2026-11', amount='75.00', kind=kind)
-    document_id = await link_original(s, s.eid, missing_month, kind)
+    skipped_month = await external_wage(s, employee_mapping, s.eid, period='2026-11', amount='75.00', kind=kind)
+    document_id = await upload_original(s, missing_month, kind)
+    await link_original(s, s.eid, missing_month, document_id)
+    if link_skipped_month:
+        skipped_document = await upload_original(s, skipped_month, kind, client=s.a, uploader_id=s.aid)
+        await link_original(s, s.eid, skipped_month, skipped_document)
 
     old_payroll = await sources(s)
     old_external = await source_rows(s)
@@ -207,6 +252,51 @@ async def test_external_original_only_fills_a_month_without_system_wages(adoptio
     assert recorded['id'] == result['id'] and recorded['payroll_integration'] is True
     assert await sources(s) == protected and await source_rows(s) == old_external
     await assert_original(s, s.eid, document_id, missing_month)
+    if link_skipped_month:
+        await assert_original(s, s.eid, skipped_document, skipped_month, uploader_id=s.aid)
+
+
+@pytest.mark.asyncio
+async def test_only_original_uploader_can_adopt_even_when_another_specialist_linked_it(adoption_api):
+    s = adoption_api
+    await opening_plan(s, s.eid, '150.00')
+    employee_mapping, _ = await mapping(s)
+    original = await external_wage(s, employee_mapping, s.eid, period='2026-09', amount='150.00', kind='csv')
+    document_id = await upload_original(s, original, 'csv')
+    peer, peer_id = await login_peer_specialist(s)
+    await link_original(s, s.eid, original, document_id, client=peer, linker_id=peer_id)
+    administrator = await s.a.get('/api/v1/auth/me')
+    assert administrator.status_code == 200
+    assert administrator.json()['user_id'] == s.aid != s.uid and administrator.json()['is_super']
+
+    owner = await read_review(s.specialist, s.review_path)
+    assert owner['status'] == 'REVIEW_REQUIRED'
+    assert owner['can_save'] is True and owner['adoption_available'] is True and owner['configuration_token']
+    body = await adopt_form(s, s.specialist)
+    old_payroll, old_external = await sources(s), await source_rows(s)
+    independent = await read_review(s.b, s.review_path)
+    assert independent['total'] == 0
+    assert s.b.cookies['session_id'] not in {peer.cookies['session_id'], s.a.cookies['session_id']}
+    for client in (peer, s.a):
+        value = await read_review(client, s.review_path)
+        assert value['status'] == 'REVIEW_REQUIRED' and value['external_documents_pending'] is False
+        assert value['can_save'] is False and value['adoption_available'] is False
+        assert value['configuration_token'] is None
+        refused = await client.post(s.review_path, params=YEAR, json=body)
+        assert refused.status_code == 403, refused.text
+        assert await read_review(s.b, s.review_path) == independent
+        assert await read_review(s.specialist, s.review_path) == owner
+        assert await saved_rows(s, s.eid) == []
+        assert await sources(s) == old_payroll and await source_rows(s) == old_external
+        await assert_original(s, s.eid, document_id, original, linker_id=peer_id)
+
+    saved = await s.specialist.post(s.review_path, params=YEAR, json=body)
+    assert saved.status_code == 201, saved.text
+    record, = (await read_review(s.b, s.review_path))['items']
+    assert record['id'] == saved.json()['id'] and record['created_by'] == s.uid
+    assert record['payroll_integration'] is True
+    assert await sources(s) == old_payroll and await source_rows(s) == old_external
+    await assert_original(s, s.eid, document_id, original, linker_id=peer_id)
 
 
 @pytest.mark.asyncio
@@ -240,7 +330,8 @@ async def test_external_only_requires_verified_original_then_can_be_adopted(adop
     assert await saved_rows(s, employee_id) == []
     assert await sources(s) == protected and await source_rows(s) == old_external
 
-    document_id = await link_original(s, employee_id, original, 'csv')
+    document_id = await upload_original(s, original, 'csv')
+    await link_original(s, employee_id, original, document_id)
     ready = await read_review(s.specialist, paths.review_path)
     assert ready['adoption_available'] is True and ready['external_documents_pending'] is False
     assert ready['external_months'] == [dict(period='2026-11', amount='150.00', wage_count=1, source='external')]

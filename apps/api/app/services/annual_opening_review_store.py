@@ -217,6 +217,8 @@ async def prepare_review_sources(db, *, plan_id, actor_id, expected_native_revis
         choice = await choose(db, {w['snapshot']['detail']['period'] for w in native['native_snapshots']}, refs, external)
         if choice['pending']:
             _error('请先核对缺少系统工资月份的原件。')
+        if choice['uploaders'] - {actor_id}:
+            _error('只有上传本次所用原表的薪资专员才能确认。请核对原表的上传人。')
         external = choice['bundle']
         if not native['system_wages'] and not external['historical_wages']:
             _error('请先补齐原工资，不能按零确认。')
@@ -301,7 +303,7 @@ async def source_status(db, row):
     if current and native_current and value.get('adoption'):
         from app.services.annual_opening_adoption import choose
         choice = await choose(db, {w['period'] for w in native['wages']}, value['external_source_references'], external)
-        current = not choice['pending'] and value['adoption'] == dict(links=choice['links'], months=choice['months'])
+        current = not choice['pending'] and not (choice['uploaders'] - {row.created_by}) and value['adoption'] == dict(links=choice['links'], months=choice['months'])
     return dict(history_valid=True, sources_current=current is True and native_current,
         native_current=native_current, external_current=current is True,
         status='CURRENT' if current is True and native_current else 'NEEDS_REVIEW')

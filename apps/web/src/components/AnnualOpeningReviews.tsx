@@ -44,7 +44,15 @@ export default function AnnualOpeningReviews({ employee }: { employee: number })
     try {
       const state = await loadOpeningReviews(employee, year)
       if (!alive() || request !== serial.current || !currentAccess.current.canWrite) return
-      if (!state.can_save) throw reviewError(state.message)
+      if (!state.can_save) {
+        if (state.adoption_available === false) {
+          close()
+          setPage(1)
+          setData(state)
+          return
+        }
+        throw reviewError(state.message)
+      }
       const native = await loadNativeSources(employee, year)
       if (!alive() || request !== serial.current || !currentAccess.current.canWrite) return
       const wages = checkedReviewWages(state, native)
@@ -106,14 +114,17 @@ export default function AnnualOpeningReviews({ employee }: { employee: number })
   return <Card title="旧年度款逐月核对">
     {current && (supportsAdoption
       ? <Alert type="info" showIcon message="同一员工同一月份优先使用系统工资。Excel 或 CSV 原件只补系统没有的月份。"
-        description="登记的薪资专员核对并确认后，已发年度款直接用于后续算薪，无需另行审批。已锁工资保留。" />
+        description="用于补缺的原表须由上传这些原表的同一位薪资专员确认。跳过的原表无需核对上传人。确认后直接用于后续算薪，无需另行审批。已锁工资保留。" />
       : <Alert type="info" showIcon message="先查看原工资，再逐单确认并另存核对。原工资和原计划保留，不会因此计算或发放工资。"
         description="本次只办理本系统原工资；发现外部资料时仍须补齐可取用的原件，不能用文件摘要代替。" />)}
     <Space wrap style={{ margin: '12px 0' }}>
       <span>核对年份</span><InputNumber aria-label="逐月核对年份" value={year} min={1900} max={9998} precision={0} disabled={open || busy}
         onChange={value => { if (value !== null && Number.isInteger(value) && value >= 1900 && value <= 9998) { setYear(value); setPage(1) } }} />
       <Button disabled={loading || open || busy} onClick={() => setReload(n => n + 1)}>重新读取核对历史</Button>
-      <RoleButton permission="salary:write" disabled={loading || !!error || !current?.can_save || open || busy} onClick={() => void start()}>{supportsAdoption ? '开始核对已发年度款' : '开始逐单核对'}</RoleButton>
+      {(!supportsAdoption || current?.can_save) && <RoleButton permission="salary:write"
+        disabled={loading || !!error || !current?.can_save || open || busy} onClick={() => void start()}>
+        {supportsAdoption ? '开始核对已发年度款' : '开始逐单核对'}
+      </RoleButton>}
     </Space>
     {!canWrite && <Alert type="info" message="当前仅可查看核对历史。如需补充，请联系有权限的薪资专员。" />}
     {loading && <p role="status">正在读取核对历史，请稍候…</p>}

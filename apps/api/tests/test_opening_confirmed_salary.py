@@ -19,6 +19,7 @@ from tests.test_annual_opening_reviews_api import form
 from tests.test_hs02_sessions import accounts
 from tests.test_payroll_transactions import payroll_transactions
 from tests.test_annual_payroll_api import annual_api, plan, trial, lock, get_detail, december
+from types import SimpleNamespace
 from tests.test_legacy_payroll_document_links import setup, attach
 from tests.test_insurance_piecework_visibility import role_login
 
@@ -42,13 +43,40 @@ async def test_confirmed_annual_wage_deducted_once_and_stale_confirmation_stops_
                                         formula='2000', item_type='income', calc_order=5),
                             SalaryItem(scheme_id=s.schemes[0], code='RECOVERY', name='年度多发款本期扣回',
                                        formula='annual_overpayment_repayment', item_type='deduction', calc_order=30)])
-        await plan(s, opening=dict(through_period='2026-09', paid_annual='150', pending_deductions=[]))
-        # 不得只根据手填的已发合计计算。
-        assert (await trial(s)).status_code == 409
-        source, document, positions, _, _ = await setup(s)
-        await attach(s, source, document, positions)
-        assert (await trial(s)).status_code == 409
         specialist = await role_login(s, ['payroll:read', 'salary:write'], {'payroll:view_amount': {'payroll':'visible'}})
+        opening = dict(through_period='2026-09', paid_annual='150', pending_deductions=[])
+        if overpaid:
+            await plan(s, opening=opening)
+            # 不得只根据手填的已发合计计算。
+            assert (await trial(s)).status_code == 409
+        else:
+            # 试算完成后才登记历史工资，原计划没有接续月份。
+            initial = await trial(s)
+            assert initial.status_code == 200, initial.text
+            pending_task = initial.json()['task_id']
+            original = await get_detail(s, pending_task)
+        uploader = SimpleNamespace(factory=s.factory, aid=s.uid, eid=s.eid, lp_prefix=s.lp_prefix,
+                                   link_documents=s.link_documents)
+        source, document, positions, _, _ = await setup(uploader)
+        assert document.created_by == s.uid
+        await attach(s, source, document, positions)
+        if not overpaid:
+            assert (await trial(s)).status_code == 409
+            assert (await lock(s, pending_task)).status_code == 409
+            untouched = await get_detail(s, pending_task)
+            assert untouched.status == original.status and untouched.annual_payroll_basis == original.annual_payroll_basis
+            choice = await s.b.get(f'/api/v1/payroll/annual-recoveries/{s.eid}?year=2026')
+            assert choice.status_code == 409
+            url = f'/api/v1/hr/employees/{s.eid}/annual-payment-plans?year=2026'
+            old = (await specialist.get(url)).json()
+            assert old['legacy_through'] == '2026-09' and old['opening_required']
+            short = await specialist.post(url, json=dict(expected_configuration_token=old['configuration_token'],
+                    month_ratios=[dict(month=12,ratio='1')], reason='遗漏九月',
+                    opening_balance=dict(opening, through_period='2026-08', paid_annual='0')))
+            assert short.status_code == 409
+            assert (await s.b.get(url)).json()['items'] == old['items']
+            await plan(s, opening=opening)
+        assert (await trial(s)).status_code == 409
 
         async def confirm():
             data = await form(s, specialist)

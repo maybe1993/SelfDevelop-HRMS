@@ -91,6 +91,14 @@ async def history(employee_id: int, db: DbSession, principal: CurrentPrincipal,
         AnnualPayrollRecord.period.startswith(f'{year}-')).limit(1))
     if rehire:
         legacy = [m for m in legacy if m >= rehire.effective_date.strftime('%Y-%m')]
+    if visible and principal.has_permission('salary:write'):
+        from app.services.annual_opening_adoption import external_months
+        from app.services.annual_payment_projection import AnnualPaymentError
+        try:
+            legacy.extend(await external_months(db, employee_id, year,
+                start=rehire.effective_date.strftime('%Y-%m') if rehire else None))
+        except AnnualPaymentError as exc:
+            raise ApiError('ANNUAL_OPENING_REQUIRED', str(exc), 409) from None
     items = []
     for row in list(reversed(plans))[(page-1)*page_size:page*page_size]:
         values = dict(id=row.id, **_values(row), created_at=row.created_at.isoformat(),
@@ -158,6 +166,13 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
                 confirmed_rehire_profiles(profiles, rehire)
             except ValueError as exc:
                 raise ApiError('ANNUAL_SALARY_REQUIRED', str(exc), 409) from None
+    from app.services.annual_opening_adoption import require_coverage
+    from app.services.annual_payment_projection import AnnualPaymentError
+    try:
+        await require_coverage(db, employee_id, year, opening,
+                               start=rehire.effective_date.strftime('%Y-%m') if rehire else None)
+    except AnnualPaymentError as exc:
+        raise ApiError('ANNUAL_OPENING_REQUIRED', str(exc), 409) from None
     if legacy and (opening is None or opening['through_period']<max(legacy)):
         raise ApiError('ANNUAL_OPENING_REQUIRED','本年已有旧锁定工资，请先核对接续月份、已发年度款和待扣明细',409)
     if not any(p.status == 'active' and p.annual_salary is not None for p in profiles):
