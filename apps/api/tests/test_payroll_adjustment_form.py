@@ -26,6 +26,15 @@ async def test_two_adjustments_based_on_same_read_apply_once(payroll_transaction
     assert all(initial[k] == after[k] for k in ('gross_pay', 'tax', 'net_pay', 'items'))
     assert Decimal(after['final_net_pay']) == Decimal(initial['net_pay']) + 15
     assert (await read_state(s))['ledger'] == original['ledger']
+    legacy = {key: value for key, value in body.items() if key != 'expected_last_adjustment_id'}
+    for request in (legacy, {**legacy, 'expected_last_adjustment_id': None}):
+        rejected = await s.a.post(path + '/adjustments', json=request)
+        assert rejected.status_code == 409 and rejected.json()['code'] == 'PAYROLL_ADJUSTMENT_CHANGED'
+        independent, auth = await s.login(is_admin=True)
+        assert auth.status_code == 200 and independent.cookies['session_id'] != s.a.cookies['session_id']
+        assert (await independent.get(path)).json() == (await s.a.get(path)).json()
+        assert (await independent.get(path)).json()['adjustments'] == after['adjustments']
+        assert (await read_state(s))['ledger'] == original['ledger']
     correction = dict(adjust_type='reversal', amount='-1.25', reason='另一次独立核对',
                       expected_last_adjustment_id=after['adjustments'][0]['id'])
     assert (await s.b.post(path + '/adjustments', json=correction)).status_code == 201

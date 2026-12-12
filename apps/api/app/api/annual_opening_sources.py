@@ -29,7 +29,7 @@ ISSUE_MESSAGES = {
     'INVALID_ORIGINAL_PERIOD': '原工资的月份不正确，请核对并补齐当时的年月。',
     'LOCK_STATE_MISMATCH': '这份工资尚未完成锁定，或锁定状态对不上，请先核对原工资。',
     'TASK_PERIOD_MISMATCH': '这份工资与所属工资批次的月份不一致，请核对当时的工资记录。',
-    'ORIGINAL_WAGE_LINK_REQUIRES_REVIEW': '这份工资关联了另一份原工资，请先核对是否为同一次发放，避免重复计算。',
+    'ORIGINAL_WAGE_LINK_REQUIRES_REVIEW': '当前工资与原明细或重新锁定记录对不上，请先核对工资版本。',
     'ORIGINAL_INCOME_DETAIL_REQUIRED': '部分收入暂时不能确认，请先补齐原工资明细，再核对整份工资。',
     'INCOME_TOTAL_MISMATCH': '收入明细加起来与原应发工资不一致，请补齐明细并重新核对。',
     'ANNUAL_ADOPTION_MISMATCH': '年度工资核算记录与这份工资对不上，请核对当时的记录。',
@@ -40,6 +40,8 @@ ISSUE_MESSAGES = {
 
 
 def _wage_message(wage):
+    if wage.get('replaced_by') is not None:
+        return wage['message']
     if wage['annual_adoptions']:
         return '这份工资关联了年度核算记录，请先核对，接续时不要重复计算。'
     return '请逐项核对有没有年度款；没有的也要核对清楚。'
