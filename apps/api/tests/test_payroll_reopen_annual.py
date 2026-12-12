@@ -223,8 +223,18 @@ async def test_reopen_after_same_month_rehire_settles_both_terms_once(annual_api
             ]
             assert new_view['annual_explanation']['employment_terms'] == terms
             issue = await reader.post(f'/api/v1/payroll/tasks/{old.task_id}/issue-payslips', json={})
-            assert issue.status_code == 200, issue.text
+            assert issue.status_code == 409 and issue.json()['code'] == 'PAYROLL_REVISED_TASK_ISSUE_REVIEW'
+            # 已修订的工资须逐人发放。独立登录核对整批发放确实没有产生工资条。
             assert (await patch_user(s.a, s.uid, dict(employee_id=s.eid))).status_code == 200
+            first_login = await role_login(s, ['portal:access'], {})
+            assert (await first_login.get('/api/v1/payroll/my/payslips')).json() == []
+            async with s.factory() as db:
+                assert await db.scalar(select(PayslipIssue.id).where(PayslipIssue.employee_id == s.eid)) is None
+            issued = await reader.post(f'/api/v1/payroll/details/{current.id}/payslip')
+            assert issued.status_code == 201 and issued.json()['already_issued'] is False, issued.text
+            retry = await reader.post(f'/api/v1/payroll/details/{current.id}/payslip')
+            assert retry.status_code == 201 and retry.json()['already_issued'] is True
+            assert retry.json()['payslip_id'] == issued.json()['payslip_id']
             worker = await role_login(s, ['portal:access'], {})
             mine = await worker.get(f'/api/v1/payroll/my/payslips/{current.id}')
             assert mine.status_code == 200, mine.text
@@ -245,9 +255,17 @@ async def test_reopen_after_same_month_rehire_settles_both_terms_once(annual_api
             await december(s)
             following = await trial(s, period='2026-12')
             assert following.status_code == 200, following.text
-            from tests.test_annual_payroll_api import get_detail
-            december_draft = await get_detail(s, following.json()['task_id'])
+            from tests.test_annual_payroll_api import lock
+            december_id = following.json()['task_id']
+            december_draft = await get_detail(s, december_id)
             assert december_draft.gross_pay == 0
+            assert december_draft.annual_payroll_basis['concentrated_amount'] == '0.00'
+            accepted = await lock(s, december_id)
+            assert accepted.status_code == 200, accepted.text
+            async with s.factory() as db:
+                following_state = await history(db, s.eid, 2026)
+                assert following_state['paid'] == D('30000.00')
+                assert [row.period for row in following_state['rows']] == ['2026-11', '2026-12']
         finally:
             async with s.factory.begin() as db:
                 await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
