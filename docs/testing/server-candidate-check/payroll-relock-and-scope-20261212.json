@@ -1562,5 +1562,89 @@
     "five_artifacts_equal": true,
     "source_fingerprints_checked_before_and_after": true,
     "independent_review": "PASS，另含换人、撤权和原调整结果不明确时的页面回读。"
+  },
+  "single_supplement": {
+    "revision": "babf55c5dbb65c42e0cabc236f793d4bdc4d8553",
+    "job": "verified-history-babf55c5-api-r1",
+    "source_manifest_sha256": "062b917a3013c5f475ad658bc49697f3dfde704941e2a87336cb8ac472961124",
+    "audit_sha256": "d4973aa10a64537a1e1c735da331b188b395dd9d3bd76e5e193ee0ec8ac0d02d",
+    "report_sha256": "881d9c510b3cc3f3c71679778962b3daaf92617be87d2605a4477fdadbbe298b",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      13,
+      13
+    ],
+    "files": [
+      "test_payroll_reopen_sick_leave.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1231,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "08df32909b491b657fd97f19ebf5d49b6eba5ea944285733039bf210bc72827f",
+    "role_observations": {
+      "each_mode": [
+        {
+          "entries": 453,
+          "any_observation": 16,
+          "counts": {
+            "unconfirmed_accepted": 2,
+            "role_accepted": 10,
+            "super_accepted": 7,
+            "role_conflict": 3,
+            "role_forbidden": 3
+          },
+          "role_success_and_denial": 3
+        },
+        {
+          "entries": 453,
+          "any_observation": 16,
+          "counts": {
+            "unconfirmed_accepted": 2,
+            "role_accepted": 10,
+            "super_accepted": 7,
+            "role_conflict": 3,
+            "role_forbidden": 3
+          },
+          "role_success_and_denial": 3
+        }
+      ],
+      "different_classification_count": 0,
+      "not_all_roles_verified": true
+    },
+    "independent_review": "PASS。仅补发两种选择以及补发与扣回同在时四种组合，重锁未重复计税，未付款。"
+  },
+  "formula_initial": {
+    "job": "verified-history-b6d0a877-api-r1",
+    "revision": "b6d0a877934ef423b65fe8c142898e0fc0d7d5c6",
+    "source_manifest_sha256": "abcbdcd5560c7e768c2f9d68f110aaf78953ac9b95db762562950a7326d635a8",
+    "log_sha256": "82969b0b5599b94f0cc8b7cb0b4fe98bf4371dc934c14bad93c6f220effa9357",
+    "runner_exit": 1,
+    "files": [
+      "test_payroll_calc.py",
+      "test_payroll_formula_publication.py",
+      "test_salary_proration_on_date.py",
+      "test_payroll_day_count_methods.py",
+      "test_expr.py",
+      "test_absence_payroll.py"
+    ],
+    "modes": [
+      {
+        "setting": "development",
+        "passed": 160,
+        "failed": 1
+      },
+      {
+        "setting": "production",
+        "status": "NOT_RUN"
+      }
+    ],
+    "failure": "test_payroll_calc.py::TestFailSafeGuards::test_syntax_error_rejected 公式被拒，旧测试等候“语法”。新测试同时检查项目名称、公式写法和修改提示。"
   }
 }
