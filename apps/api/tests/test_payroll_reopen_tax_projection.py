@@ -114,6 +114,8 @@ async def test_projection_replays_only_actual_months_and_carries_revised_tax_acr
     assert result.final_balances == expected and await protected_rows(sample) == before
     assert result.current_ledger.months_paid == 4 and result.current_ledger.version == 3
     assert result.current_ledger.values == result.months[-1].original_after
+    assert [row['period'] for row in result.sealed_year_entries] == ['2027-01', '2027-03', '2027-04']
+    assert [row['effective_detail_id'] for row in result.sealed_year_entries] == [january.id, march.id, april.id]
     assert [row.original_tax_ref for row in result.months] == [
         digest(detail.tax_snapshot) for detail in (january, march, april)
     ]
@@ -121,6 +123,9 @@ async def test_projection_replays_only_actual_months_and_carries_revised_tax_acr
         row.projected_after for row in result.months[:-1]
     ]
     assert result.months[-1].projected_after == result.final_balances
+    untouched = await project(sample, march, draft_from(march, march))
+    assert [row.period for row in untouched.months] == ['2027-03', '2027-04']
+    assert untouched.sealed_year_entries == result.sealed_year_entries
 
     async with sample.factory.begin() as db:
         row = await db.get(PayrollDetail, march.id)

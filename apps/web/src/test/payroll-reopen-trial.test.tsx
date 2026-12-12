@@ -15,6 +15,7 @@ const trialPath = `${path}/revisions/7/trial`
 const savedPath = `${trialPath}/saved?employee_id=42`
 const savePath = `${trialPath}/save`
 const heading = '新版工资试算结果'
+const originalEvidenceHeading = '原工资办理记录'
 const saveButton = '保存为修订草稿'
 const savedMessage = '修订草稿已保存，仍待重新锁定。'
 const calculationRef = '2a'.repeat(32)
@@ -48,7 +49,7 @@ function savedReceipt(candidate: PayrollReopenTrial, id: number, operator = '保
 }
 
 const secondCandidate: PayrollReopenTrial = {
-  ...receipt, calculation_ref: '3b'.repeat(32), net_difference: '-120.0001',
+  ...receipt, calculation_ref: '3b'.repeat(32), net_difference: '-120.0001', original_evidence: null,
   proposed: { ...receipt.proposed, net_pay: '5880.0000' },
 }
 
@@ -112,7 +113,12 @@ async function openReopenDialog() {
   return within(dialog)
 }
 
-it('试算只提交员工编号，逐项展示两版工资、差额和个税后续核对提醒', async () => {
+it('试算展示两版工资、差额、原工资办理记录和个税后续核对提醒', async () => {
+  const originalEvidence = {
+    adjustment_count: 0, payslip_issued: true, payslip_acknowledged: false,
+    bank_export_count: 0, payment_status: 'unconfirmed',
+  }
+  response = { ...receipt, unrelated_amount: '其他员工工资额', later_month_detail: '后续月隐藏金额', original_evidence: originalEvidence }
   render(page())
   const ui = await review()
   fireEvent.click(await ui.findByRole('button', { name: '试算新版工资' }))
@@ -130,10 +136,24 @@ it('试算只提交员工编号，逐项展示两版工资、差额和个税后�
   expect(results.getByText('普通月薪')).toBeInTheDocument()
   expect(results.getByText('扣款')).toBeInTheDocument()
   expect(results.getByText('本次试算仅供核对，未保存、未发放。')).toBeInTheDocument()
-  expect(results.getByText('已付款和调整记录由薪资专员另行核对。')).toBeInTheDocument()
+  expect(results.getByText('实际付款和原工资调整由薪资专员另行核对。')).toBeInTheDocument()
+  const original = within(results.getByRole('region', { name: originalEvidenceHeading }))
+  expect(original.getByText('原工资调整：0 笔')).toBeInTheDocument()
+  expect(original.getByText('工资条：已发放，员工未确认')).toBeInTheDocument()
+  expect(original.getByText('银行代发导出：0 次')).toBeInTheDocument()
+  expect(original.getByText('实际付款：待核对')).toBeInTheDocument()
   expect(results.getByText('后续月份的个税也需要核对。')).toBeInTheDocument()
   expect(results.queryByText(/其他员工工资额|后续月隐藏金额/)).not.toBeInTheDocument()
   expect(ui.queryByRole('button', { name: /保存新版|发放工资条|锁定工资/ })).not.toBeInTheDocument()
+
+  response = { ...receipt, original_evidence: { ...originalEvidence, adjustment_count: 2,
+    payslip_acknowledged: true, bank_export_count: null } }
+  fireEvent.click(ui.getByRole('button', { name: '试算新版工资' }))
+  const restricted = within(await ui.findByRole('region', { name: originalEvidenceHeading }))
+  expect(restricted.getByText('原工资调整：2 笔')).toBeInTheDocument()
+  expect(restricted.getByText('工资条：已发放，员工已确认')).toBeInTheDocument()
+  expect(restricted.queryByText(/银行代发导出/)).not.toBeInTheDocument()
+  expect(restricted.getByText('实际付款：待核对')).toBeInTheDocument()
 })
 
 it.each([
@@ -252,6 +272,7 @@ it('回执不明先读回，凭原试算保存后重新打开可看到服务器�
   const reopened = await openReopenDialog()
   await reopened.findByText(savedMessage)
   expect(reopened.getByText(receipt.proposed.net_pay)).toBeInTheDocument()
+  expect(reopened.queryByRole('region', { name: originalEvidenceHeading })).not.toBeInTheDocument()
   expect(reopened.getByText(/保存操作人/)).toBeInTheDocument()
   expect(reopened.queryByRole('button', { name: saveButton })).not.toBeInTheDocument()
   expect(vi.mocked(api.get).mock.calls.filter(([path]) => path === savedPath)).toHaveLength(4)
@@ -291,6 +312,7 @@ it('回执丢失后按原请求查到已保存，显示随后保存的更新草�
   await ui.findByText(newerNotice)
   expect(ui.getByText(/后续保存操作人/)).toBeInTheDocument()
   expect(ui.getByText(secondCandidate.proposed.net_pay)).toBeInTheDocument()
+  expect(ui.queryByRole('region', { name: originalEvidenceHeading })).not.toBeInTheDocument()
   expect(ui.queryByText(receipt.proposed.net_pay)).not.toBeInTheDocument()
   expect(ui.queryByRole('button', { name: saveButton })).not.toBeInTheDocument()
   expect(api.get).toHaveBeenCalledWith(`${savedPath}&request_key=${[...savedByRequest.keys()][0]}`)

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.payroll import PayrollDetail, PayrollTask
 from app.services import payroll_reopen_tax as sealed
+from app.services.payroll_current_detail import current_payroll_detail
 from app.services.payroll_tax_settlement import BALANCES, digest
 
 
@@ -38,6 +39,7 @@ class PayrollTaxProjection:
     months: tuple[ProjectedTaxMonth, ...]
     final_balances: dict[str, Decimal]
     current_ledger: sealed.TaxLedgerCheckpoint
+    sealed_year_entries: tuple[dict, ...]
 
 
 def _replacement_basis(draft: PayrollDetail, original: PayrollDetail) -> PayrollDetail:
@@ -89,6 +91,7 @@ async def _project(db, original_detail_id, draft):
     original = await db.get(PayrollDetail, original_detail_id, populate_existing=True)
     replacement = _replacement_basis(draft, original)
     year = sealed._month(original.period).year
+    sealed_year_entries = await sealed.legacy_tax_year_entries(db, original.employee_id, year, checked.current_ledger)
     rows = [original]
     if checked.status == 'replay_required':
         successors = await db.scalars(select(PayrollDetail).join(PayrollTask).where(
@@ -96,6 +99,7 @@ async def _project(db, original_detail_id, draft):
             PayrollDetail.period > original.period,
             PayrollDetail.period <= f'{year:04d}-12',
             PayrollDetail.period == PayrollTask.period,
+            current_payroll_detail(),
             PayrollDetail.status.in_(sealed._LOCKED_DETAIL), PayrollTask.status == 'locked',
         ).execution_options(populate_existing=True))
         # 同月可有不同方案。封存的前置台账版本确定实际入账次序。
@@ -115,4 +119,4 @@ async def _project(db, original_detail_id, draft):
             projected_after=after,
         ))
         balances = after
-    return PayrollTaxProjection(tuple(months), balances, checked.current_ledger)
+    return PayrollTaxProjection(tuple(months), balances, checked.current_ledger, tuple(sealed_year_entries))

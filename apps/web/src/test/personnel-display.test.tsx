@@ -146,7 +146,9 @@ it('花名册切换同部门档案后只向新打开的员工上传附件', asyn
     const title = await screen.findByText(`${person.name}（${person.employee_no}）`, {}, timeout)
     const drawer = title.closest<HTMLElement>('[role="dialog"]')!
     fireEvent.click(within(drawer).getByRole('button', { name: '人事档案附件' }))
-    const modal = await screen.findByRole('dialog', { name: '人事档案附件' }, timeout)
+    const chooser = await screen.findByLabelText('选择人事档案附件', {}, timeout)
+    const modal = chooser.closest<HTMLElement>('[role="dialog"]')
+    if (!modal) throw new Error('缺少人事档案附件窗口。')
     return { drawer, modal, files: within(modal) }
   }
 

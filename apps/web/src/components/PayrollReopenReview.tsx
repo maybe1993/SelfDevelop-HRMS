@@ -39,11 +39,12 @@ function TrialAmounts({ result }: { result: PayrollReopenTrial }) {
   const amounts = (Object.keys(amountLabels) as (keyof PayrollReopenAmounts)[]).map(key => ({
     key, label: amountLabels[key], original: result.original[key], proposed: result.proposed[key],
   }))
+  const evidence = result.original_evidence
   return <section aria-label="新版工资试算结果">
     <Typography.Title level={5}>新版工资试算结果</Typography.Title>
     <Alert type="info" showIcon
       message={result.saved_trial ? '修订草稿已保存，仍待重新锁定。' : '本次试算仅供核对，未保存、未发放。'}
-      description="已付款和调整记录由薪资专员另行核对。" />
+      description="实际付款和原工资调整由薪资专员另行核对。" />
     {result.saved_trial && <p>保存人　{result.saved_trial.operator} · {time.format(new Date(result.saved_trial.created_at))}</p>}
     <Table size="small" pagination={false} dataSource={amounts} columns={[
       { title: '工资金额', dataIndex: 'label' },
@@ -51,6 +52,15 @@ function TrialAmounts({ result }: { result: PayrollReopenTrial }) {
       { title: '新版工资（元）', dataIndex: 'proposed', align: 'right' },
     ]} />
     <p><strong>两版工资的实发差额</strong>　{result.net_difference} 元</p>
+    {evidence && <section aria-label="原工资办理记录">
+      <Typography.Title level={5}>原工资办理记录</Typography.Title>
+      <Space size={[16, 4]} wrap>
+        <span>原工资调整：{evidence.adjustment_count} 笔</span>
+        <span>工资条：{evidence.payslip_issued ? '已发放' : '未发放'}，{evidence.payslip_acknowledged ? '员工已确认' : '员工未确认'}</span>
+        {evidence.bank_export_count !== null && <span>银行代发导出：{evidence.bank_export_count} 次</span>}
+        <span>实际付款：待核对</span>
+      </Space>
+    </section>}
     {result.later_tax_review_required && <Alert type="warning" showIcon message="后续月份的个税也需要核对。" />}
     <Typography.Title level={5}>新版工资项目</Typography.Title>
     <Table size="small" pagination={result.items.length > 10 ? { pageSize: 10, showSizeChanger: false } : false}
@@ -206,7 +216,8 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
       const result = await payrollReopenApi.trial(trialKey(active.id))
       if (!alive() || trialVersion.current !== version) return
       const saved = lastSavedTrial.current
-      setTrialResult(saved?.revision_id === active.id && saved.calculation_ref === result.calculation_ref ? saved : result)
+      setTrialResult(saved?.revision_id === active.id && saved.calculation_ref === result.calculation_ref
+        ? { ...saved, original_evidence: result.original_evidence } : result)
     } catch (e) {
       if (!alive() || trialVersion.current !== version) return
       if (e instanceof ApiError && [401, 403, 404].includes(e.status)) {

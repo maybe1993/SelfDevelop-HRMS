@@ -109,7 +109,8 @@ async def trial(task_id: int, revision_id: int, payload: ReopenTrialRequest, req
 
     principal, task, original = await locked_reopen_trial_target(db, request, principal,
         task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id, original_records=True)
-    return reopen_trial_view(await _calculate_trial_snapshot(revision_id, task, original, request, db, principal))
+    snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal)
+    return reopen_trial_view(snapshot, principal)
 
 
 @router.post('/{task_id}/reopen/revisions/{revision_id}/trial/save', status_code=201)
@@ -124,7 +125,7 @@ async def save_trial(task_id: int, revision_id: int, payload: SaveReopenTrialReq
     if row is None:
         snapshot = await _calculate_trial_snapshot(revision_id, task, original, request, db, principal)
         row = await save_reopen_trial(db, principal, snapshot, payload.calculation_ref, payload.request_key)
-    response = saved_trial_view(row)
+    response = saved_trial_view(row, principal)
     await db.commit()
     return response
 
@@ -140,7 +141,7 @@ async def saved_trial(task_id: int, revision_id: int, request: Request, db: DbSe
         row = await read_reopen_trial(db, revision_id)
     else:
         row = await read_reopen_trial_receipt(db, revision_id, principal.user_id, request_key)
-    return saved_trial_view(row) if row is not None else None
+    return saved_trial_view(row, principal) if row is not None else None
 
 
 async def _calculate_trial_snapshot(revision_id, task, original, request, db, principal):

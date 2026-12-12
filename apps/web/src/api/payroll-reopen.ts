@@ -56,6 +56,14 @@ export interface PayrollReopenTrialKey {
   period: string
 }
 
+interface PayrollReopenOriginalEvidence {
+  adjustment_count: number
+  payslip_issued: boolean
+  payslip_acknowledged: boolean
+  bank_export_count: number | null
+  payment_status: 'unconfirmed'
+}
+
 export interface PayrollReopenTrial {
   revision_id: number
   status: 'trial_review'
@@ -63,6 +71,7 @@ export interface PayrollReopenTrial {
   period: string
   original_detail_id: number
   original: PayrollReopenAmounts
+  original_evidence?: PayrollReopenOriginalEvidence | null
   proposed: PayrollReopenAmounts
   net_difference: string
   later_tax_review_required: boolean
@@ -111,6 +120,16 @@ function validAmounts(value: PayrollReopenAmounts | undefined): value is Payroll
     && validAmount(value.si_employee) && validAmount(value.hf_employee)
 }
 
+function validOriginalEvidence(value: PayrollReopenTrial['original_evidence']) {
+  return value === undefined || value === null || (
+    Number.isSafeInteger(value.adjustment_count) && value.adjustment_count >= 0
+    && typeof value.payslip_issued === 'boolean' && typeof value.payslip_acknowledged === 'boolean'
+    && (value.bank_export_count === null
+      || (Number.isSafeInteger(value.bank_export_count) && value.bank_export_count >= 0))
+    && value.payment_status === 'unconfirmed'
+  )
+}
+
 function reopenPath(taskId: number) {
   return `/v1/payroll/tasks/${taskId}/reopen`
 }
@@ -122,7 +141,8 @@ function trialPath(key: PayrollReopenTrialKey) {
 function validTrial(result: PayrollReopenTrial | null | undefined, key: PayrollReopenTrialKey): result is PayrollReopenTrial {
   if (!result || result.status !== 'trial_review' || result.revision_id !== key.revisionId
     || result.employee_id !== key.employeeId || result.original_detail_id !== key.detailId || result.period !== key.period
-    || !validAmounts(result.original) || !validAmounts(result.proposed) || !validAmount(result.net_difference)
+    || !validAmounts(result.original) || !validOriginalEvidence(result.original_evidence)
+    || !validAmounts(result.proposed) || !validAmount(result.net_difference)
     || amountUnits(result.proposed.net_pay) - amountUnits(result.original.net_pay) !== amountUnits(result.net_difference)
     || typeof result.later_tax_review_required !== 'boolean'
     || typeof result.calculation_ref !== 'string' || result.calculation_ref.length !== 64

@@ -302,6 +302,8 @@ async def test_trial_snapshot_keeps_original_issue_and_adjustment_outside_calcul
         assert revised.status_code == 200, revised.text
         view = revised.json()
         assert view['calculation_ref'] != first_ref and 'original_records' not in view
+        assert view['original_evidence'] == dict(adjustment_count=1, payslip_issued=True,
+            payslip_acknowledged=False, bank_export_count=0, payment_status='unconfirmed')
         assert Decimal(view['net_difference']) == 0
         assert Decimal(view['original']['net_pay']) == Decimal(view['proposed']['net_pay']) == original.net_pay
         saved = await s.a.post(preview_url + '/save', json={**selected,
@@ -318,6 +320,11 @@ async def test_trial_snapshot_keeps_original_issue_and_adjustment_outside_calcul
         assert (before['id'], Decimal(before['amount'])) == (adjustment.json()['id'], Decimal('125.50'))
         assert records['bank_export_lines'] == [] and records['payment_confirmation'] is None
         assert (await s.b.get(preview_url + '/saved', params=selected)).json() == saved.json()
+        reader = await role_login(s, ['payroll:read', 'payroll:reopen', 'payroll:calculate'],
+                                  {'payroll:view_amount': {'payroll': 'visible'}})
+        independently_read = await reader.get(preview_url + '/saved', params=selected)
+        assert independently_read.status_code == 200, independently_read.text
+        assert independently_read.json()['original_evidence'] == {**view['original_evidence'], 'bank_export_count': None}
         assert await protected_rows(s) == after_original_operations
     finally:
         async with s.factory.begin() as db:
