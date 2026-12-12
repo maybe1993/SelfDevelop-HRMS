@@ -373,3 +373,21 @@ def test_dynamic_denominator_uses_real_values_and_preserves_valid_fallbacks():
         run_payroll(rows, {"base_salary": D(100), "actual_minutes": D(0)})
     for formula in ("COALESCE(1 / 0, 1)", "1 or (1 / 0)", "1 / COALESCE(1 / 0, 1)"):
         assert run_payroll([item("ONE", formula)], {}).gross_pay == D(1)
+
+
+@pytest.mark.parametrize('formula', [
+    'base_salary / COALESCE(ABS(0,1),1)', 'COALESCE(base_salary, ABS())',
+    '1 or MAX()', 'COALESCE(1, ROUND(1))', 'COALESCE(1 / 0, IF(1,2))',
+])
+def test_all_formula_branches_require_well_formed_function_arguments(formula):
+    with pytest.raises(PayrollRuleError, match='括号'):
+        validate_graph([item('BASE', formula)])
+
+
+def test_no_valid_wage_value_must_not_silently_turn_into_zero_pay():
+    failed_fallback = [item('BASE', 'COALESCE(base_salary / actual_minutes, 1 / 0)')]
+    fields = {'base_salary': D(120), 'actual_minutes': D(0)}
+    with pytest.raises(PayrollRuleError, match='没有可用的计算结果'):
+        run_payroll(failed_fallback, fields)
+    assert run_payroll(failed_fallback, {**fields, 'actual_minutes': D(2)}).gross_pay == D(60)
+    assert run_payroll([item('BASE', 'COALESCE(base_salary / actual_minutes, 0)')], fields).gross_pay == 0

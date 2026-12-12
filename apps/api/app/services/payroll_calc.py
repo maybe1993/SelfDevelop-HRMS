@@ -193,6 +193,25 @@ def _closest_field(name: str) -> str | None:
     return best if best_d <= limit else None
 
 
+def _check_function_arguments(node) -> None:
+    """检查全部备选公式的写法，包括本次试算可能用不到的部分。"""
+    if isinstance(node, list):
+        for arg in node:
+            _check_function_arguments(arg)
+        return
+    if not isinstance(node, tuple):
+        return
+    if node[0] == "call":
+        name, args = node[1:]
+        count = {"IF": 3, "CLAMP": 3, "ABS": 1, "ROUND": 2}.get(name)
+        if count and len(args) != count:
+            raise ExpressionError(f"请在 {name} 的括号里填写 {count} 项内容")
+        if not args:
+            raise ExpressionError(f"请在 {name} 的括号里填写要计算的内容")
+    for child in node[1:]:
+        _check_function_arguments(child)
+
+
 def _check_formula(node: tuple) -> object:
     """只核对能确定的数值。None 表示要等到试算才知道，不能拿零替代。"""
     kind = node[0]
@@ -202,11 +221,6 @@ def _check_formula(node: tuple) -> object:
         return node[1]
     if kind == "call":
         name, args = node[1:]
-        count = {"IF": 3, "CLAMP": 3, "ABS": 1, "ROUND": 2}.get(name)
-        if count and len(args) != count:
-            raise ExpressionError(f"请在 {name} 的括号里填写 {count} 项内容")
-        if not args:
-            raise ExpressionError(f"请在 {name} 的括号里填写要计算的内容")
         if name == "COALESCE":
             # 和试算一致，只有计算失败时才采用下一项。遇到变量则留待试算。
             for arg in args:
@@ -262,6 +276,7 @@ def validate_fields(item: SalaryItem, all_codes: set[str] | None = None) -> None
             f"薪资项「{item.name}」的公式中找不到「{'、'.join(bad)}」。{extra}"
         )
     try:
+        _check_function_arguments(node)
         _check_formula(node)
     except ExpressionError as e:
         raise PayrollRuleError(f"薪资项「{item.name}」的公式有误。{e}。") from e
@@ -543,7 +558,9 @@ def run_payroll(
             raise PayrollRuleError(f"薪资项「{item.name}」无法计算，请核对当期数值和小数位数。") from e
 
         if raw is None:
-            amount = Decimal("0")
+            raise PayrollRuleError(
+                f"薪资项「{item.name}」没有可用的计算结果，请核对当期数据和备选公式后重新试算。"
+            )
         elif isinstance(raw, bool):
             amount = Decimal("1") if raw else Decimal("0")
         else:

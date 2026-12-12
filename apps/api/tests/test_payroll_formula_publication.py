@@ -134,11 +134,13 @@ async def test_formula_save_rejects_invalid_new_or_changed_item_and_preserves_pu
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('legacy', ['static-division-by-zero', 'cycle'])
+@pytest.mark.parametrize('legacy', ['static-division-by-zero', 'cycle', 'bad-alternative'])
 async def test_old_invalid_draft_cannot_be_published_and_locked_payroll_stays_intact(formula_case, legacy):
     s = formula_case
     if legacy == 'cycle':
         rows = [item('PART_A', 'PART_B + 1'), item('PART_B', 'PART_A + 1', order=2)]
+    elif legacy == 'bad-alternative':
+        rows = [item('BASE', 'COALESCE(base_salary, ABS())')]
     else:
         rows = [item('BASE', ZERO_FORMULA)]
     # 模拟早期已有的坏草稿。发布和所有回读走正式接口。
@@ -159,6 +161,8 @@ async def test_old_invalid_draft_cannot_be_published_and_locked_payroll_stays_in
     messages = [error['message'], *[value['message'] for value in validation['problems']]]
     if legacy == 'cycle':
         assert all('循环' in msg and 'PART_A' in msg and 'PART_B' in msg for msg in messages)
+    elif legacy == 'bad-alternative':
+        assert all('ABS' in msg and '括号' in msg for msg in messages)
     else:
         assert all('除' in msg and '0' in msg for msg in messages)
     assert after == before and after[0]['status'] == 'draft'
