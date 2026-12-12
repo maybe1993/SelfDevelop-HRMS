@@ -207,6 +207,36 @@ async def test_two_different_operators_waiting_only_one_saves(overpaid,operation
     finally:
         await blocker.rollback();await blocker.close();results=await asyncio.wait_for(asyncio.gather(*requests),20)
     assert sorted(r.status_code for r in results)==[201,409]
+    # 两个登录先后顺序不固定，核对最终留下的凭据和金额。
+    winner = next(i for i, response in enumerate(results) if response.status_code == 201)
+    accepted = results[winner].json()
+    submitted = (body, other)[winner]
+    actor = (s.aid, s.uid)[winner]
+    reader, login = await s.login(is_admin=True)
+    assert login.status_code == 200 and reader.cookies['session_id'] not in {
+        s.a.cookies['session_id'], worker.cookies['session_id']}
+    [book] = (await state(s, reader))['books']
+    after = book['state']
+    paid = operation == 'receipt'
+    assert after['balance'] == dict(remaining='50.00' if paid else '70.00',
+                                    received='20.00' if paid else '0.00',
+                                    payroll_collected='0.00', cancelled='0.00')
+    assert len(after['events']) == int(paid)
+    async with s.factory() as db:
+        [record] = (await db.scalars(select(AnnualRecoveryRegistration).where(
+            AnnualRecoveryRegistration.employee_id == s.eid))).all()
+        events = (await db.scalars(select(AnnualRecoveryEvent).where(
+            AnnualRecoveryEvent.employee_id == s.eid))).all()
+        if paid:
+            [saved] = events
+            assert saved.registration_id == record.id == rid
+            assert saved.event['reference'] == submitted['reference']
+            assert D(saved.event['amount']) == 20
+        else:
+            assert not events
+            saved = record
+        assert (saved.id, saved.created_by, saved.request_key) == (accepted['id'], actor, submitted['request_key'])
+    assert await original_wages(s) == s.original_recovery_wages
 
 
 @pytest.mark.asyncio
