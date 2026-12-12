@@ -116,7 +116,13 @@ async def selection(db, principal, kind, period):
 @router.get('/{kind}/{period}')
 async def preview(kind: Kind, period: Period, db: DbSession, principal: CurrentPrincipal, response: Response):
     rows, _, scope, token = await selection(db, principal, kind, period)
-    ids = {row.id for row in rows}
+    # 重新锁定后旧明细仍是当次导出的凭据。只向现在仍能查看整笔人员范围的操作人展示记录。
+    visible = select(PayrollDetail.id).where(
+        PayrollDetail.period == period, PayrollDetail.employee_id.in_([row.employee_id for row in rows]),
+        PayrollDetail.status.in_([DETAIL_LOCKED, DETAIL_ADJUSTED]))
+    if not (await employee_access(db, principal)).unrestricted:
+        visible = visible.where(~split_payroll_predicate())
+    ids = set((await db.scalars(visible)).all())
     items = []
     records = select(Export).where(Export.created_by == principal.user_id, Export.kind == kind,
                                   Export.period == period).order_by(Export.id.desc())

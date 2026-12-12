@@ -108,8 +108,11 @@ async def declaration_case(payroll_transactions):
                 created_by=sample.aid,
             )])
             await db.flush()
-            db.add_all([PayrollCurrentDetail(task_id=wage.task_id, employee_id=wage.employee_id, detail_id=wage.id)
-                        for wage in (current, split_wage)])
+            # 第一版由系统自动登记。重新锁定后只移动对应员工的当前版本。
+            pointer = await db.get(PayrollCurrentDetail, (main_task_id, outside.id))
+            assert pointer.detail_id == old.id
+            pointer.detail_id = current.id
+            assert (await db.get(PayrollCurrentDetail, (split_task_id, split.id))).detail_id == split_wage.id
             detail_ids = {home_number: own_wage.id, outside.employee_no: current.id, split.employee_no: split_wage.id}
         sample.declaration_departments = departments
         sample.declaration_people = (sample.eid, *extra_people)
@@ -281,3 +284,29 @@ async def test_declaration_export_uses_locked_current_wages_and_keeps_history_pr
     final_admin = await read_preview(sample.a, path, kind, PERIOD, company['employee_count'])
     assert final_admin['items'] == admin_history['items']
     assert await saved_state(sample) == baseline_state
+
+    # 原文件的导出记录要保留，重新锁定后下载只能使用新版本。
+    async with sample.factory.begin() as db:
+        previous = await db.get(PayrollDetail, sample.declaration_details[home])
+        revised = locked_wage(previous.task_id, sample.eid, tax='35.00', base='11100.00', original=previous.id)
+        db.add(revised)
+        await db.flush()
+        pointer = await db.get(PayrollCurrentDetail, (previous.task_id, sample.eid))
+        pointer.detail_id = revised.id
+        revised_id = revised.id
+    before_recheck = await saved_state(sample)
+    outdated = await final_reader.post(path, json={'token': final['token']})
+    assert outdated.status_code == 409
+    recheck, login = await sample.login()
+    assert login.status_code == 200 and recheck.cookies['session_id'] != final_reader.cookies['session_id']
+    latest = await read_preview(recheck, path, kind, PERIOD, 1)
+    assert latest['items'] == [receipt] and latest['token'] != final['token']
+    assert await saved_state(sample) == before_recheck
+    fresh = await recheck.post(path, json={'token': latest['token']})
+    updated = ('35.00',) if kind == 'tax' else ('555.00', '1110.00', '11100.00')
+    assert check_file(fresh, latest, title, columns, {
+        home: (expected[home][0], *map(Decimal, updated))}) == {home}
+    after_recheck = await saved_state(sample)
+    assert after_recheck[1:] == before_recheck[1:]
+    assert after_recheck[0][:-1] == before_recheck[0]
+    assert after_recheck[0][-1]['detail_ids'] == [revised_id]
