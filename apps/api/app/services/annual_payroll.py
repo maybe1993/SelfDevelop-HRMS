@@ -230,7 +230,11 @@ async def context(db,employee,period,items,*,reopening=None):
         raise AnnualPaymentError('本期早于待扣款核定的处理月份，请选择较晚月份')
     potential=any(p.status=='active' and p.effective_from<=date(year,12,31) and not (p.monthly_salary and p.monthly_salary>0)
         and p.annual_salary is not None and (p.annual_payout_mode=='quarterly' or (p.annual_payout_mode=='bimonthly' and Decimal(p.monthly_payout_ratio if p.monthly_payout_ratio is not None else 1)<1)) for p in profiles)
-    if recovery is None and not potential and not state['carry'] and not any(r.period.startswith(f'{year}-') for r in state['rows']):return None
+    # 原年度款已发清、返聘后改领月薪，重开时仍须核对原垫付款和已发记录。
+    has_anchor = 'reopen_anchor' in reopen_refs
+    if not has_anchor and recovery is None and not potential and not state['carry'] and not any(
+            r.period.startswith(f'{year}-') for r in state['rows']):
+        return None
     projection=year_entitlement(employee,profiles,year)
     relevant=projection['concentrated_total']>0 or state['carry']>0 or any(s['payout_mode']=='quarterly' or (s['payout_mode']=='bimonthly' and Decimal(s['monthly_ratio'])<1) for s in projection['sources'])
     from app.api.annual_payments import _state, _values
@@ -242,7 +246,8 @@ async def context(db,employee,period,items,*,reopening=None):
             row['next_entry_id'] == owner['end_event'] for row in prior):
         raise AnnualPaymentError('找不到原工资对应的任职日期，请先核对离职和返聘记录。')
     prior_due = sum((Decimal(row['amount']) for row in prior), Decimal(0))
-    if not relevant and recovery is None and not prior_due:return None
+    if not has_anchor and not relevant and recovery is None and not prior_due:
+        return None
     if projection['concentrated_total']>0 or prior_due or any('annual_payment' in collect_references(i.formula) for i in items):
         annual_item(items,'annual_payment','income','年度集中发放金额')
     if relevant or any('annual_prior_repayment' in collect_references(i.formula) for i in items):
