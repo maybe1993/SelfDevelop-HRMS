@@ -62,18 +62,54 @@ export function onUnauthorized(fn: Listener): () => void {
   return () => unauthorizedListeners.delete(fn)
 }
 
+// 同一浏览器的标签页共享登录。只在当前页面内比较每次登录更新的标记，不写入持久存储。
+let pageSession: { token: string | null } | undefined
+
+function sessionMatchesPage() {
+  if (!pageSession || pageSession.token === getCookie('csrf_token')) return true
+  unauthorizedListeners.forEach(fn => fn())
+  return false
+}
+
+export function watchPageSession(): () => void {
+  const page = { token: getCookie('csrf_token') }
+  pageSession = page
+  const check = () => { if (pageSession === page) sessionMatchesPage() }
+  window.addEventListener('focus', check)
+  window.addEventListener('pageshow', check)
+  document.addEventListener('visibilitychange', check)
+  return () => {
+    if (pageSession === page) pageSession = undefined
+    window.removeEventListener('focus', check)
+    window.removeEventListener('pageshow', check)
+    document.removeEventListener('visibilitychange', check)
+  }
+}
+
 async function request<T>(
   method: string,
   path: string,
   body?: unknown,
   options: { skipCsrf?: boolean; formData?: FormData; download?: boolean } = {}
 ): Promise<T> {
+  const loggingIn = path === '/v1/auth/login'
+  const endsSession = path === '/v1/auth/logout' || path === '/v1/auth/change-password'
+  const token = getCookie('csrf_token')
+  const changed = () => new ApiError(409, {
+    code: 'LOGIN_CHANGED', message: '登录账号已变更，请刷新页面并核对当前账号。',
+  })
+  if (!loggingIn && !sessionMatchesPage()) throw changed()
+  // 旧账号迟到的结果不得显示，也不能让新账号退出或被要求改密。
+  const checkReply = () => {
+    if (loggingIn || token === getCookie('csrf_token')) return
+    sessionMatchesPage()
+    throw changed()
+  }
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
 
   // 非 GET 才需要 CSRF；登录接口由后端豁免
   if (method !== 'GET' && !options.skipCsrf) {
-    const token = getCookie('csrf_token')
     if (token) headers['X-CSRF-Token'] = token
   }
 
@@ -92,7 +128,8 @@ async function request<T>(
     throw new ApiError(0, { code: 'NETWORK_UNAVAILABLE', message: method === 'GET' ? '' : unconfirmedWrite })
   }
 
-  if (response.status === 401 && path !== '/v1/auth/login') {
+  if (!endsSession || !response.ok) checkReply()
+  if (response.status === 401 && !loggingIn) {
     unauthorizedListeners.forEach((fn) => fn())
     throw new ApiError(401, {
       code: 'UNAUTHENTICATED',
@@ -114,6 +151,7 @@ async function request<T>(
         }
       }
     }
+    checkReply()
     if (payload.code === 'PASSWORD_CHANGE_REQUIRED') passwordRequiredListeners.forEach((fn) => fn())
     // 后端返回的 code 优先：给可读文案，前端不显示裸 code
     if (payload.code === 'CSRF_FORBIDDEN' || payload.code === 'CSRF_INVALID') {
@@ -125,14 +163,18 @@ async function request<T>(
   }
 
   if (response.status === 204) return undefined as T
+  let result: T
   try {
-    if (options.download) return { blob: await response.blob(), contentType: response.headers.get('Content-Type') ?? '',
-      disposition: response.headers.get('Content-Disposition') ?? '' } as unknown as T
-    return (await response.json()) as T
+    result = options.download
+      ? { blob: await response.blob(), contentType: response.headers.get('Content-Type') ?? '',
+          disposition: response.headers.get('Content-Disposition') ?? '' } as unknown as T
+      : await response.json() as T
   } catch {
     const message = method === 'GET' ? '没有收到完整内容，请刷新后再试。' : unconfirmedWrite
     throw new ApiError(response.status, { code: 'INCOMPLETE_RESPONSE', message })
   }
+  if (!endsSession) checkReply()
+  return result
 }
 
 export interface DownloadResponse { blob: Blob; contentType: string; disposition: string }

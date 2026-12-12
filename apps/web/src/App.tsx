@@ -1,6 +1,6 @@
 import { accessSignature } from './utils/role-access'
 import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Spin } from 'antd'
 import { AppShell } from './components/AppShell'
 import LoginPage from './pages/LoginPage'
@@ -30,7 +30,7 @@ import OvertimeRulePage from './pages/OvertimeRulePage'
 import AttendanceSettingsPage from './pages/AttendanceSettingsPage'
 import ChangePasswordPage from './pages/ChangePasswordPage'
 import ForbiddenPage from './pages/ForbiddenPage'
-import { authApi, onUnauthorized, onPasswordChangeRequired, type CurrentUser } from './api/client'
+import { authApi, watchPageSession, onUnauthorized, onPasswordChangeRequired, type CurrentUser } from './api/client'
 
 export default function App() {
   const [user, setUser] = useState<CurrentUser | null>(null)
@@ -41,6 +41,10 @@ export default function App() {
   useEffect(() => onPasswordChangeRequired(() => {
     setUser((current) => current ? { ...current, must_change_password: true } : current)
   }), [])
+
+  useLayoutEffect(() => {
+    if (user) return watchPageSession()
+  }, [user])
 
   // 启动时校验会话
   useEffect(() => {

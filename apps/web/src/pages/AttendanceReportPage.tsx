@@ -24,7 +24,8 @@ import {
 } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 
-import type { CurrentUser } from '../api/client'
+import { ApiError, onUnauthorized, type CurrentUser } from '../api/client'
+import { useCurrentPage } from '../utils/use-current-page'
 import { QuotaReviewModal } from '../components/QuotaReviewModal'
 
 const { Text } = Typography
@@ -54,12 +55,14 @@ function AttendanceReportPageContent({ canReadPeriod, canReadLeave }: { canReadP
   const [reviewPeriod, setReviewPeriod] = useState(false)
   const access = useAttendanceAccess()
   const canReview = access.can('quotaReview')
-  const active = useRef(true)
-  useEffect(() => { active.current = true; return () => { active.current = false } }, [])
+  const isCurrentPage = useCurrentPage()
+  const sessionExpired = useRef(false)
+  const readSequence = useRef(0)
   const [credits, setCredits] = useState<LeaveQuotaRow | null>(null)
   const [review, setReview] = useState<LeaveQuotaRow | null>(null)
   const [view, setView] = useState<'monthly' | 'quota'>('monthly')
   const [loading, setLoading] = useState(true)
+  const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
   const [keyword, setKeyword] = useState('')
@@ -71,56 +74,103 @@ function AttendanceReportPageContent({ canReadPeriod, canReadLeave }: { canReadP
   const [rows, setRows] = useState<MonthlyReportRow[]>([])
   const [quotas, setQuotas] = useState<LeaveQuotaRow[]>([])
 
+  const canReadCurrentView = view === 'monthly' ? canReadPeriod : canReadLeave
+  const queryKey = JSON.stringify([view, view === 'monthly' ? period : year, keyword])
+  const currentQuery = useRef(queryKey)
+  currentQuery.current = queryKey
+
+  const closeDetails = useCallback(() => {
+    setCredits(null)
+    setReview(null)
+    setReviewPeriod(false)
+  }, [])
+
+  const expireSession = useCallback(() => {
+    if (!isCurrentPage() || sessionExpired.current) return
+    sessionExpired.current = true
+    readSequence.current++
+    closeDetails()
+    setRows([])
+    setQuotas([])
+    setLoading(false)
+    setError(new ApiError(401, { code: 'UNAUTHENTICATED', message: '登录状态已失效，请重新登录' }))
+  }, [closeDetails, isCurrentPage])
+
+  useEffect(() => onUnauthorized(expireSession), [expireSession])
+
   const load = useCallback(async () => {
-    setLoading(true)
+    if (!isCurrentPage() || sessionExpired.current || currentQuery.current !== queryKey) return
+    const sequence = ++readSequence.current
+    const isCurrent = () => isCurrentPage() && !sessionExpired.current
+      && sequence === readSequence.current && currentQuery.current === queryKey
     setError(null)
+    setLoadedKey(null)
+    setRows([])
+    setQuotas([])
+    setLoading(canReadCurrentView)
+    if (!canReadCurrentView) return
     try {
       if (view === 'monthly') {
         const res = await schedulingApi.monthlyReport(period, keyword || undefined)
-        if (!active.current) return
+        if (!isCurrent()) return
         setRows(res.items.map(r => r.attendance_result ? { ...r, ...r.attendance_result, raw_actual_days: r.actual_days } : r))
       } else {
         const qs = new URLSearchParams({ year: String(year) })
         if (keyword) qs.set('keyword', keyword)
         const res = await schedulingApi.leaveQuotas(qs.toString())
-        if (active.current) setQuotas(res.items)
+        if (!isCurrent()) return
+        setQuotas(res.items)
       }
+      setLoadedKey(queryKey)
     } catch (e) {
-      if (active.current) setError(e)
+      if (!isCurrent()) return
+      if (e instanceof ApiError && e.status === 401) expireSession()
+      else {
+        if (e instanceof ApiError && e.status === 403) closeDetails()
+        setError(e)
+      }
     } finally {
-      if (active.current) setLoading(false)
+      if (isCurrent()) setLoading(false)
     }
-  }, [view, period, year, keyword])
+  }, [view, period, year, keyword, queryKey, canReadCurrentView, closeDetails, expireSession, isCurrentPage])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => {
+    closeDetails()
+    void load()
+    return () => { readSequence.current++ }
+  }, [closeDetails, load])
 
   const generateMonthly = async () => {
-    if (!active.current || !access.can('recalculate')) return
+    if (!isCurrentPage() || sessionExpired.current || !access.can('recalculate')) return
     setBusy(true)
     try {
       const res = await schedulingApi.generateMonthlyReport(period)
-      if (!active.current) return
+      if (!isCurrentPage() || sessionExpired.current) return
       toast.success(res.message)
       await load()
     } catch (e) {
-      if (active.current) toast.error(e instanceof Error ? e.message : '生成失败')
+      if (!isCurrentPage() || sessionExpired.current) return
+      if (e instanceof ApiError && e.status === 401) expireSession()
+      else toast.error(e instanceof Error ? e.message : '生成失败')
     } finally {
-      if (active.current) setBusy(false)
+      if (isCurrentPage() && !sessionExpired.current) setBusy(false)
     }
   }
 
   const calcAnnual = async () => {
-    if (!active.current || !access.can('quota')) return
+    if (!isCurrentPage() || sessionExpired.current || !access.can('quota')) return
     setBusy(true)
     try {
       const res = await schedulingApi.calcAnnualQuota(year)
-      if (!active.current) return
+      if (!isCurrentPage() || sessionExpired.current) return
       toast.success(res.message)
       await load()
     } catch (e) {
-      if (active.current) toast.error(e instanceof Error ? e.message : '计算失败')
+      if (!isCurrentPage() || sessionExpired.current) return
+      if (e instanceof ApiError && e.status === 401) expireSession()
+      else toast.error(e instanceof Error ? e.message : '计算失败')
     } finally {
-      if (active.current) setBusy(false)
+      if (isCurrentPage() && !sessionExpired.current) setBusy(false)
     }
   }
 
@@ -207,11 +257,12 @@ function AttendanceReportPageContent({ canReadPeriod, canReadLeave }: { canReadP
     ...(canReview ? [{ title: '历史额度', key: 'review', width: 110, render: (_: unknown, r: LeaveQuotaRow) => <AttendanceWriteButton operation="quotaReview" type="link" onClick={() => setReview(r)}>核对旧账</AttendanceWriteButton> }] : []),
   ]
 
+  if (error instanceof ApiError && error.status === 401) return <ErrorState error={error} />
   return (
     <div style={{ padding: 24 }}>
-      {canReadPeriod && reviewPeriod && <PayrollAttendanceReview initialMonth={period} close={() => setReviewPeriod(false)} />}
-      {credits && <CompCreditHistory key={credits.id} id={credits.id} label={`${credits.employee_name ?? credits.employee_id} · ${credits.year}年 · ${credits.leave_type_label}`} close={()=>setCredits(null)} />}
-      {canReview && review && <QuotaReviewModal quotaId={review.id} label={`${review.employee_name ?? review.employee_id} · ${review.year}年 · ${review.leave_type_label}`} onClose={() => setReview(null)} onSaved={() => void load()} />}
+      {view === 'monthly' && canReadPeriod && reviewPeriod && <PayrollAttendanceReview initialMonth={period} close={() => setReviewPeriod(false)} />}
+      {view === 'quota' && canReadLeave && credits && <CompCreditHistory key={credits.id} id={credits.id} label={`${credits.employee_name ?? credits.employee_id} · ${credits.year}年 · ${credits.leave_type_label}`} close={()=>setCredits(null)} />}
+      {view === 'quota' && canReadLeave && canReview && review && <QuotaReviewModal quotaId={review.id} label={`${review.employee_name ?? review.employee_id} · ${review.year}年 · ${review.leave_type_label}`} onClose={() => setReview(null)} onSaved={() => void load()} />}
       <PageHeader
         title="考勤报表"
         description="考勤月报和年度假期额度。请先更新考勤，再生成月报；资料变化后会提示重新刷新。"
@@ -276,13 +327,15 @@ function AttendanceReportPageContent({ canReadPeriod, canReadLeave }: { canReadP
       </Space>
       {view === 'quota' && <Text type="secondary" style={{ display:'block', marginBottom:16 }}>调休按加班转入的年度分开列出。该年度可用余额已扣除用过、审批中预占和已过期的部分。</Text>}
       {view === 'monthly' && <Text type="secondary" style={{ display: 'block', marginBottom: 16 }}>折算出勤按累计考勤出勤工时除以8计算，保留1位小数；例如1小时折算0.1天。员工首页统计有出勤的天数，两者含义不同。处理前列保留处理前的结果供核对。</Text>}
-      {view === 'monthly' && rows.some(r => r.needs_refresh) && <Alert type="warning" showIcon style={{ marginBottom: 16 }}
+      {view === 'monthly' && loadedKey === queryKey && rows.some(r => r.needs_refresh) && <Alert type="warning" showIcon style={{ marginBottom: 16 }}
         message="部分月报需要更新，以下仍为上次保存的结果。" description="先完成对应日期的考勤重算，再点击生成/刷新月报；月报不会自动改变工资。" />}
       <Card>
-        {loading ? (
-          <LoadingSkeleton />
+        {!canReadCurrentView ? (
+          <Alert type="info" showIcon message={view === 'monthly' ? '当前账号无权查看考勤月报。' : '当前账号无权查看假期额度。'} />
         ) : error ? (
           <ErrorState error={error} onRetry={() => void load()} />
+        ) : loading || loadedKey !== queryKey ? (
+          <LoadingSkeleton />
         ) : view === 'monthly' ? (
           <Table
             rowKey="employee_id"
