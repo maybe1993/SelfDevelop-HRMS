@@ -143,3 +143,62 @@ async def test_reassessed_sick_leave_changes_after_save_or_permissions_revoked(s
     limited = await no_grant.get(url + '/saved', params={'employee_id':s.eid})
     assert limited.status_code == 200 and limited.json() == saved
     assert await case.stored_state() == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('missing', [False, True], ids=['intact', 'missing_zero_difference'])
+async def test_second_reopen_does_not_forget_zero_sick_pay(sick_reopen_case, missing):
+    from app.services.sick_leave_pay import SickLeavePayConfigError
+
+    case = sick_reopen_case
+    s = case.sample
+    first_url = case.trial_url((await case.register_reopen())['id'])
+    first_body = submission(case, await quote(case, first_url))
+    first_body['sick_leave_review']['days'][0]['already_paid'] = '25'
+    first_saved = await save(case, first_url, first_body)
+    assert Decimal(first_saved['proposed']['gross_pay']) == 100000
+    response = await case.specialist.post(first_url + '/lock', json=lock_request(first_saved, 'lock-zero'))
+    assert response.status_code == 200, response.text
+    second_id = response.json()['replacement_detail_id']
+    async with s.factory.begin() as db:
+        second = await db.get(PayrollDetail, second_id)
+        second_review = second.sick_leave_pay_basis['review_id']
+        assert second_review != case.initial_review['id']
+        assert not (await load_unsettled_attendance(db, employee_id=s.eid, start=FIRST, end=LAST)).days
+        if missing:
+            second.sick_leave_pay_basis = None
+    next_url = case.trial_url((await case.register_reopen('repeat-zero'))['id'])
+    before = await case.stored_state()
+    request = {'employee_id': s.eid}
+    current = await case.specialist.post(next_url + '/sick-leave', json=request)
+    if missing:
+        async with s.factory() as db:
+            with pytest.raises(SickLeavePayConfigError, match='已锁定工资的病假记录无法核对'):
+                await load_unsettled_attendance(db, employee_id=s.eid, start=FIRST, end=LAST)
+        assert current.status_code == 409, current.text
+        assert (await case.specialist.post(next_url, json=request)).status_code == 409
+        independent, logged = await s.login(is_admin=True)
+        assert logged.status_code == 200
+        assert await read_receipt(independent, first_url + '/lock', s.eid) == response.json()
+        assert await read_receipt(independent, next_url + '/lock', s.eid) is None
+        assert (await independent.get(next_url + '/saved', params=request)).json() is None
+        assert await case.stored_state() == before
+        return
+    assert current.status_code == 200, current.text
+    assert current.json()['original_detail_id'] == second_id
+    last = await save(case, next_url, submission(case, current.json()['sick_leave']))
+    assert Decimal(last['proposed']['gross_pay']) == 100015
+    locked = await case.specialist.post(next_url + '/lock', json=lock_request(last, 'lock-repeat'))
+    assert locked.status_code == 200, locked.text
+    third_id = locked.json()['replacement_detail_id']
+    independent, logged = await s.login(is_admin=True)
+    assert logged.status_code == 200
+    assert await read_receipt(independent, next_url + '/lock', s.eid) == locked.json()
+    for detail_id, delta in ((case.original.id, 15), (second_id, 0), (third_id, 15)):
+        item = await independent.get(f'/api/v1/payroll/details/{detail_id}')
+        assert item.status_code == 200, item.text
+        assert Decimal(item.json()['sick_leave']['result']['adjustment']) == delta
+    after = await case.stored_state()
+    assert after['current'] == [(third_id,)]
+    assert after['ledger'][0].cumulative_income == 100015
+    assert after['original_reviews'] == before['original_reviews']

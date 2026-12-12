@@ -91,8 +91,52 @@ def _has_sick_adjustment(detail_id):
     ).exists()
 
 
+async def _check_relocked_sick_review(db, detail):
+    """新版工资按重新锁定时保存的核定检查，包括零差额和病假取消。"""
+    from hmac import compare_digest
+    from app.models.payroll_reopen import PayrollReopenRevision as Revision
+    from app.models.payroll_reopen_trial import PayrollReopenTrial as Trial
+    from app.models.sick_leave_payroll_review import SickLeavePayrollReview
+    from app.services.annual_payment_ledger import signed
+
+    pair = (await db.execute(select(Revision, Trial).join(Trial, Trial.id == Revision.saved_trial_id)
+        .where(Revision.replacement_detail_id == detail.id, Revision.review_status == 'locked',
+               Revision.original_detail_id == detail.original_detail_id, Revision.revision_no == detail.revision_no,
+               Trial.revision_id == Revision.id).execution_options(populate_existing=True))).one_or_none()
+    try:
+        if not pair:
+            raise ValueError
+        revision, trial = pair
+        snapshot = trial.snapshot
+        summary = snapshot['summary']
+        if (not compare_digest(signed(snapshot), trial.calculation_ref)
+                or snapshot['task_id'] != detail.task_id or snapshot['revision_id'] != revision.id
+                or summary['employee_id'] != detail.employee_id or summary['period'] != detail.period
+                or summary['original_detail_id'] != detail.original_detail_id):
+            raise ValueError
+        assessed = snapshot['calculation'].get('sick_leave')
+        expected = assessed['basis'] if assessed is not None else None
+        actual = detail.sick_leave_pay_basis
+        if expected is None:
+            if actual is not None:
+                raise ValueError
+            return
+        submitted = assessed['submitted']
+        if not actual or type(actual['review_id']) is not int or actual != dict(expected, review_id=actual['review_id']):
+            raise ValueError
+        review = await db.get(SickLeavePayrollReview, actual['review_id'], populate_existing=True)
+        if (not review or review.detail_id != detail.id or review.version != 1
+                or review.actor_id != submitted['actor_id'] or review.actor_id != trial.actor_user_id
+                or review.quote_ref != submitted['quote_ref'] or review.reviewed_days != submitted['days']):
+            raise ValueError
+    except (TypeError, AttributeError, ValueError, KeyError):
+        raise SickLeavePayConfigError(LOCKED_REVIEW_REQUIRED) from None
+
+
 async def needs_original_sick_review(db, original):
     """本次没有病假时也要核对原单，避免遗失已采用的病假金额或零差额记录。"""
+    if original.revision_no > 1:
+        await _check_relocked_sick_review(db, original)
     if original.sick_leave_pay_basis is not None:
         return True
     raw, has_amount = (await db.execute(select(
@@ -120,24 +164,27 @@ async def load_unsettled_attendance(db, *, employee_id, start, end, source=None,
     has_adoption_list = PayrollTask.rule_snapshot.contains(f'"{ADOPTED_REVIEWS}"', autoescape=True)
     locked = (await db.execute(select(PayrollDetail.id, PayrollDetail.sick_leave_pay_basis,
                                      PayrollTask.scheme_id, PayrollTask.period, PayrollDetail.attendance_period_basis,
-                                     PayrollTask.rule_snapshot, has_sick_adjustment)
+                                     PayrollTask.rule_snapshot, has_sick_adjustment, PayrollDetail.revision_no)
               .join(PayrollTask, PayrollTask.id == PayrollDetail.task_id)
               .where(PayrollDetail.employee_id == employee_id, PayrollTask.status == 'locked',
                      current_payroll_detail(), PayrollDetail.id != replacing_id,
                      PayrollDetail.status.in_(('locked', 'adjusted')),
-                     or_(PayrollDetail.sick_leave_pay_basis.is_not(None), has_sick_adjustment, has_adoption_list))
+                     or_(PayrollDetail.sick_leave_pay_basis.is_not(None), has_sick_adjustment,
+                         has_adoption_list, PayrollDetail.revision_no > 1))
               .order_by(PayrollDetail.id))).all()
     if not locked:
         return attendance
     days_with_pay = {day.sick_day.isoformat() for day in attendance.days}
     by_day = defaultdict(list)
-    for detail_id, basis, scheme_id, period, attendance_period, batch_basis, has_amount in locked:
+    for detail_id, basis, scheme_id, period, attendance_period, batch_basis, has_amount, revision_no in locked:
         try:
             window = saved_window(period, attendance_period)
         except ValueError:
             raise SickLeavePayConfigError(LOCKED_REVIEW_REQUIRED) from None
         if window.end < start or window.start > end:
             continue
+        if revision_no > 1:
+            await _check_relocked_sick_review(db, await db.get(PayrollDetail, detail_id, populate_existing=True))
         if batch_basis is not None and f'"{ADOPTED_REVIEWS}"' in batch_basis:
             try:
                 adoption = json.loads(batch_basis).get(ADOPTED_REVIEWS, {}).get(str(detail_id))
