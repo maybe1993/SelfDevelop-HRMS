@@ -329,3 +329,155 @@ async def test_reopen_without_original_adjustments_omits_review(relock_case):
     response = await writer.post(f"{base}/revisions/{revision['id']}/trial", json={'employee_id': sample.eid})
     trial = ok(response)
     assert trial['original_detail_id'] == original.id and 'adjustment_review' not in trial
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('decisions', [('carry', 'included'), ('included', 'carry')],
+                         ids=['carry-supplement', 'carry-reversal'])
+async def test_exported_adjusted_wage_relocks_without_reissuing_the_bank_batch(relock_case, monkeypatch, decisions):
+    from secrets import token_urlsafe
+
+    from pydantic import SecretStr
+
+    from app.core.config import get_settings
+    from app.models.payroll_bank import PayrollBankAccount, PayrollBankExport, PayrollBankExportLine
+    from tests.test_payroll_bank_exports import EXPORT, FULL, MANAGE, form, path, workbook
+
+    sample, original, base = relock_case
+    monkeypatch.setattr(get_settings(), 'PAYROLL_BANK_KEY', SecretStr(token_urlsafe(48)))
+    grants = [*GRANTS, EXPORT, MANAGE]
+    original_url = f'{ROOT}/details/{original.id}'
+    exports_url = f'{ROOT}/tasks/{original.task_id}/bank-exports'
+    old_number, current_number = '000000046501100', '000000046502200'
+    export_ids = select(PayrollBankExport.id).where(PayrollBankExport.task_id == original.task_id)
+    export_query = select(PayrollBankExport.__table__).where(PayrollBankExport.id.in_(export_ids))
+    line_query = select(PayrollBankExportLine.__table__).where(PayrollBankExportLine.export_id.in_(export_ids))
+
+    try:
+        clerk = await role_login(sample, grants, FULL)
+        identity = ok(await clerk.get('/api/v1/auth/me'))
+        assert not identity['is_super'] and identity['user_id'] == sample.uid
+        assert set(identity['permissions']) == set(grants)
+
+        supplement = await adjust(clerk, original.id, 'supplement', '15.00', '合成旧工资补发十五元')
+        reversal = await adjust(clerk, original.id, 'reversal', '-1.25', '合成旧工资扣回一元二角五分', supplement['id'])
+        additions = [supplement, reversal]
+        old_account = ok(await clerk.put(path(sample.eid), json=form(old_number)))['account']
+        old_final = original.net_pay + OLD_ADJUSTMENT_TOTAL
+        old_wage = ok(await clerk.get(original_url))
+        assert Decimal(old_wage['net_pay']) == original.net_pay
+        assert Decimal(old_wage['final_net_pay']) == old_final
+
+        [file_row] = workbook(await clerk.post(exports_url))
+        async with sample.factory() as db:
+            employee_no = (await db.get(Employee, sample.eid)).employee_no
+            [old_export] = (await db.execute(export_query)).all()
+            [old_line] = (await db.execute(line_query)).all()
+        assert (file_row[0], file_row[1], Decimal(str(file_row[2]))) == (employee_no, old_number, old_final)
+        assert old_export.created_by == sample.uid
+        assert (old_line.detail_id, old_line.account_version_id, old_line.net_pay) == (
+            original.id, old_account['version_id'], old_final,
+        )
+        old_history = ok(await clerk.get(exports_url))
+        [history_record] = old_history['items']
+        assert (history_record['id'], history_record['people'], Decimal(history_record['total_amount'])) == (
+            old_export.id, 1, old_final,
+        )
+        lines_url = f'{exports_url}/{old_export.id}/lines'
+        lines_reply = await clerk.get(lines_url)
+        old_lines = ok(lines_reply)
+        [historical_line] = old_lines['items']
+        assert historical_line['detail_id'] == original.id and historical_line['last_four'] == old_number[-4:]
+        assert old_number not in lines_reply.text
+
+        revision = await register(clerk, base, sample.eid, 'reopen-exported-adjusted-wage')
+        case = SimpleNamespace(sample=sample, original=original, base=base, writer=clerk, revision=revision,
+                               additions=additions, url=f"{base}/revisions/{revision['id']}/trial")
+        await change_salary(sample, '110000')
+        first = ok(await clerk.post(case.url, json={'employee_id': sample.eid}))
+        assert first['original_evidence']['bank_export_count'] == 1
+        assert first['original_evidence']['payment_status'] == 'unconfirmed'
+        assert [row['id'] for row in first['adjustment_review']['rows']] == [supplement['id'], reversal['id']]
+        assert [row['decision'] for row in first['adjustment_review']['rows']] == [None, None]
+        selection = choices(case, first['adjustment_review']['reference'], decisions)
+        preview = ok(await clerk.post(case.url, json=selection))
+        review = preview['adjustment_review']
+        assert review['complete'] and [row['decision'] for row in review['rows']] == list(decisions)
+        [retained] = [row for row, decision in zip(additions, decisions, strict=True) if decision == 'carry']
+        new_base_net = original.net_pay + Decimal('9000.00')
+        new_final = new_base_net + retained['amount']
+        assert Decimal(review['original_final_net']) == old_final
+        assert Decimal(review['proposed_final_net']) == new_final
+        assert Decimal(preview['net_difference']) == new_final - old_final
+
+        saved = await save_trial(case, selection, preview, 'save-exported-adjusted-wage')
+        before = await snapshot(case)
+        lock_url = case.url + '/lock'
+        receipt = ok(await clerk.post(lock_url, json=lock_request(saved, 'lock-exported-adjusted-wage')))
+        assert receipt['status'] == 'locked' and receipt['payment_status'] == 'unconfirmed'
+        assert receipt['original_detail_id'] == original.id
+        assert Decimal(receipt['net_difference']) == new_final - old_final
+        replacement_id = receipt['replacement_detail_id']
+        assert replacement_id != original.id
+
+        changed_account = ok(await clerk.put(
+            path(sample.eid), json=form(current_number, old_account['version_id']),
+        ))['account']
+        assert changed_account['version_id'] != old_account['version_id']
+        assert changed_account['last_four'] == current_number[-4:]
+        independent, login = await sample.login()
+        assert login.status_code == 200 and independent.cookies['session_id'] != clerk.cookies['session_id']
+        assert not ok(await independent.get('/api/v1/auth/me'))['is_super']
+        assert ok(await independent.get(path(sample.eid)))['account'] == changed_account
+        committed = await snapshot(case)
+
+        denied = await independent.post(exports_url)
+        assert denied.status_code == 409 and denied.json()['code'] == 'BANK_PAYROLL_REVISED_TASK'
+        assert 'attachment' not in denied.headers.get('content-disposition', '')
+        assert 'spreadsheet' not in denied.headers.get('content-type', '')
+
+        reader, login = await sample.login()
+        assert login.status_code == 200 and reader.cookies['session_id'] != independent.cookies['session_id']
+        assert await read_receipt(reader, lock_url, sample.eid) == receipt
+        assert ok(await reader.get(original_url)) == old_wage
+        replacement = ok(await reader.get(f'{ROOT}/details/{replacement_id}'))
+        assert Decimal(replacement['tax']) == original.tax + Decimal('1000.00')
+        assert Decimal(replacement['net_pay']) == new_base_net
+        assert Decimal(replacement['final_net_pay']) == new_final
+        expected_adjustments = [(retained['adjust_type'], retained['amount'], retained['reason'])]
+        assert rows_with_amounts(replacement['adjustments'], 'type') == expected_adjustments
+        [current] = ok(await reader.get(f'{ROOT}/tasks/{original.task_id}/details'))['items']
+        assert current['id'] == replacement_id and Decimal(current['final_net_pay']) == new_final
+        task, = [row for row in ok(await reader.get(f'{ROOT}/tasks', params={'period': original.period}))
+                 if row['id'] == original.task_id]
+        assert task['employee_count'] == 1 and Decimal(task['total_net']) == new_final
+        assert ok(await reader.get(path(sample.eid)))['account'] == changed_account
+        assert ok(await reader.get(exports_url)) == old_history
+        historical_reply = await reader.get(lines_url)
+        assert ok(historical_reply) == old_lines
+        assert old_number not in historical_reply.text and current_number not in historical_reply.text
+
+        assert await snapshot(case) == committed
+        old_payroll, _, old_adjustments, _ = before
+        payroll, _, adjustments, _ = committed
+        assert payroll[0] == old_payroll[0]
+        assert [row for row in payroll[1] if row.id != replacement_id] == old_payroll[1]
+        assert [row for row in payroll[2] if row.detail_id != replacement_id] == old_payroll[2]
+        assert [row for row in adjustments if row.detail_id != replacement_id] == old_adjustments
+        [copied] = [row for row in adjustments if row.detail_id == replacement_id]
+        assert (copied.adjust_type, copied.amount, copied.reason) == expected_adjustments[0]
+        async with sample.factory() as db:
+            assert (await db.execute(export_query)).all() == [old_export]
+            assert (await db.execute(line_query)).all() == [old_line]
+    finally:
+        async with sample.factory.begin() as db:
+            detail_ids = select(PayrollDetail.id).where(
+                PayrollDetail.task_id == original.task_id, PayrollDetail.employee_id == sample.eid,
+            )
+            await db.execute(delete(PayrollBankExportLine).where(PayrollBankExportLine.export_id.in_(export_ids)))
+            await db.execute(delete(PayrollBankExport).where(PayrollBankExport.id.in_(export_ids)))
+            await db.execute(delete(PayrollBankAccount).where(PayrollBankAccount.employee_id == sample.eid))
+            await db.execute(delete(PayrollAdjustment).where(PayrollAdjustment.detail_id.in_(
+                detail_ids.where(PayrollDetail.id != original.id),
+            )))
+            await db.execute(delete(PayrollAdjustment).where(PayrollAdjustment.detail_id == original.id))

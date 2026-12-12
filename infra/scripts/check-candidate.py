@@ -96,8 +96,27 @@ def validate_vitest(report):
             '网页检查文件尚未全部通过')
 
 
+def verify_activation(state, api_image, web_image):
+    """新候选缺少收尾记录时不能按旧版发布。保留早期分步检查的资料格式。"""
+    checked = {}
+    for name in REPORTS:
+        report = json.loads((state / name).read_text())
+        require(report.get('status') == 'PASS' and report.get('image') == (
+            api_image if name.startswith('api') else web_image), '验证记录与发布镜像不一致：' + name)
+        require(not report.get('not_full_regression') and report.get('full_suite', True) is True,
+                '专项检查不能作为整套发布依据：' + name)
+        checked[name] = report
+    require((state / 'rollback.json').is_file() and (state / 'env.before').is_file(), '缺少回退资料')
+    if (any(os.path.lexists(state / name) for name in ('candidate-run.json', 'candidate-attempt'))
+            or 'tested_builder_image' in checked['web-tests.json']
+            or 'runtime_nginx_probe' in checked['web-tests.json']):
+        verify_release(state, api_image, web_image)
+
+
 def verify_release(state, api_image, web_image):
-    record = json.loads((state / 'candidate-run.json').read_text())
+    receipt = state / 'candidate-run.json'
+    require(receipt.is_file() and not receipt.is_symlink(), '缺少本次完整检查的收尾记录，不能启用')
+    record = json.loads(receipt.read_text())
     require(record.get('status') == 'PASS' and record.get('temporary_resources_cleaned') is True,
             '候选检查没有完整收尾，不能启用')
     require(record.get('images', {}).get('api') == api_image and record.get('images', {}).get('web') == web_image,
@@ -430,9 +449,11 @@ def main():
     gate.add_argument('--state', type=Path, required=True)
     gate.add_argument('--api-image', required=True)
     gate.add_argument('--web-image', required=True)
+    gate.add_argument('--for-activation', action='store_true', help='切换前同时核对回退资料和旧版分步记录')
     args = parser.parse_args()
     if args.command == 'verify-release':
-        verify_release(args.state, args.api_image, args.web_image)
+        validate = verify_activation if args.for_activation else verify_release
+        validate(args.state, args.api_image, args.web_image)
         return
     require(platform.system() == 'Linux', '仅在Linux服务器执行')
     # 使用现有服务器/tmp文件锁，不安装服务；不同候选也不能同时占满主机。
