@@ -1475,7 +1475,15 @@
       "test_training_learning_real_role.py"
     ],
     "status": "RUNNING",
-    "runner_exit": null
+    "runner_exit": null,
+    "initial_mode": {
+      "tests_passed": 352,
+      "operations_total": 453,
+      "role_accepted": 289,
+      "role_accepted_and_forbidden": 105,
+      "no_role_accepted_in_this_suite": 164,
+      "scope": "首组观察，第二组另核。只计普通角色，拒绝还需结合业务用例判断。"
+    }
   },
   "sick_combined_adjustments": {
     "revision": "77a17ae10f97432087d37d8062c420c5e89ca809",
@@ -1646,5 +1654,181 @@
       }
     ],
     "failure": "test_payroll_calc.py::TestFailSafeGuards::test_syntax_error_rejected 公式被拒，旧测试等候“语法”。新测试同时检查项目名称、公式写法和修改提示。"
+  },
+  "formula_retry": {
+    "revision": "23642aa4ed8fd0b5339f330660cdea0cf2f62bf6",
+    "job": "verified-history-23642aa4-api-r1",
+    "source_manifest_sha256": "5b0cf5344e11aa70e31b1a76a3cda22151f3f1284edc52c5a86826e9ba9ec307",
+    "audit_sha256": "5084918750609e120a247b03308a67a4e0ad79ca43dcd2215cc74518acd6d39d",
+    "report_sha256": "1d28d629a32d18b19faf2d5d28a0798eee962aa9d7b7e0156a23a6b223a1afa1",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      161,
+      161
+    ],
+    "files": [
+      "test_payroll_calc.py",
+      "test_payroll_formula_publication.py",
+      "test_salary_proration_on_date.py",
+      "test_payroll_day_count_methods.py",
+      "test_expr.py",
+      "test_absence_payroll.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1234,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "5515d4b03eb662264a8507d163e3e228c4f3b9cbbeb757f0ba924ed6369b3ab2",
+    "role_observations": {
+      "each_mode": [
+        {
+          "entries": 453,
+          "any_observation": 26,
+          "counts": {
+            "unconfirmed_accepted": 2,
+            "super_accepted": 20,
+            "role_accepted": 6,
+            "role_forbidden": 1,
+            "role_not_found": 3,
+            "super_conflict": 1
+          },
+          "role_success_and_denial": 1
+        },
+        {
+          "entries": 453,
+          "any_observation": 26,
+          "counts": {
+            "unconfirmed_accepted": 2,
+            "super_accepted": 20,
+            "role_accepted": 6,
+            "role_forbidden": 1,
+            "role_not_found": 3,
+            "super_conflict": 1
+          },
+          "role_success_and_denial": 1
+        }
+      ],
+      "different_classification_count": 0,
+      "not_all_roles_verified": true
+    },
+    "independent_review": "PASS。两种设置各 161 项。另发现备选公式的参数个数和全部无法计算时的处理仍需补查。"
+  },
+  "golden_236": {
+    "revision": "23642aa4ed8fd0b5339f330660cdea0cf2f62bf6",
+    "job": "golden-23642aa4-api-r1",
+    "source_manifest_sha256": "5b0cf5344e11aa70e31b1a76a3cda22151f3f1284edc52c5a86826e9ba9ec307",
+    "audit_sha256": "5084918750609e120a247b03308a67a4e0ad79ca43dcd2215cc74518acd6d39d",
+    "report_sha256": "501e7c67ea9fad93b8529e57e249b0204d010f5d0fc3223e65b5fe52c58b71f3",
+    "runner_exit": 0,
+    "api_files_checked": 472,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      17,
+      17
+    ],
+    "files": [
+      "test_payroll_golden_full_attendance.py",
+      "test_payroll_golden_two_annual.py",
+      "test_payroll_reopen_sick_leave.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1234,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "aac50d8a1a644426d63b4f891072ed9fe7cdd29e9a2388f3f44ac4c60581c78c",
+    "role_observations": {
+      "each_mode": [
+        {
+          "entries": 453,
+          "any_observation": 23,
+          "counts": {
+            "unconfirmed_accepted": 2,
+            "super_accepted": 13,
+            "role_accepted": 12,
+            "role_conflict": 3,
+            "role_forbidden": 3
+          },
+          "role_success_and_denial": 3
+        },
+        {
+          "entries": 453,
+          "any_observation": 23,
+          "counts": {
+            "unconfirmed_accepted": 2,
+            "super_accepted": 13,
+            "role_accepted": 12,
+            "role_conflict": 3,
+            "role_forbidden": 3
+          },
+          "role_success_and_denial": 3
+        }
+      ],
+      "different_classification_count": 0,
+      "not_all_roles_verified": true
+    },
+    "independent_review": "PASS。单笔扣回、月薪三项合计与累计预扣、同方案两人各十二期年薪和年末余额。演示方案固定岗位和餐补。"
+  },
+  "formula_web_initial": {
+    "revision": "29efd5b0bd768634a8d6a5ed38210c680d0571c8",
+    "job": "verified-history-29efd5b0-web-r1",
+    "source_manifest_sha256": "b92c3c0bddcea87cd4dafab7032ddb64ea8693e70b21f248c1333a01fad67986",
+    "web_specific_sha256": "ca0f85d5cc9ad932aff95deeea893df0426c4a2d4eb9bd39241f41d0642ba691",
+    "runner_exit": 1,
+    "web_build_exit": 0,
+    "web_specific_exit": 1,
+    "files": [
+      "src/test/payroll-taxable-item.test.tsx",
+      "src/test/payroll-display.test.tsx",
+      "src/test/payroll-reopen-scoped.test.tsx",
+      "src/test/payroll-adjustment-form.test.tsx"
+    ],
+    "failed": 1,
+    "passed": 26,
+    "failure": "空白公式检查未等到填写提示，未能据此确认是否阻止保存。"
+  },
+  "additional_roles": {
+    "job": "roles-complement-22d19f1c-api-r1",
+    "source_manifest_sha256": "25704fc6c03e28913d466396cc8d33b14428df0a74271beb51dbd2dcb38443c0",
+    "revision": "22d19f1c7597f290d296ff7728371f63553d34cb",
+    "runner_exit": null,
+    "files": [
+      "test_employee_training_flow_real_get_matrix.py",
+      "test_portal_request_permissions.py",
+      "test_personnel_attachments.py",
+      "test_contract_attachments.py",
+      "test_personnel_field_visibility.py",
+      "test_payroll_bank_exports.py",
+      "test_approval_admin_handling.py",
+      "test_approval_field_visibility.py",
+      "test_attendance_period_review_expired_role_handoff.py",
+      "test_payroll_field_visibility.py",
+      "test_insurance_piecework_visibility.py",
+      "test_leave_proof_originals.py",
+      "test_leave_proof_transfer.py",
+      "test_payroll_reopen_requests.py",
+      "test_payroll_reopen_sick_scope.py",
+      "test_payroll_document_scope.py",
+      "test_payroll_document_row_scope.py",
+      "test_payroll_adjustment_form.py",
+      "test_annual_opening_reviews_api.py",
+      "test_annual_balances_api.py",
+      "test_annual_recoveries_api.py",
+      "test_secondments.py",
+      "test_punch_files.py",
+      "test_training_performance_weights.py",
+      "test_training_personal_exam_retry.py",
+      "test_training_learning.py"
+    ],
+    "status": "RUNNING"
   }
 }
