@@ -262,7 +262,9 @@ async def test_same_employee_period_approvals_to_locked_pay_and_own_payslip(wage
     approved_business = await unchanged_business(s)
 
     await sign_in(s, manager)
-    await calculate(s, [own_id, other_id], MONTH)
+    # 对照员工只有 2 日排班，月工资只采用第一人的整月资料。
+    await calculate(s, [own_id], MONTH)
+    await calculate(s, [other_id], {'start_date': str(PUBLIC_DAY), 'end_date': str(PUBLIC_DAY)})
     public_day, makeup_day = await day_row(s, own_id, PUBLIC_DAY), await day_row(s, own_id, MAKEUP_DAY)
     coverage = public_day.public_basis['day']['coverage']
     assert {source['kind']: source['instance_id'] for source in public_day.public_basis['day']['public_sources']} == {
