@@ -48,7 +48,7 @@ async def clean_reopen(sample):
             await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.id.in_(revisions)))
 
 
-async def read_annual(sample):
+async def read_annual(sample, *, all_terms=False):
     async with sample.factory() as db:
         originals = {}
         for model in (AnnualPayrollRecord, AnnualBalanceEvent, AnnualRecoveryRegistration, AnnualRecoveryEvent):
@@ -57,7 +57,7 @@ async def read_annual(sample):
         state = await history(db, sample.eid, 2026)
         adopted = {
             row.period: dict(id=row.id, detail_id=row.detail_id, basis=row.basis, carry=row.carry_balance)
-            for row in state['rows']
+            for term in ([*state['prior_terms'], state] if all_terms else [state]) for row in term['rows']
         }
         return originals, adopted, {key: state[key] for key in ('previous', 'paid', 'carry')}
 
@@ -102,7 +102,7 @@ async def reopen(sample, original):
     reader = await fresh_admin(sample, writer)
     old_view = await detail_view(reader, original.id)
     before = await protected_rows(sample)
-    annual_before = await read_annual(sample)
+    annual_before = await read_annual(sample, all_terms=True)
     base = f'/api/v1/payroll/tasks/{original.task_id}/reopen'
     entry = await register(writer, base, sample.eid, f'annual-reopen-{original.period}')
     assert entry['original_detail_id'] == original.id
@@ -111,7 +111,7 @@ async def reopen(sample, original):
     saved = await save_trial(writer, trial_url, sample.eid, f'annual-save-{original.period}')
     assert await read_receipt(reader, lock_url, sample.eid) is None
     assert await protected_rows(sample) == before
-    assert await read_annual(sample) == annual_before
+    assert await read_annual(sample, all_terms=True) == annual_before
     saved_storage = await relock_storage(sample, original.task_id)
 
     payload = lock_request(saved, f'annual-relock-{original.period}')
@@ -160,7 +160,7 @@ async def reopen(sample, original):
     [closed] = posted['revisions']
     assert (closed.review_status, closed.replacement_detail_id) == ('locked', new_id)
 
-    annual_after = await read_annual(sample)
+    annual_after = await read_annual(sample, all_terms=True)
     old_records, old_adopted, _ = annual_before
     new_records, new_adopted, _ = annual_after
     assert old_records == new_records
@@ -180,7 +180,7 @@ async def reopen(sample, original):
     assert retry.status_code == 200 and retry.json() == receipt
     assert await protected_rows(sample) == after
     assert await relock_storage(sample, original.task_id) == posted
-    assert await read_annual(sample) == annual_after
+    assert await read_annual(sample, all_terms=True) == annual_after
     return replacement, reader
 
 
@@ -193,6 +193,160 @@ async def assert_pay_lines(reader, detail, expected):
     amounts = {item['code']: D(item['amount']) for item in view['items']}
     assert {code: amounts[code] for code in expected} == expected
     return view['annual_explanation']
+
+
+@pytest.mark.asyncio
+async def test_rehire_original_advance_and_receipts_remain_in_previous_term(annual_api):
+    from datetime import date
+    from app.models.hr import LifecycleEvent
+    from tests.test_annual_payroll_api import (
+        record_yearly_pay_departure, start_new_quarterly_term, save_quarterly_salary, plan, lock,
+    )
+
+    s = annual_api
+    s.balance_path = f'/api/v1/payroll/annual-balances/{s.eid}'
+    archive = dict(prior_period='2026-11')
+
+    async def prior(reader):
+        response = await reader.get(s.balance_path, params=archive)
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    async with clean_reopen(s):
+        try:
+            await save_quarterly_salary(s, '2026-11-01', '3600')
+            await plan(s)
+            await record_yearly_pay_departure(s, date(2026, 11, 1))
+            first = await initial_lock(s)
+            # 年薪 3600，11 月计薪 20 天，应发 200。缴费 600，垫付个人社保 400。
+            assert first.gross_pay == 200 and first.net_pay == 0
+            assert first.si_employee == 500 and first.hf_employee == 100
+            advance = await social_balance(s)
+            assert D(advance['remaining']) == 400
+            for args in [(), ('receipt', '150', 'before-return', '原任期归还凭据')]:
+                saved = await s.a.post(s.balance_path, json=await body(s, *args))
+                assert saved.status_code == 201, saved.text
+            await start_new_quarterly_term(s)
+            before = await prior(s.b)
+            assert before['can_review']
+            new, reader = await reopen(s, first)
+            assert new.gross_pay == 30200 and new.net_pay == new.gross_pay - new.tax - 200
+            assert new.si_employee == 500 and new.hf_employee == 100
+            shown = await detail_view(reader, new.id)
+            explanation = shown['annual_explanation']
+            assert explanation['prior_advances'] == [dict(category='social_insurance', amount='400.00')]
+            assert D(explanation['carry_total']) == 0 and D(explanation['applied_total']) == 200
+            assert [D(line['amount']) for line in shown['items'] if line['code'] == 'SIHF'] == [D('200')]
+            assert await prior(reader) == before
+            active = (await reader.get(s.balance_path)).json()
+            assert not active['events'] and not active['state']['balances']
+            receipt = dict(expected_configuration_token=before['configuration_token'], request_key='after-return',
+                           source_id=advance['source_id'], action='receipt', amount='50.00', reason='归还部分垫付款',
+                           reference='原任期再次归还凭据', effective_period='2026-12')
+            assert (await s.a.post(s.balance_path, json=receipt)).status_code == 409
+            assert await prior(reader) == before
+            assert (await s.a.post(s.balance_path, json=receipt | archive)).status_code == 201
+            assert (await s.a.post(s.balance_path, json=receipt | archive)).json()['idempotent']
+            assert (await s.a.post(s.balance_path, json=receipt)).status_code == 409
+            after = await prior(reader)
+            assert after['events'][:-1] == before['events']
+            [remaining] = after['state']['balances']
+            assert D(remaining['received']) == 200 and D(remaining['remaining']) == 200
+            assert (await reader.get(s.balance_path)).json() == active
+            assert await detail_view(reader, new.id) == shown
+            hidden = await role_login(s, ['payroll:read'], {})
+            hidden_view = await detail_view(hidden, new.id)
+            assert hidden_view['annual_explanation']['prior_advances'][0]['amount'] == '***'
+            assert (await hidden.get(s.balance_path, params=archive)).status_code == 403
+            await december(s)
+            result = await trial(s, period='2026-12')
+            assert result.status_code == 200, result.text
+            december_id = result.json()['task_id']
+            next_pay = await get_detail(s, december_id)
+            assert next_pay.gross_pay == 0 and next_pay.net_pay == 0
+            assert D(annual_deductions(next_pay)['carry_total']) == 600
+            assert (await lock(s, december_id)).status_code == 200
+            assert await prior(reader) == after
+        finally:
+            async with s.factory.begin() as db:
+                await db.execute(delete(AnnualBalanceEvent).where(AnnualBalanceEvent.employee_id == s.eid))
+                await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
+
+
+@pytest.mark.asyncio
+async def test_reopen_after_same_month_rehire_settles_both_terms_once(annual_api):
+    """先锁离职工资，再在同一月返聘。原记录仍能查，重算只补两版差额。"""
+    from datetime import date
+    from app.models.hr import LifecycleEvent
+    from app.models.payroll import PayslipIssue, TaxLedger
+    from tests.rbac_client import patch_user
+    from tests.test_annual_payroll_api import record_yearly_pay_departure, start_new_quarterly_term
+
+    s = annual_api
+    async with clean_reopen(s):
+        try:
+            await record_yearly_pay_departure(s, date(2026, 11, 1))
+            old = await initial_lock(s)
+            assert old.gross_pay == D('6666.67') and old.si_employee + old.hf_employee == 600
+            before = await detail_view(s.b, old.id)
+            await start_new_quarterly_term(s)
+            current, reader = await reopen(s, old)
+            assert current.gross_pay == D('36666.67')
+            assert current.si_employee + current.hf_employee == 600
+            assert await detail_view(reader, old.id) == before
+            new_view = await detail_view(reader, current.id)
+            terms = [
+                dict(start='2026-11-01', end='2026-11-20', amount='6666.67'),
+                dict(start='2026-11-16', end='2026-11-30', amount='30000.00'),
+            ]
+            assert new_view['annual_explanation']['employment_terms'] == terms
+            issue = await reader.post(f'/api/v1/payroll/tasks/{old.task_id}/issue-payslips', json={})
+            assert issue.status_code == 409 and issue.json()['code'] == 'PAYROLL_REVISED_TASK_ISSUE_REVIEW'
+            # 已修订的工资须逐人发放。独立登录核对整批发放确实没有产生工资条。
+            assert (await patch_user(s.a, s.uid, dict(employee_id=s.eid))).status_code == 200
+            first_login = await role_login(s, ['portal:access'], {})
+            assert (await first_login.get('/api/v1/payroll/my/payslips')).json() == []
+            async with s.factory() as db:
+                assert await db.scalar(select(PayslipIssue.id).where(PayslipIssue.employee_id == s.eid)) is None
+            issued = await reader.post(f'/api/v1/payroll/details/{current.id}/payslip')
+            assert issued.status_code == 201 and issued.json()['already_issued'] is False, issued.text
+            retry = await reader.post(f'/api/v1/payroll/details/{current.id}/payslip')
+            assert retry.status_code == 201 and retry.json()['already_issued'] is True
+            assert retry.json()['payslip_id'] == issued.json()['payslip_id']
+            worker = await role_login(s, ['portal:access'], {})
+            mine = await worker.get(f'/api/v1/payroll/my/payslips/{current.id}')
+            assert mine.status_code == 200, mine.text
+            assert mine.json()['annual_explanation']['employment_terms'] == terms
+            assert D(mine.json()['gross_pay']) == D('36666.67')
+            assert (await worker.get(f'/api/v1/payroll/my/payslips/{old.id}')).status_code in (403, 404)
+            async with s.factory() as db:
+                issues = await db.scalars(select(PayslipIssue.detail_id).where(PayslipIssue.employee_id == s.eid))
+                assert issues.all() == [current.id]
+                ledger = (await db.execute(select(TaxLedger).where(TaxLedger.employee_id == s.eid))).scalar_one()
+                assert ledger.version == 2 and ledger.months_paid == int(current.period[5:])
+                assert ledger.cumulative_income == current.gross_pay
+                assert ledger.cumulative_special_deduction == 600
+            # 下月只从新任期接续，11 月的两笔集中款均不得再发。
+            async with s.factory() as db:
+                ledger_state = await history(db, s.eid, 2026)
+                assert ledger_state['paid'] == D('30000.00') and ledger_state['carry'] == 0
+            await december(s)
+            following = await trial(s, period='2026-12')
+            assert following.status_code == 200, following.text
+            from tests.test_annual_payroll_api import lock
+            december_id = following.json()['task_id']
+            december_draft = await get_detail(s, december_id)
+            assert december_draft.gross_pay == 0
+            assert december_draft.annual_payroll_basis['concentrated_amount'] == '0.00'
+            accepted = await lock(s, december_id)
+            assert accepted.status_code == 200, accepted.text
+            async with s.factory() as db:
+                following_state = await history(db, s.eid, 2026)
+                assert following_state['paid'] == D('30000.00')
+                assert [row.period for row in following_state['rows']] == ['2026-11', '2026-12']
+        finally:
+            async with s.factory.begin() as db:
+                await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
 
 
 @pytest.mark.asyncio

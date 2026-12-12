@@ -89,7 +89,9 @@ async def history(db, employee_id, year, *, before_detail=None):
     from app.services.annual_recovery_payroll import verify_links
     from app.services.payroll_reopen_annual import effective_rows
     await verify_links(db,employee_id,[row for row,_,_ in rows])
-    rows = await effective_rows(db, rows)
+    # 同月返聘后，原垫付款继续以原版工资为依据。不能把旧申报记录再算作本月收入。
+    archives = {}
+    rows = await effective_rows(db, rows, archives=archives)
     if before_detail is not None:
         if not rows or rows[-1][1].id != before_detail.id or before_detail.employee_id != employee_id:
             raise AnnualPaymentError('这笔工资之后已有年度发放，请先核对后续记录。')
@@ -124,7 +126,14 @@ async def history(db, employee_id, year, *, before_detail=None):
         terms[term].append(triple)
         owners[row.id] = term
         previous_term = term
+    archived_sources = {}
+    for term, (sealed, _, _) in archives.items():
+        if term not in terms or owners[sealed.id] <= term:
+            raise AnnualPaymentError('原垫付款与任职日期不符，请先核对原工资。')
+        for source in sealed.basis['sources']['allocation']['outstanding']:
+            archived_sources[sealed.id, source['source_id']] = term
     anchors={r.id:i for i,(r,_,_) in enumerate(rows)}
+    event_terms = {}
     last_anchors = {}
     for number,event in enumerate(events,1):
         checked_period(event.effective_period)
@@ -132,11 +141,13 @@ async def history(db, employee_id, year, *, before_detail=None):
         if (not isinstance(event.event,dict) or set(event.event)!=required
                 or any(not isinstance(v,str) for v in event.event.values())):
             raise AnnualPaymentError('待扣款核定内容不完整，请联系HR检查')
-        if (event.version!=number or event.anchor_id not in anchors or anchors[event.anchor_id]<last_anchors.get(owners[event.anchor_id], -1)
+        event_term = archived_sources.get((event.anchor_id, event.event['source_id']), owners.get(event.anchor_id))
+        event_terms[event.id] = event_term
+        if (event.version!=number or event.anchor_id not in anchors or anchors[event.anchor_id]<last_anchors.get(event_term, -1)
                 or event.request_key!=event.event.get('id') or event.digest!=signed(review_values(event))):
             raise AnnualPaymentError('待扣款核定记录无法连续核对，请联系HR检查')
         last_anchor=anchors[event.anchor_id]
-        last_anchors[owners[event.anchor_id]] = last_anchor
+        last_anchors[event_term] = last_anchor
         anchor=rows[last_anchor][0]
         if event.effective_period<=anchor.period:
             raise AnnualPaymentError('待扣款处理月份须晚于原锁定工资月份')
@@ -144,19 +155,28 @@ async def history(db, employee_id, year, *, before_detail=None):
         if event.receipt_key!=expected_receipt:
             raise AnnualPaymentError('实际归还凭据无法核对，请联系HR检查')
     results = {}
+    balances = {}
     for term, group in terms.items():
-        scoped = [e for e in events if owners[e.anchor_id] == term]
-        if before_detail is not None and term == current:
-            if not group or group[-1][1].id != before_detail.id:
+        scoped = [e for e in events if event_terms[e.id] == term]
+        if term in archives:
+            # 只在原任期余额页恢复被替换的旧明细。年度计薪仍仅采用当前工资。
+            balances[term] = _term_history(employee_id, year, [*group, archives[term]], scoped)
+            scoped = [e for e in scoped if e.anchor_id != archives[term][0].id]
+        if before_detail is not None and term == owners[rows[-1][0].id]:
+            if term != current and (not current or before_detail.period != starts[current][:7]):
                 raise AnnualPaymentError('原工资不属于本次任职，请先核对原任期。')
+            # 同月返聘时只从原任期的试算底数中扣除被替换的那一笔。原件仍永久保留。
             scoped = [e for e in scoped if e.anchor_id != group[-1][0].id]
             group = group[:-1]
         results[term] = _term_history(employee_id, year, group, scoped)
     for term, boundary in zip(terms, hires):
-        results[term]['end_event'] = boundary.id
-        results[term]['next_hire'] = boundary.effective_date
-        results[term]['start_event'] = term
+        results[term].update(end_event=boundary.id, next_hire=boundary.effective_date, start_event=term)
+        if term in balances:
+            balances[term].update(end_event=boundary.id, next_hire=boundary.effective_date, start_event=term)
     state = results.pop(current)
+    if balances:
+        state['balance_archives'] = [balances.get(term, old) for term, old in results.items()
+                                     if term in balances or old['rows']]
     state.update(rehire_event_id=current, rehire_date=starts.get(current), prior_terms=[
         old for old in results.values() if old['rows']])
     return state
