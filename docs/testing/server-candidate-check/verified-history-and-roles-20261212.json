@@ -1,0 +1,65 @@
+{
+  "scope": "SEPARATE_SERVER_RUNS",
+  "full_system_acceptance": false,
+  "formal_release": false,
+  "previous_full": {
+    "candidate": "combined-ccb328a1-r1",
+    "revision": "ccb328a1fb6c70d1dd04bdde34f07d6bdf85ded6",
+    "status": "FAIL",
+    "runner_exit": 1,
+    "first_mode": {"passed": 4695, "failed": 1, "warnings": 2},
+    "failed_case": "tests/test_company_password_rules.py::test_concurrent_setting_updates_reject_stale_version",
+    "second_mode_started": false,
+    "full_web_started": false,
+    "temporary_resources_cleaned": true,
+    "candidate_run_sha256": "78d078bc7e849b48bfca7e98d28d1f79e15f433e41c4765e1dff58a59e1ec19c",
+    "api_full_log_sha256": "3994b9bcca81ed3719d431f77c9d00890337f84097670eb99f7302ca54a1a322"
+  },
+  "payroll_revision": {
+    "status": "PASS",
+    "candidate": "verified-payroll-current-detail-43917334-api-r1",
+    "revision": "43917334e0a85b20f0587930e607829ca52801a6",
+    "manifest_sha256": "2f04b5b817c3b48e89a68c94c39c0be9feb5bf921dd7539979bf0f4244a5c96b",
+    "tests_each_mode": [25, 25],
+    "verification_sha256": "fbf1f1ea20d135768bf0df3d48482604057bcd2ed7b94110049c84bd956bfa70",
+    "upgrade": {
+      "first_attempt": "isolated-0091-to-0112-43917334-r1",
+      "first_status": "NEEDS_REVIEW",
+      "reason": "误把已锁定的 3 条工资当成工资明细总数。复验从原备份和恢复副本分别核对总数。",
+      "second_attempt": "isolated-0091-to-0112-43917334-r2",
+      "status": "PASS",
+      "terminal_sha256": "a30e6644c0af1b2b6ee6a346a1740b1bb96a28129ad8060a28b9a45d883ade42",
+      "migration_verification_sha256": "df25f22ba19e79a3d38c8f79218cc684ee40c5eaada4f97334683c4197a77280",
+      "cleanup_sha256": "0c69de1db085d842100bcfc5c8cebfe5b0a73af76df3ec345f01c9d3304b6101",
+      "original_business_tables": 159,
+      "original_business_rows": 678,
+      "initial_details": 6,
+      "current_details": 6,
+      "missing": 0,
+      "extra": 0,
+      "locked_details": 3,
+      "payslips": 3,
+      "tax_ledgers": 3,
+      "grants_added": 0,
+      "formal_state_unchanged": true,
+      "scope_limit": "备份中的已锁批次及受保护的工资项目样本均为零。员工操作另用演示数据验证。"
+    },
+    "independent_review": "PASS / LIMITED-SCOPE"
+  },
+  "performance": {
+    "status": "PASS",
+    "candidate": "verified-performance-transfer-8b73ae06-api-r1",
+    "revision": "8b73ae06269c9ac9b516c6d928b8ebe8d23f9fab",
+    "manifest_sha256": "4cd03c3178cdeb971f0a20571806e2e003e073da77c506964182602ba92acadc",
+    "tests_each_mode": [15, 15],
+    "files": ["test_performance_period_scores.py", "test_training_performance_weights.py", "test_training_learning_real_role.py"],
+    "verification_sha256": "e3ffd5b7fcb386956fa9ebd6e4295739ae5b9ec1c51e6405214f455391a60ad7",
+    "log_sha256": "a1ba26b5cd69dc2b96a0d2bf1e579332021323ad40fe35760e670ea1d23a7243",
+    "scope_limit": "原回执沿用工资标签，按实际三个测试文件归类。调动后原部门的 86 分不能改成 90 分，独立登录核对仍是 86 分，新部门的 92 分保存成功。调动与保存同时发生的实际等待另验。",
+    "independent_review": "PASS / LIMITED-SCOPE"
+  },
+  "retained_attempts": [
+    {"revision": "06cdda98", "web_passed": 59, "web_failed": 1, "note": "花名册附件测试没有找到正确的对话框，保留首次结果。"},
+    {"revision": "f0df5012", "web_passed": 60, "web_verification_sha256": "5db891adcbd508807fb55e988cc6ef6d1087b90ed31e85c7cbfa3adbba99f42f", "api_first_mode_passed": 44, "api_first_mode_failed": 2, "failure_summary_sha256": "8c24fb51b9fae4c72f9b9b15a3da7ade4989b25dd0838d72291027ae32fbe912", "note": "同年旧工资缺少计税依据，以及无银行导出权限的账号不应看到导出次数。保留原失败，按资料和人员权限分别验证。"}
+  ]
+}
