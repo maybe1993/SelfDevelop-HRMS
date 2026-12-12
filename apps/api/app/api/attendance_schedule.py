@@ -1118,9 +1118,10 @@ async def monthly_report(
     period: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
     keyword: str | None = Query(default=None, max_length=64),
 ) -> dict:
-    """考勤月报（反馈⑩）：员工 × 月份汇总（含按假别请假分类）。"""
+    """考勤月报按员工和月份汇总。有请假查看权限时返回假别分布。"""
     if not principal.has_permission("attendance:read"):
         raise Forbidden("attendance:read")
+    can_read_leave = principal.has_permission("leave:read")
 
     from app.models.system import Department, Employee
     from app.services.leave_quota import period_bounds
@@ -1179,7 +1180,10 @@ async def monthly_report(
         if punctuality is None and isinstance(loaded_snapshot, dict):
             saved = loaded_snapshot.get('punctuality')
             punctuality = saved if isinstance(saved, dict) else None
-        items.append({
+        attendance_result = verified if s.employee_id in closed_ids else month_exempt_payload(s)
+        if attendance_result is not None and not can_read_leave:
+            attendance_result = {key: value for key, value in attendance_result.items() if key != "leave_days_by_type"}
+        item = {
             "uses_daily_closing": verified is not None,
             "stored_summary_available": s.employee_id in present,
             "needs_refresh": bool(needs_refresh), "refresh_message": needs_refresh,
@@ -1190,7 +1194,7 @@ async def monthly_report(
             "period": s.period,
             "should_come_days": float(s.should_come_days),
             "actual_days": float(s.actual_days),
-            "attendance_result": verified if s.employee_id in closed_ids else month_exempt_payload(s),
+            "attendance_result": attendance_result,
             "workday_ot_minutes": s.workday_ot_minutes,
             "restday_ot_minutes": s.restday_ot_minutes,
             "holiday_ot_minutes": s.holiday_ot_minutes,
@@ -1200,10 +1204,10 @@ async def monthly_report(
             "actual_early_leave_minutes": (punctuality or {}).get('actual_early_leave_minutes'),
             "absent_days": float(s.absent_days),
             "missing_punch_days": s.missing_punch_days,
-            "leave_days_by_type": (
-                json.loads(s.leave_days_by_type) if s.leave_days_by_type else {}
-            ),
-        })
+        }
+        if can_read_leave:
+            item["leave_days_by_type"] = json.loads(s.leave_days_by_type) if s.leave_days_by_type else {}
+        items.append(item)
     return {"period": period, "items": items}
 
 

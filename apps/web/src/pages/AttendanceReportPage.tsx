@@ -44,10 +44,13 @@ const QUOTA_SOURCE: Record<string, { text: string; color: string }> = {
 }
 
 export default function AttendanceReportPage({ user }: { user?: CurrentUser | null }) {
-  return <AttendanceAccessProvider user={user}><AttendanceReportPageContent canReadPeriod={canAccess(user, 'attendance:read')} /></AttendanceAccessProvider>
+  return <AttendanceAccessProvider user={user}><AttendanceReportPageContent
+    canReadPeriod={canAccess(user, 'attendance:read')}
+    canReadLeave={canAccess(user, 'leave:read')}
+  /></AttendanceAccessProvider>
 }
 
-function AttendanceReportPageContent({ canReadPeriod }: { canReadPeriod: boolean }) {
+function AttendanceReportPageContent({ canReadPeriod, canReadLeave }: { canReadPeriod: boolean; canReadLeave: boolean }) {
   const [reviewPeriod, setReviewPeriod] = useState(false)
   const access = useAttendanceAccess()
   const canReview = access.can('quotaReview')
@@ -156,7 +159,9 @@ function AttendanceReportPageContent({ canReadPeriod }: { canReadPeriod: boolean
       render: (v: number) => (v > 0 ? <Text type="warning">{v}</Text> : '-') },
     { title: '请假明细(天)', key: 'leave', width: 220,
       render: (_, r) => {
-        const entries = Object.entries(r.leave_days_by_type ?? {})
+        if (!canReadLeave) return <Text type="secondary">无权查看请假明细</Text>
+        if (r.leave_days_by_type == null) return <Text type="secondary">请假明细暂不可用</Text>
+        const entries = Object.entries(r.leave_days_by_type)
         if (entries.length === 0) return '-'
         return (
           <Space size={4} wrap>
