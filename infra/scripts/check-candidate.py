@@ -96,6 +96,21 @@ def validate_vitest(report):
             '网页检查文件尚未全部通过')
 
 
+def completed_api_checks(path):
+    """分开读取两组的最终结果，不能用一组汇总或进度提示代替。"""
+    counts = []
+    with path.open(errors='replace') as stream:
+        for line in stream:
+            if line.startswith('运行模式：'):
+                counts.append((line.strip().split('：', 1)[1], []))
+            match = re.fullmatch(r'(\d+) passed(?:, \d+ warnings?)? in [\d.]+s(?: \([\d:]+\))?', line.strip('= \r\n'))
+            if match and counts:
+                counts[-1][1].append(int(match[1]))
+    require([mode for mode, _ in counts] == ['development', 'production']
+            and all(len(values) == 1 and values[0] > 0 for _, values in counts), '后台两组检查结果不完整')
+    return [values[0] for _, values in counts]
+
+
 def verify_full_checks(reports, *, legacy=False):
     api, web = reports['api-tests.json'], reports['web-tests.json']
     require(api.get('modes') == ['development', 'production'] and api.get('migration') == 'head'
@@ -179,10 +194,16 @@ def verify_release(state, api_image, web_image):
         require(report.get('source_manifest_sha256') == record['source_manifest_sha256'], '候选记录来源不一致')
         checked[name] = report
     verify_full_checks(checked)
+    api_log = state / 'candidate-attempt/api-full.log'
+    require(digest(api_log) == record.get('log_sha256', {}).get(api_log.name), '后台完整检查日志已变化')
+    counts = completed_api_checks(api_log)
+    require(checked['api-tests.json'].get('tests_each_mode', counts) == counts, '后台两组通过数量与原结果不符')
     artifact_path = state / 'candidate-attempt/web-artifacts.json'
     require(digest(artifact_path) == record.get('web_artifact_manifest_sha256'), '已测试网页产物清单已变化')
     artifact = json.loads(artifact_path.read_text())
-    require(artifact.get('runtime_image') == web_image
+    require(isinstance(artifact.get('tested_builder'), str)
+            and re.fullmatch(r'sha256:[a-f0-9]{64}', artifact['tested_builder'])
+            and artifact.get('runtime_image') == web_image
             and artifact.get('tested_builder') == record['images'].get('tested_web_builder')
             and checked['web-tests.json'].get('tested_builder_image') == artifact.get('tested_builder')
             and checked['web-tests.json']['artifact_files'] == len(artifact.get('files', {}))
@@ -415,6 +436,7 @@ class CandidateCheck:
         require(api_report.get('status') == 'PASS' and api_report.get('image') == api
                 and api_report.get('modes') == ['development', 'production']
                 and api_report.get('temporary_resources_cleaned') is True, '后台完整检查记录不完整')
+        api_report['tests_each_mode'] = completed_api_checks(self.work / 'api-full.log')
         api_report['source_manifest_sha256'] = sha
         write_json(self.work / 'api-tests.json', api_report)
         self.stage = 'build-web'
