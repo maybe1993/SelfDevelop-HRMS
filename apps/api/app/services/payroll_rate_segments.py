@@ -28,7 +28,7 @@ def reference_rate(profile):
     return rate
 
 
-def salary_basis(employee, profiles, rows, start, end, *, pay_month=None, day_count_basis=None):
+def salary_basis(employee, profiles, rows, start, end, *, pay_month=None, day_count_basis=None, separate_annual=False):
     window_start, window_end = start, end
     pay_end = last_pay_day(employee)
     fixed_tail = (pay_month is not None and pay_end is not None and start <= pay_end <= end
@@ -51,6 +51,11 @@ def salary_basis(employee, profiles, rows, start, end, *, pay_month=None, day_co
                         'annual': str(profile.annual_salary) if profile.annual_salary is not None else None,
                         'reference': str(reference_rate(profile)), 'workdays': 0,
                         'workday_ot': 0, 'restday_ot': 0, 'holiday_ot': 0})
+        if separate_annual and not profile.monthly_salary and profile.annual_salary is not None:
+            # 集中款另计，常规月发部分按各段在职日期折算。加班仍用原档案的日常基数。
+            segment = periods[-1]
+            segment['monthly'] = '0' if profile.annual_payout_mode == 'quarterly' else segment['reference']
+            segment['separate_annual'] = True
     actual_rows = sorted((r for r in attendance_rows(employee,rows) if start <= r.work_date <= end),
                          key=lambda r:r.work_date)
     position = 0
@@ -88,7 +93,7 @@ def salary_basis(employee, profiles, rows, start, end, *, pay_month=None, day_co
         result['day_count_basis'] = day_count_basis
     if fixed_days:
         result['fixed_salary_attendance'] = dict(policy=FIXED_ATTENDANCE_POLICY, days=fixed_days)
-    if proration_days and all(s['monthly'] is not None and (Decimal(s['monthly']) > 0 or not Decimal(s['annual'] or 0)) for s in periods):
+    if proration_days and all(s['monthly'] is not None and (s.get('separate_annual') or Decimal(s['monthly']) > 0 or not Decimal(s['annual'] or 0)) for s in periods):
         calendar_segments = []
         for ix, segment in enumerate(periods):
             first = date.fromisoformat(segment['start'])
@@ -152,7 +157,7 @@ def apply_segments(fields, basis, *, explicit_period=False, attendance_restorati
     if 'fixed_tail_pay' in basis:
         result['_fixed_tail_pay'] = Decimal(basis['fixed_tail_pay'])
     # 年薪按原方案分段；这里只更改普通月薪的固定月基数。
-    if (len(segments) > 1 or explicit_period) and all(s['monthly'] is not None and (Decimal(s['monthly']) > 0 or not Decimal(s['annual'] or 0)) for s in segments):
+    if (len(segments) > 1 or explicit_period) and all(s['monthly'] is not None and (s.get('separate_annual') or Decimal(s['monthly']) > 0 or not Decimal(s['annual'] or 0)) for s in segments):
         amounts = {Decimal(s['monthly']) for s in segments}
         days = sum(s['workdays'] for s in segments)
         if basis.get('employment_terms'):
@@ -163,8 +168,10 @@ def apply_segments(fields, basis, *, explicit_period=False, attendance_restorati
             base = amounts.pop()
         else:
             raise PayrollBasisError('调薪月没有可用于分摊的排班工作日，请核对排班和计薪期间后再试算。')
-        result.update(base_salary=base, daily_rate=daily_rate(base, fields['standard_workdays']),
-                      hourly_rate=hourly_rate(base,fields['standard_workdays'],fields['daily_work_hours']))
+        result['base_salary'] = base
+        if not any(s.get('separate_annual') for s in segments):
+            result.update(daily_rate=daily_rate(base, fields['standard_workdays']),
+                          hourly_rate=hourly_rate(base,fields['standard_workdays'],fields['daily_work_hours']))
     prorated = basis.get('day_salary_proration')
     if prorated:
         parts = payment_parts(result,prorated,restoration=attendance_restoration)

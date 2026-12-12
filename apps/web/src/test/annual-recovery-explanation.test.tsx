@@ -1,6 +1,6 @@
 import { App, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
-import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import PortalPage from '../pages/PortalPage'
@@ -13,6 +13,12 @@ const data = (): AnnualExplanation => ({ period: '2026-12', concentrated_amount:
   outstanding: [{ period: '2026-12', category: 'social_insurance', label: '本期公司垫付款', amount: '600.00' }],
   recoveries: [{ original_period: '2026-11', applied: '50.00', remaining_after: '20.00' }] })
 const page = (value: AnnualExplanation = data(), visible = true) => <ConfigProvider locale={zhCN}><App><AnnualPayExplanation value={value} visible={visible} /></App></ConfigProvider>
+const splitData = () => ({ period: '2026-11', concentrated_amount: '36666.67', regular_monthly_base: '8000.00',
+  daily_monthly_base: '10000.00', applied_total: '0.00', carry_total: '0.00', message: '本期按各段任职核对集中发放。',
+  employment_terms: [
+    { start: '2026-11-01', end: '2026-11-20', amount: '6666.67' },
+    { start: '2026-11-16', end: '2026-11-30', amount: '30000.00' },
+  ] }) satisfies AnnualExplanation
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 it('工资说明区分原缴费待扣和年度多发款，按原月份说明实际扣回及余额', () => {
   render(page())
@@ -35,6 +41,41 @@ it('旧工资没有年度收回字段时仍按原保存依据展示，不假装�
   render(page(old)); expect(screen.getByText('400.00元')).toBeInTheDocument()
   expect(screen.queryByText('年度多发款本期扣回')).not.toBeInTheDocument()
   expect(screen.queryByText('年度多发款原月份')).not.toBeInTheDocument()
+  expect(screen.getByText('本期年度集中发放')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: '各段任职的年度集中发放' })).not.toBeInTheDocument()
+})
+
+it('年度集中发放显示已返回的本期合计和各段金额，保留重叠的计薪日期', () => {
+  render(page(splitData()))
+  expect(screen.getByText('本期年度集中发放合计')).toBeInTheDocument()
+  expect(screen.getByText('36666.67元')).toBeInTheDocument()
+  const breakdown = within(screen.getByRole('region', { name: '各段任职的年度集中发放' }))
+  const [, first, second] = breakdown.getAllByRole('row')
+  expect(within(first).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['2026-11-01', '2026-11-20', '6666.67'])
+  expect(within(second).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['2026-11-16', '2026-11-30', '30000.00'])
+  expect(breakdown.getByText(/原任期的待扣款和退款由薪资专员单独核对。/)).toBeInTheDocument()
+})
+
+it('当前角色或服务器隐藏金额时，不显示任职计薪日期、合计和分段金额', () => {
+  const value = splitData()
+  const view = render(page(value))
+  expect(screen.getByText('6666.67')).toBeInTheDocument()
+  for (const hiddenPage of [page(value, false), page({ ...value, concentrated_amount: '***' })]) {
+    view.rerender(hiddenPage)
+    expect(screen.getByText('年度金额和扣回说明已隐藏。')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: '各段任职的年度集中发放' })).not.toBeInTheDocument()
+    expect(screen.queryByText(/2026-11-01|2026-11-16|36666\.67|6666\.67|30000\.00/)).not.toBeInTheDocument()
+  }
+})
+
+it('分段工资日期异常时提示核对，保留本期合计并隐藏不完整的分段资料', () => {
+  const value = splitData()
+  value.employment_terms[1].end = '2026-11-31'
+  render(page(value))
+  expect(screen.getByText('各段任职的年度款资料需要薪资专员核对。')).toBeInTheDocument()
+  expect(screen.queryByRole('region', { name: '各段任职的年度集中发放' })).not.toBeInTheDocument()
+  expect(screen.queryByText('6666.67')).not.toBeInTheDocument()
+  expect(screen.getByText('36666.67元')).toBeInTheDocument()
 })
 
 it('员工本人打开已发工资条时，新增扣回公式显示中文且不会确认收到', async () => {

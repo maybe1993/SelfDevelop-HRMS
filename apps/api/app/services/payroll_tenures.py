@@ -38,7 +38,7 @@ async def terms_in_window(db, employee, start, end):
                 or original.effective_date > min(departure.effective_date, last_pay)
                 or entry.effective_date <= departure.effective_date):
             raise PayrollBasisError('请先核对原入职日、最后工作日和返聘日。两段任职的工作日期不能重叠，计薪日期可以重叠。')
-        previous = SimpleNamespace(hire_date=original.effective_date, leave_date=departure.effective_date,
+        previous = SimpleNamespace(status='left', hire_date=original.effective_date, leave_date=departure.effective_date,
                                    last_pay_date=last_pay, id=employee.id, department_id=departure.department_before or entry.department_before)
         terms.append((previous, original, entry))
     if not terms:
@@ -50,12 +50,17 @@ async def terms_in_window(db, employee, start, end):
     return terms
 
 
+def term_profiles(profiles, hire, following):
+    return [p for p in profiles if (not following or p.created_at < following.created_at)
+            and (hire.action == 'hire' or p.created_at > hire.created_at)]
+
+
 def _monthly_plan(person, profiles, rows, start, end, day_count_basis, pay_month):
     from app.services.payroll_rate_segments import salary_basis
-    basis = salary_basis(person, profiles, rows, start, end, day_count_basis=day_count_basis, pay_month=pay_month)
-    if not basis or any(s['monthly'] is None or (not Decimal(s['monthly']) and Decimal(s['annual'] or 0))
-                        for s in basis['segments']):
-        raise PayrollBasisError('同一期间含多段任职和年薪，请薪资专员先核对每段的年度应发、已发和结余。')
+    basis = salary_basis(person, profiles, rows, start, end, day_count_basis=day_count_basis,
+                         pay_month=pay_month, separate_annual=True)
+    if not basis:
+        raise PayrollBasisError('请核对每段任职的计薪日期和工资标准。')
     plan = basis.get('day_salary_proration')
     if not plan:
         # 末段可能只有离职后继续计薪的日期，不能据此补造出勤。
@@ -94,8 +99,7 @@ async def payroll_salary_basis(db, employee, profiles, rows, start, end, *, day_
             day += timedelta(days=1)
         if info['pay_work_calendar_days'] < info['work_calendar_days']:
             raise PayrollBasisError('本期有工作日期晚于计薪截止日，请先核对每段的工资。')
-        available = [p for p in profiles if (not following or p.created_at < following.created_at)
-                     and (hire.action == 'hire' or p.created_at > hire.created_at)]
+        available = term_profiles(profiles, hire, following)
         basis, plan = _monthly_plan(person, available, selected, start, end, day_count_basis, pay_month)
         base, reduction = payment_parts(fields, plan)
         calc = apply_segments(fields, basis, explicit_period=True)
