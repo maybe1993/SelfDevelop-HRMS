@@ -83,6 +83,15 @@ def prepare_gate(source_case):
     for name in candidate.REPORTS:
         candidate.write_json(state / name, {'status': 'PASS', 'source_manifest_sha256': sha,
             'image': images['api' if name.startswith('api') else 'web']})
+    for filename, fields in [
+        ('api-tests.json', dict(modes=['development', 'production'], migration='head',
+                                application_probes=True, payroll_basis=True, temporary_resources_cleaned=True)),
+        ('web-tests.json', dict(full_suite=True, tests=3, test_files=2, artifact_files=2,
+                                runtime_exit=0, runtime_nginx_probe=True, unhandled_errors=0,
+                                artifacts_match=True, tested_builder_image=images['tested_web_builder'])),
+    ]:
+        report = state / filename
+        candidate.write_json(report, {**json.loads(report.read_text()), **fields})
     artifact = state / 'candidate-attempt/web-artifacts.json'
     artifact.parent.mkdir()
     candidate.write_json(artifact, {'runtime_image': images['web'], 'tested_builder': images['tested_web_builder'],
@@ -214,9 +223,8 @@ def test_activation_requires_original_candidate_record_and_rollback_files(source
     record['report_sha256'][web.name] = candidate.digest(web)
     receipt = state / 'candidate-run.json'
     candidate.write_json(receipt, record)
-    (state / 'env.before').write_text('IMAGE_TAG=previous')
-    (state / 'rollback.json').write_text('{}')
-    candidate.verify_activation(state, images['api'], images['web'])
+    rollback_case(state)
+    check_activation(state, images)
     if missing in ('receipt', 'attempt_and_receipt', 'link'):
         original = receipt.rename(state / 'elsewhere')
         if missing == 'attempt_and_receipt':
@@ -226,20 +234,75 @@ def test_activation_requires_original_candidate_record_and_rollback_files(source
     else:
         (state / ('env.before' if missing == 'env' else 'rollback.json')).unlink()
     with pytest.raises(candidate.CheckError, match='收尾记录|回退资料'):
-        candidate.verify_activation(state, images['api'], images['web'])
+        check_activation(state, images)
 
 
 def test_legacy_activation_keeps_separate_reports_but_rejects_targeted_only(source_case):
     state, images, _ = prepare_gate(source_case)
     (state / 'candidate-run.json').unlink()
     attempt = state / 'candidate-attempt'
-    (state / 'env.before').write_text('IMAGE_TAG=previous')
-    (state / 'rollback.json').write_text('{}')
+    rollback_case(state)
     with pytest.raises(candidate.CheckError, match='收尾记录'):
-        candidate.verify_activation(state, images['api'], images['web'])
+        check_activation(state, images)
     attempt.rename(state / 'archived')
-    candidate.verify_activation(state, images['api'], images['web'])
+    path = state / 'web-tests.json'
+    old = json.loads(path.read_text())
+    legacy = {key: old[key] for key in ['image', 'status']}
+    candidate.write_json(path, legacy)
+    with pytest.raises(candidate.CheckError, match='旧版网页'):
+        check_activation(state, images)
+    candidate.write_json(path, dict(legacy, full_suite_rerun=True, build_and_unit_tests=True,
+                                   unhandled_errors=0, frontend_full_files=2, frontend_full_tests=3, static_files_checked=2))
+    check_activation(state, images)
     report = state / 'api-tests.json'
     candidate.write_json(report, dict(json.loads(report.read_text()), not_full_regression=True))
     with pytest.raises(candidate.CheckError, match='专项检查'):
-        candidate.verify_activation(state, images['api'], images['web'])
+        check_activation(state, images)
+
+
+def rollback_case(state):
+    for name in ('env.before', 'active.env'):
+        (state / name).write_text('IMAGE_TAG=previous')
+    candidate.write_json(state / 'rollback.json', {'services': {
+        'api': {'image': 'old-api'}, 'web': {'image': 'old-web'}}})
+
+
+def check_activation(state, images):
+    def inspect(kind, fmt, name):
+        return 'sha256:' + {'hrms-api-1': '5', 'old-api': '5', 'hrms-web-1': '6', 'old-web': '6'}[name] * 64
+
+    candidate.verify_activation(state, images['api'], images['web'], current_env=state / 'active.env', inspect=inspect)
+
+
+@pytest.mark.parametrize('change', ['empty', 'wrong', 'stale'])
+def test_activation_needs_rollback_for_both_running_services(source_case, change):
+    state, images, _ = prepare_gate(source_case)
+    rollback_case(state)
+    path = state / 'rollback.json'
+    if change == 'empty':
+        candidate.write_json(path, {})
+    elif change == 'wrong':
+        config = json.loads(path.read_text())
+        config['services']['web']['image'] = 'old-api'
+        candidate.write_json(path, config)
+    else:
+        (state / 'active.env').write_text('IMAGE_TAG=changed')
+    with pytest.raises(candidate.CheckError, match='回退资料|运行配置'):
+        check_activation(state, images)
+
+
+@pytest.mark.parametrize('kind,key,value', [
+    ('api', 'modes', ['development']), ('api', 'temporary_resources_cleaned', False),
+    ('api', 'application_probes', False), ('api', 'payroll_basis', False),
+    ('web', 'tests', 0), ('web', 'test_files', 4), ('web', 'artifact_files', 42),
+    ('web', 'full_suite', False), ('web', 'unhandled_errors', 1), ('web', 'runtime_nginx_probe', False),
+    ('web', 'tested_builder_image', 'wrong'), ('web', 'runtime_exit', 1),
+])
+def test_even_matching_digests_require_complete_results(source_case, kind, key, value):
+    state, images, record = prepare_gate(source_case)
+    path = state / (kind + '-tests.json')
+    candidate.write_json(path, {**json.loads(path.read_text()), key: value})
+    record['report_sha256'][path.name] = candidate.digest(path)
+    candidate.write_json(state / 'candidate-run.json', record)
+    with pytest.raises(candidate.CheckError):
+        candidate.verify_release(state, images['api'], images['web'])
