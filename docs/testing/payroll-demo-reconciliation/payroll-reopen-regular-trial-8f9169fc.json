@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "scope": "PAYROLL_REOPEN_REGULAR_TRIAL_AND_ORIGINAL_PROTECTION",
+  "source_revision": "8f9169fc463ef1bc9c8e4c4825080b6642174bb6",
+  "source_manifest_sha256": "8f7cd0a640a4a42b52789990cb0b477f8cebc2267ee1e032c42211e7c1a54510",
+  "source_files": 1191,
+  "backend": {
+    "status": "PASS",
+    "server_job": "verified-reopen-request-8f9169fc-api-r1",
+    "image": "sha256:c8fe625b5235bb61f2b9e7c8f6cf7681433036063e3c21d031fe06dd374052e6",
+    "tests_passed_by_setting": {
+      "development": 14,
+      "production": 14
+    },
+    "runner_exit": 0,
+    "targeted_exit": 0,
+    "verification_sha256": "f3ba532a845410589bec3547f31d5a602ee5b2906af51dc62849aef749ce67c9",
+    "audit_sha256": "1738eadb73e25f86fe64a9e40cfa8e191073472a8ded2bd9033bc1add6602ce8",
+    "log_sha256": "b2e6d35a0fb1897398117b32df58bd3b6e111140da032ba533d55a7cc2d60d80"
+  },
+  "web": {
+    "status": "PASS",
+    "server_job": "verified-reopen-request-8f9169fc-web-r1",
+    "test_files": 4,
+    "tests_passed": 48,
+    "runner_exit": 0,
+    "build_exit": 0,
+    "targeted_exit": 0,
+    "five_artifacts_equal": true,
+    "verification_sha256": "87d1f48ea9de182149818ac03e0a733f7819623610180e7c4a2a20809075e03a",
+    "audit_sha256": "477b66f482834c6437cc28630bae6b27cec935bd5048e55a1a582486d42893f5",
+    "log_sha256": "bd91ac0e13c29ff94306c2ba13481ab74abdb8e523fe9ab73fd6c2b6cd96b709"
+  },
+  "covered": [
+    "演示员工月工资标准由 100000 元改为 110000 元，个税增加 1000 元，两版实发差额为 9000 元。重复试算读回一致，原任务、工资明细、项目和个税记录逐项保持。",
+    "普通薪资专员按角色及人员范围试算。缺算薪或金额权限返回 403，错人或已取消返回 404，自行填入金额返回 422。",
+    "同版另一用例核对已发且已由员工确认的工资条。登记、取消后重新登录，员工仍查看原工资条，之前的银行导出记录保持。",
+    "存在后续已锁工资时，即使本次差额为零，仍提示核对后续个税。"
+  ],
+  "independent_review": {
+    "model": "GPT-6.2 Astra Medium",
+    "status": "PASS",
+    "scope": "本版普通工资试算及同版原工资保护专项。"
+  },
+  "scope_limit": "本版可试算和显示差额。保存修订草稿、重新锁定、实际付款、同版整套检查、Safari、正式发布和公司业务验收另行核对。"
+}
