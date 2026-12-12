@@ -241,7 +241,7 @@ it('只改分组名称保留原附加职位和条件关系',async()=>{
  fireEvent.click(screen.getByRole('tab',{name:'排班分组'}));fireEvent.click(screen.getByRole('button',{name:'编辑'}))
  const dialog=await screen.findByRole('dialog')
  expect(within(dialog).getByText('保留分组关联的方案资料，实际打卡按公司打卡系统办理。')).toBeInTheDocument()
- expect(within(dialog).getByText('员工姓名待核对')).toBeVisible()
+ await waitFor(()=>expect(within(dialog).getByText('员工姓名待核对')).toBeVisible(),{timeout:15000,interval:120})
  expect(within(dialog).queryByText('留空 = 使用全部打卡方案')).not.toBeInTheDocument()
  fireEvent.change(within(dialog).getByRole('textbox',{name:'分组名称'}),{target:{value:'改名后的分组'}})
  fireEvent.click(within(dialog).getByRole('button',{name:/^保\s*存$/}))

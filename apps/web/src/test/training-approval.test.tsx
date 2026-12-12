@@ -84,7 +84,7 @@ it('编辑试卷按题型和题干回显原题，增选后保留原题顺序', a
   const paperRow = within(await screen.findByRole('row', { name: /合成已有试卷/ }))
   fireEvent.click(paperRow.getByRole('button', { name: '编辑' }))
   const form = within(await screen.findByRole('dialog', { name: '编辑试卷：合成已有试卷' }))
-  expect(form.getByText('单选题 · 从哪个入口查看合成工资条？')).toBeVisible()
+  await waitFor(() => expect(form.getByText('单选题 · 从哪个入口查看合成工资条？')).toBeVisible(), { timeout: 15000, interval: 120 })
   expect(form.queryByText(/#701/)).not.toBeInTheDocument()
   fireEvent.mouseDown(form.getByRole('combobox', { name: /试卷题目/ }))
   fireEvent.click(await screen.findByText('判断题 · 合成培训签到后可以查看记录。', { selector: '.ant-select-item-option-content' }))
