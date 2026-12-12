@@ -136,3 +136,80 @@ async def test_original_locked_pay_month_retains_dates_and_stale_attendance_show
     review=ok(await s.a.get(HR,params=params))
     assert review['status']=='review' and '2026-11-14' in review['message'] and not review['days'] and review['totals'] is None
     assert await read_state(s)==before
+
+
+@pytest.mark.asyncio
+async def test_confirm_and_pay_month_keep_actual_minutes_and_separate_grace(report_people, monkeypatch):
+    """员工看到实际 8/5，超宽限一次；工资用的原统计仍为 3/0。"""
+    from app.models.attendance import AttendanceShift
+    from app.models.attendance_period_review import AttendancePeriodRevision
+    from app.services import attendance_period_review as service
+    from tests.test_attendance_period_review import MANAGE, OWN as PERIODS, cleanup_period_reviews
+
+    s = report_people
+    await assign(s)
+    day = date(2026, 11, 2)
+    async with s.factory.begin() as db:
+        shift_id = await db.scalar(select(ShiftSchedule.shift_id).where(
+            ShiftSchedule.employee_id == s.eid, ShiftSchedule.work_date == day))
+        shift = await db.get(AttendanceShift, shift_id)
+        shift.late_tolerance_minutes = shift.early_tolerance_minutes = 5
+        for side, minute in [('punch_in', 548), ('punch_out', 1075)]:
+            card = await db.scalar(select(PunchRecord).where(PunchRecord.employee_id == s.eid,
+                PunchRecord.work_date == day, PunchRecord.punch_type == side))
+            card.punch_minute = minute
+    ok(await s.a.post('/api/v1/attendance/calculate', json={
+        'employee_ids': [s.eid], 'start_date':'2026-10-26', 'end_date':'2026-11-30'}))
+    before = await read_state(s)
+    ok(await patch_user(s.a, s.uid, {'employee_id': s.eid}))
+    hr = await role_login(s, ['attendance:read'], {})
+    result = ok(await hr.get(HR, params=dict(employee_id=s.eid, pay_month='2026-11')))
+    expected = dict(actual_late_minutes=8, actual_early_leave_minutes=5, late_days=1, early_leave_days=0)
+    assert result['status'] == 'ready', result.get('message')
+    totals = result['totals']
+    assert totals['punctuality'] == expected
+    assert (totals['late_minutes'], totals['early_leave_minutes']) == (3, 0)
+    worker = await role_login(s, ['portal:access'], {})
+    assert ok(await worker.get(OWN, params={'pay_month':'2026-11'})) == result
+
+    async def publish(date_value):
+        return ok(await s.a.post(MANAGE + '/publish', json={
+            'employee_id': s.eid, 'start_date': str(date_value), 'end_date': str(date_value),
+            'deadline': str(service.shanghai_today()), 'reason':'核对实际迟到和早退', 'request_id':str(uuid4())}))
+
+    async def confirm(record):
+        return await worker.post(f"{PERIODS}/{record['id']}/respond", json={
+            'revision_id': record['revision_id'], 'action':'confirmed'})
+
+    try:
+        published = await publish(day)
+        assert published['summary']['punctuality'] == expected
+        assert ok(await worker.get(PERIODS))['items'][0]['summary'] == published['summary']
+        # 其他字段相同，只改员工看到的实际分钟，原摘要不能再确认。
+        async def set_minutes(minutes):
+            async with s.factory.begin() as db:
+                daily = await db.scalar(select(DailyAttendance).where(
+                    DailyAttendance.employee_id == s.eid, DailyAttendance.work_date == day))
+                daily.actual_late_minutes = minutes
+
+        await set_minutes(9)
+        assert (await confirm(published)).status_code == 409
+        history = ok(await s.b.get(f"{MANAGE}/{published['id']}/history"))[0]
+        assert history['response'] is None and history['summary'] == published['summary']
+        await set_minutes(8)
+        assert ok(await confirm(published))['state'] == 'confirmed'
+        # 模拟升级前已经发出的周期摘要。恢复新程序核对，原摘要仍可确认。
+        original = service.snapshot
+        async def previous(*args):
+            return await original(*args, include_punctuality=False)
+        with monkeypatch.context() as patch:
+            patch.setattr(service, 'snapshot', previous)
+            old = await publish(day + timedelta(days=1))
+        assert 'punctuality' not in old['summary']
+        assert ok(await confirm(old))['state'] == 'confirmed'
+        async with s.factory() as db:
+            saved = await db.get(AttendancePeriodRevision, old['revision_id'])
+            assert saved.summary == old['summary']
+        assert await read_state(s) == before
+    finally:
+        await cleanup_period_reviews(s, [s.eid], [])

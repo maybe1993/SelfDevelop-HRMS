@@ -9,7 +9,7 @@ from app.core.login_access import current_login
 from app.models.annual_recovery import AnnualRecoveryRegistration, AnnualRecoveryEvent
 from app.services.annual_payment_ledger import signed
 from app.services.annual_payment_projection import AnnualPaymentError
-from app.services.annual_recovery_core import register, revision, money, _event, _period, _text
+from app.services.annual_recovery_core import register, revision, money, _period, _text
 from app.services.annual_recovery_store import (state_for, books_for, registration_values, event_values,
     ensure_unlocked, ensure_new_receipt, source_revision_for)
 from app.services.annual_recovery_recheck import append_event, normalize_event, effective_registration
@@ -35,7 +35,8 @@ class EventCreate(BaseModel):
     model_config = ConfigDict(extra='forbid')
     expected_configuration_token: str = Field(pattern=r'^[0-9a-f]{64}$')
     request_key: str = Field(min_length=1, max_length=128)
-    action: Literal['receipt', 'cancel']
+    action: Literal['receipt', 'cancel', 'prior_refund']
+    prior_period: str | None = Field(default=None, pattern=r'^\d{4}-(0[1-9]|1[0-2])$')
     amount: str = Field(min_length=1, max_length=32)
     effective_period: str = Field(pattern=r'^\d{4}-(0[1-9]|1[0-2])$')
     reason: str = Field(min_length=1, max_length=500)
@@ -66,9 +67,15 @@ async def read(employee_id: int, request: Request, db: DbSession, principal: Cur
     visible = field_mode(principal, 'payroll:view_amount', 'payroll')=='visible'
     active = {row['state']['registration']['source_id'] for row in value['books'] if row['state']['status']!='cancelled'}
     choices = [dict(row, already_registered=row['source_id'] in active) for row in value['candidates']]
-    books = [dict(row, source_changed=effective_registration(row['state'])['source_revision']!=source_revision_for(value,row['state']),
-        recheck_basis=next((c for c in value['source_bases'] if c['source_id']==row['state']['registration']['source_id']),None))
-        for row in value['books'] if row['state']['registration']['year']==year]
+    books = []
+    for row in value['books']:
+        entry = effective_registration(row['state'])
+        if entry['year'] != year:
+            continue
+        prior = value['prior'].get(entry['source_id'])
+        books.append(dict(row, prior_period=prior,
+            source_changed=not prior and entry['source_revision'] != source_revision_for(value, row['state']),
+            recheck_basis=None if prior else next((c for c in value['source_bases'] if c['source_id']==entry['source_id']),None)))
     return dict(employee_id=employee_id, year=year, configuration_token=value['configuration_token'],
         amounts_hidden=not visible, can_manage=visible and principal.has_permission('payroll:adjust'),
         candidates=choices if visible else [], books=books if visible else [],
@@ -123,12 +130,20 @@ async def create_event(employee_id: int, registration_id: int, payload: EventCre
     require_visible(principal, 'payroll:view_amount', 'payroll')
     employee = await employee_for(db, principal, request, employee_id)
     try:
-        event = _event(dict(id=payload.request_key, action=payload.action, amount=payload.amount,
-            period=payload.effective_period, reason=payload.reason, reference=payload.reference))
+        event = normalize_event(dict(id=payload.request_key, action=payload.action, amount=payload.amount,
+            period=payload.effective_period, reason=payload.reason, reference=payload.reference), {})
         if event['id'].startswith('payroll:'):raise AnnualPaymentError('该处理编号由工资采用记录专用，请重新读取')
         rows, events, books = await books_for(db, employee_id)
         row = next((r for r in rows if r.id==registration_id), None)
         if row is None: raise NotFound()
+        value = await state_for(db, employee, row.year)
+        prior = value['prior'].get(row.source_id)
+        if prior != payload.prior_period:
+            raise AnnualPaymentError('任职记录已变化，请重新选择对应任期后办理。')
+        if prior and event['action'] == 'cancel':
+            raise AnnualPaymentError('原任期只登记实际收退款，不能在返聘后作废原登记。')
+        if not prior and event['action'] == 'prior_refund':
+            raise AnnualPaymentError('本次任职的退款应在工资中办理，请重新核对。')
         previous = next((r for r in events if r.request_key==event['id']), None)
         if previous:
             if previous.registration_id!=row.id or previous.event!=event:
@@ -136,13 +151,15 @@ async def create_event(employee_id: int, registration_id: int, payload: EventCre
             return dict(id=previous.id, idempotent=True, message='这次处理已经保存，本次没有重复收回。')
         if any(r.request_key==event['id'] for r in rows):
             raise AnnualPaymentError('处理编号已经用于核定登记，请重新读取')
-        value = await state_for(db, employee, row.year)
         if not hmac.compare_digest(value['configuration_token'], payload.expected_configuration_token):
             raise AnnualPaymentError('原工资、任职或收回余额已经变化，请重新读取核对')
-        await ensure_unlocked(db, employee_id, event['period'])
+        if not prior:
+            await ensure_unlocked(db, employee_id, event['period'])
         state = next(r['state'] for r in books if r['record_id']==row.id)
-        after = append_event(state, event, expected_revision=revision(state), current_source_revision=source_revision_for(value,state))
-        receipt = await ensure_new_receipt(db, employee_id, event['reference']) if event['action']=='receipt' else None
+        # 已核定的原任期款项只登记实际收付，不能按新任期工资重新推算。
+        source = effective_registration(state)['source_revision'] if prior else source_revision_for(value, state)
+        after = append_event(state, event, expected_revision=revision(state), current_source_revision=source)
+        receipt = await ensure_new_receipt(db, employee_id, event['reference']) if event['action'] in ('receipt','prior_refund') else None
         saved = AnnualRecoveryEvent(employee_id=employee_id, registration_id=row.id, version=after['version'],
             request_key=event['id'], receipt_key=receipt, event=after['events'][-1], created_by=principal.user_id)
         saved.digest = signed(event_values(saved)); db.add(saved)
@@ -185,6 +202,8 @@ async def recheck(employee_id:int,registration_id:int,payload:RecheckCreate,requ
         value=await state_for(db,employee,row.year)
         if not hmac.compare_digest(value['configuration_token'],payload.expected_configuration_token):
             raise AnnualPaymentError('原工资、任职或收退款记录已经变化，请重新读取核对')
+        if row.source_id in value['prior']:
+            raise AnnualPaymentError('原任期登记请按原核定金额单独办理收退款。')
         await ensure_unlocked(db,employee_id,normalized['period'])
         current=next((c for c in value['source_bases'] if c['source_id']==row.source_id),None)
         if current is None:raise AnnualPaymentError('原月份工资来源已缺失，请先核对原工资')

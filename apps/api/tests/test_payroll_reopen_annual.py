@@ -374,3 +374,178 @@ async def test_reopen_keeps_manual_balance_receipt_and_refuses_older_draft(balan
         assert records == old[0] and state['carry'] == 550
         balance = await social_balance(s)
         assert D(balance['received']) == 150 and D(balance['remaining']) == 450
+
+
+async def confirm_rehire_salary(s, annual_salary):
+    from tests.test_annual_payroll_api import plan
+    path = f'/api/v1/hr/employees/{s.eid}'
+    current = await s.a.get(path + '/salary-profiles')
+    saved = await s.a.put(path + '/salary-profile', json=dict(
+        expected_configuration_token=current.json()['configuration_token'], effective_from='2026-12-01',
+        monthly_salary=None, annual_salary=annual_salary, annual_payout_mode='quarterly', monthly_payout_ratio='1'))
+    assert saved.status_code == 200, saved.text
+    refused = await trial(s, period='2026-12')
+    assert refused.status_code == 409 and '年度发放计划' in refused.text, refused.text
+    await plan(s)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('rate,remaining,reviewed', [('.00', 250, 250), ('.02', 450, 350)])
+async def test_rehire_restarts_payroll_without_prior_receipts_or_debt(balances, rate, remaining, reviewed):
+    """返聘工资不抵旧账。上次任职仍可单独收款，原工资和个税保留。"""
+    from app.models.hr import LifecycleEvent
+    from tests.test_annual_balances_api import recover_housing
+
+    s = balances
+    async with clean_reopen(s):
+        original = await get_detail(s, s.tids[0])
+        for args in [('recover', '400', 'social-review'), ('receipt', '150', 'received', '返聘前收款记录'),
+                     ('waive', '100', 'waived')]:
+            saved = await s.a.post(s.balance_path, json=await body(s, *args))
+            assert saved.status_code == 201, saved.text
+        await recover_housing(s)
+        initial = (await s.a.get(s.balance_path)).json()
+        assert len(initial['events']) == 4
+        assert sum(D(row['remaining']) for row in initial['state']['balances']) == 350
+
+        # 沿用原测试的在职重开准备。重锁后另走人事系统的离职和返聘入口。
+        async with s.factory.begin() as db:
+            employee = await db.get(Employee, s.eid)
+            employee.status = 'active'
+            employee.leave_date = None
+        await pension_rate(s, rate)
+        replacement, reader = await reopen(s, original)
+        assert D(annual_deductions(replacement)['carry_total']) == remaining + 250
+        await pension_rate(s, '.01')
+        path = f'/api/v1/hr/employees/{s.eid}/lifecycle'
+        try:
+            left = await s.a.post(path, json={'action': 'resign', 'effective_date': '2026-11-30',
+                                             'last_pay_date': '2026-11-30', 'reason': '演示原任期结束'})
+            assert left.status_code == 200 and left.json()['status_after'] == 'left', left.text
+            returned = await s.a.post(path, json={'action': 'rehire', 'effective_date': '2026-12-01',
+                                                  'reason': '检查重新入职后原收据和余额'})
+            assert returned.status_code == 200 and returned.json()['status_after'] == 'probation', returned.text
+            await december(s)
+            ledger = await read_annual(s)
+            assert ledger[1] == {} and ledger[2] == dict(carry=0, paid=0, previous=[])
+            balance = (await reader.get(s.balance_path)).json()
+            assert balance['events'] == [] and balance['can_review'] is False
+            assert balance['state'] is None and balance['prior_periods'] == ['2026-11']
+            archive = {'prior_period': '2026-11'}
+            past = (await reader.get(s.balance_path, params=archive)).json()
+            assert past['events'] == initial['events'] and past['can_review'] is True
+            rows = past['state']['balances']
+            assert sum(D(row['remaining']) for row in rows) == remaining
+            assert sum(D(row['recoverable']) for row in rows) == reviewed
+
+            frozen = await protected_rows(s)
+            refused = await trial(s, period='2026-12')
+            assert refused.status_code == 409 and '返聘日' in refused.text, refused.text
+            await confirm_rehire_salary(s, '120000')
+            assert await protected_rows(s) == frozen
+            payment = await initial_lock(s, '2026-12')
+            proof = payment.annual_payroll_basis
+            assert D(proof['prior_carry']) == 0 and proof['previous'] == []
+            assert proof['sources']['context']['rehire_date'] == '2026-12-01'
+            applied = annual_deductions(payment)
+            assert D(applied['applied_total']) == 600 and D(applied['carry_total']) == 0
+            assert all(r['source']['period'] == '2026-12' for r in applied['applied'])
+            reread = await fresh_admin(s, s.a)
+            await assert_pay_lines(reread, payment, {'PRIOR': D(0), 'SIHF': D(600), 'ANN': D(10000)})
+            final = (await reread.get(s.balance_path)).json()
+            assert final['events'] == []
+            assert all(D(r['remaining']) == 0 for r in final['state']['balances'])
+            posted, adopted, state = await read_annual(s)
+            assert posted[AnnualBalanceEvent] == ledger[0][AnnualBalanceEvent]
+            assert posted[AnnualPayrollRecord][:-1] == ledger[0][AnnualPayrollRecord]
+            assert list(adopted) == ['2026-12'] and state['carry'] == 0 and state['paid'] == 10000
+            assert (await reread.get(s.balance_path, params=archive)).json() == past
+            frozen = await protected_rows(s)
+            payload = dict(expected_configuration_token=past['configuration_token'], request_key='after-return',
+                           source_id=next(b['source_id'] for b in rows if D(b['recoverable']) >= 20),
+                           action='receipt', amount='20.00', reason='返聘后单独核对原任期',
+                           reference='返聘后原任期还款记录', effective_period='2026-12')
+            assert (await s.a.post(s.balance_path, json=payload)).status_code == 409
+            assert (await reread.get(s.balance_path, params=archive)).json() == past
+            payload.update(archive)
+            saved = await s.a.post(s.balance_path, json=payload)
+            assert saved.status_code == 201, saved.text
+            assert (await s.a.post(s.balance_path, json=payload)).json()['idempotent']
+            assert (await s.a.post(s.balance_path, json=payload | {'prior_period': None})).status_code == 409
+            after = (await reread.get(s.balance_path, params=archive)).json()
+            assert after['events'][:-1] == initial['events']
+            assert sum(D(b['remaining']) for b in after['state']['balances']) == remaining - 20
+            assert (await reread.get(s.balance_path)).json() == final
+            assert await protected_rows(s) == frozen
+            confirmed, current, actual = await read_annual(s)
+            assert confirmed[AnnualPayrollRecord] == posted[AnnualPayrollRecord]
+            assert current == adopted and actual == state
+        finally:
+            async with s.factory.begin() as db:
+                await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('action,amount', [('receipt', '50.00'), ('prior_refund', '20.00')])
+async def test_rehire_previous_recovery_stays_outside_salary(recoverable, action, amount):
+    from app.models.hr import LifecycleEvent
+    from tests.test_annual_recheck_payroll import configure, reviewed
+    from tests.test_annual_recovery_payroll import debt, receipt
+
+    s = recoverable
+    if action == 'prior_refund':
+        await reviewed(s)
+    else:
+        await configure(s)
+        assert (await receipt(s, '20')).status_code == 201
+    old = (await debt(s))['books'][0]['state']
+    key = 'refund_due' if action == 'prior_refund' else 'remaining'
+    assert old['balance'][key] == amount
+    path = f'/api/v1/hr/employees/{s.eid}/lifecycle'
+    try:
+        leave = await s.a.post(path, json=dict(action='resign', effective_date='2026-11-30',
+            last_pay_date='2026-11-30', reason='原任期结束'))
+        assert leave.status_code == 200, leave.text
+        returned = await s.a.post(path, json=dict(action='rehire', effective_date='2026-12-01', reason='新任期'))
+        assert returned.status_code == 200, returned.text
+        await confirm_rehire_salary(s, '600')
+        pay = await initial_lock(s, '2026-12')
+        assert pay.gross_pay == 2050 and pay.net_pay == 1450
+        assert pay.annual_payroll_basis['sources'].get('recovery') is None
+        reader = await fresh_admin(s, s.a)
+        await assert_pay_lines(reader, pay, {'PRIOR': D(0), 'RECOVERY': D(0), 'REFUND': D(0), 'ANN': D(50)})
+        before = await protected_rows(s)
+        value = await debt(s)
+        [archive] = value['books']
+        assert archive['prior_period'] == '2026-11' and not archive['source_changed']
+        assert archive['state'] == old and archive['recheck_basis'] is None and not value['candidates']
+        target = f'{s.recovery_path}/{s.recovery_id}/events'
+        payload = dict(expected_configuration_token=value['configuration_token'], request_key='old-term-payment',
+                       action=action, amount=amount, effective_period='2026-12', reason='单独核对原任期收付',
+                       reference='原任期工资外收付记录')
+        assert (await s.a.post(target, json=payload)).status_code == 409
+        payload.update(prior_period='2026-11')
+        for invalid in [dict(amount='100'), dict(reference='已核对凭据:cash'), dict(prior_period='2026-10'),
+                        dict(action='cancel', amount='0', reference='')]:
+            assert (await s.a.post(target, json=payload | invalid)).status_code == 409
+        restricted = await role_login(s, ['payroll:read'], VISIBLE)
+        assert (await restricted.post(target, json=payload)).status_code == 403
+        hidden = await role_login(s, ['payroll:read', 'payroll:adjust'], {})
+        assert (await hidden.get(s.recovery_path, params={'year':2026})).json()['books'] == []
+        assert (await hidden.post(target, json=payload)).status_code == 403
+        assert (await reader.get(s.recovery_path, params={'year':2026})).json() == value
+        saved = await s.a.post(target, json=payload)
+        assert saved.status_code == 201, saved.text
+        assert (await s.a.post(target, json=payload)).json()['idempotent']
+        history = (await reader.get(s.recovery_path, params={'year':2026})).json()['books'][0]['state']
+        assert history['status'] == 'settled' and history['balance'][key] == '0.00'
+        assert history['events'][:-1] == old['events'] and history['events'][-1]['action'] == action
+        if action == 'prior_refund':
+            assert history['balance']['manual_refunded'] == '20.00' and history['balance']['payroll_refunded'] == '0.00'
+        else:
+            assert history['balance']['received'] == '70.00'
+        assert await original_november(s) == s.original_november
+        assert await protected_rows(s) == before
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))

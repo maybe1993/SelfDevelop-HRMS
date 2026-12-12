@@ -21,6 +21,8 @@ it('新增收入默认计税，明确取消后按不计税提交', async () => {
   page(); fireEvent.click(await screen.findByRole('button', { name: /添加薪资项/ }))
   const dialog = await screen.findByRole('dialog')
   expect(within(dialog).getByRole('checkbox', { name: '计入工资个税' })).toBeChecked()
+  await waitFor(() => expect(within(dialog).getByText(/按 0 元带入公式/)).toBeVisible(), { timeout: 10000 })
+  expect(screen.queryByText('请在试算和锁定前核对工资项目')).not.toBeInTheDocument()
   fireEvent.change(within(dialog).getByLabelText('编码'), { target: { value: 'FREE2' } })
   fireEvent.change(within(dialog).getByLabelText('名称'), { target: { value: '合成免税收入' } })
   fireEvent.change(within(dialog).getByLabelText('工资公式'), { target: { value: '20000' } })

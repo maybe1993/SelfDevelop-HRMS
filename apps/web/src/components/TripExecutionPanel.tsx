@@ -5,7 +5,9 @@ import { Alert, App, Button, Descriptions, Form, Input, Modal, Select, Space, Ta
 import { api } from '../api/client'
 import { ErrorState } from './States'
 const base = '/v1/attendance/trip-execution'
-const notice = '仅普通工作日白班出差、不需打卡且不含休息日，申报可跨日期。另行启用后由正常重算单列出差分钟，尚未并入出勤、异常、工资或调休；保存草稿不自动启用或重算。暂停范围不回落旧方案。同一员工和日期的外出、出差方案互斥，暂停范围仍占用。'
+const notice = '仅普通工作日白班出差、不需打卡且不含休息日，申报可跨日期。保存草稿后，须另行启用并重新计算考勤，才会单列统计出差分钟。单列分钟未并入出勤、异常、工资或调休。' +
+  '暂停时，系统不会自动恢复旧方案。同一员工同一天的外出与出差旧单列方案不能同时启用。即使其中一项已暂停，也不能启用另一项。' +
+  '如需同时把外出和出差计入出勤，请使用下方的「公出计入出勤」，重叠时段只计算一次。'
 type Event = { id: number; action: string; reason: string; actor_id: number; created_at: string }
 type Row = { id: number; name: string; replaces_id: number | null; rule_version_id: number; day_version_id: number; day_event_id: number; employee_ids: number[]; start_date: string; end_date: string; digest: string; state: string; message: string; last_event_id: number; events: Event[] }
 type Review = { id: number; version: number; state: string; digest: string; snapshot: { name: string; kind: string; punch_required: boolean; count_rest_days: boolean; min_minutes: number | null; step_minutes: number | null; max_minutes: number | null } }
@@ -45,7 +47,7 @@ function TripExecutionPanelContent({ employees, candidatesReady }: { employees: 
     setBusy(true)
     try {
       await api.post(`${base}/${operation.row.id}/actions`, { checksum: operation.row.digest, expected_event_id: operation.row.last_event_id, action: operation.action, reason: value.reason })
-      setOperation(null); actionForm.resetFields(); await load(); message.success('启停记录已保存，请正常重算后查看更新结果')
+      setOperation(null); actionForm.resetFields(); await load(); message.success('启停记录已保存。请到「考勤工作台」选择相关月份，点击「重新计算」，再到「考勤日报」查看。')
     } catch (e) { message.error(e instanceof Error ? e.message : '操作失败，请重新加载后核对'); setOperation(null); await load() }
     finally { setBusy(false) }
   }

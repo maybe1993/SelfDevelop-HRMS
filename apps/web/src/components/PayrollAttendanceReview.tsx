@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Alert, Button, Descriptions, Input, Modal, Select, Space, Spin, Table } from 'antd'
 import { api } from '../api/client'
+import type { PeriodPunctuality } from '../api/attendance-period-reviews'
+import { PunctualitySummary } from './PeriodReviewSummary'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 
 type ReviewDay = {
@@ -11,14 +13,14 @@ type Review = {
   employee_id: number; employee_name: string; pay_month: string; status: 'ready' | 'review'; message: string | null
   period_name: string | null; start_date: string | null; end_date: string | null
   locked_periods: { start_date: string; end_date: string }[]
-  totals: { days_with_record: number; scheduled_days: number; standard_minutes: number; actual_minutes: number
+  totals: { punctuality?: PeriodPunctuality; days_with_record: number; scheduled_days: number; standard_minutes: number; actual_minutes: number
     leave_minutes: number; payable_overtime_minutes: number; late_minutes: number; early_leave_minutes: number
     missing_punch_days: number; confirmed_absent_minutes: number; closing_days: number } | null
   days: ReviewDay[]
 }
 const sources = { daily: '考勤日报', closing: '锁定时核定', exempt: '考勤豁免', public: '外出或出差核定' }
 const minuteLabels = { standard_minutes: '应出勤', actual_minutes: '实际出勤', leave_minutes: '计入考勤的请假',
-  payable_overtime_minutes: '计加班费的时长', late_minutes: '迟到', early_leave_minutes: '早退', confirmed_absent_minutes: '锁定时核定旷工' } as const
+  payable_overtime_minutes: '计加班费的时长', late_minutes: '工资公式可用的迟到分钟', early_leave_minutes: '工资公式可用的早退分钟', confirmed_absent_minutes: '锁定时核定旷工' } as const
 
 export function PayrollAttendanceReview({ own = false, initialMonth, close }: { own?: boolean; initialMonth: string; close: () => void }) {
   const [month, setMonth] = useState(initialMonth)
@@ -66,6 +68,8 @@ export function PayrollAttendanceReview({ own = false, initialMonth, close }: { 
       {matching.locked_periods.length > 0 && <p>已锁定的考勤日期：{matching.locked_periods.map(p => p.start_date + ' 至 ' + p.end_date).join('、')}</p>}
       {matching.status === 'review' && <Alert type="warning" showIcon message={matching.message || '本期考勤仍需核对。'} />}
       {matching.totals && <>
+        {matching.totals.punctuality && <PunctualitySummary value={matching.totals.punctuality} />}
+        <p>实际时长与工资公式使用的分钟数可能不同。是否扣款及扣多少，请以工资方案为准。</p>
         <Descriptions size="small" bordered column={2}>
           <Descriptions.Item label="应出勤天数">{matching.totals.scheduled_days} 天</Descriptions.Item>
           <Descriptions.Item label="有日报天数">{matching.totals.days_with_record} 天</Descriptions.Item>

@@ -12,6 +12,7 @@ from app.models.attendance_period_review import (
 from app.models.system import Employee, User
 from app.services import attendance_locks
 from app.services.attendance_freshness import status as attendance_status
+from app.services.attendance_punctuality import display_punctuality, period_punctuality
 from app.services.employment_cutoffs import shanghai_today
 from app.services.exempt_attendance_result import display
 from app.services.rule_versions import digest
@@ -21,7 +22,7 @@ def conflict(message):
     return ApiError('ATTENDANCE_PERIOD_REVIEW_REQUIRED', message, 409)
 
 
-async def snapshot(db, employee, start, end):
+async def snapshot(db, employee, start, end, *, include_punctuality=True):
     first = max(start, employment_day(employee.hire_date)) if employee.hire_date else start
     last = min(end, employment_day(employee.leave_date)) if employee.leave_date else end
     if first > last or (employee.status == 'left' and employee.leave_date is None):
@@ -31,6 +32,7 @@ async def snapshot(db, employee, start, end):
     totals = dict(scheduled_minutes=0, actual_minutes=0, leave_minutes=0, overtime_minutes=0,
                   late_minutes=0, early_leave_minutes=0, missing_punch_days=0, absent_days=0)
     days = []
+    measured = []
     for offset in range((last-first).days + 1):
         day = first + timedelta(days=offset)
         row = by_date.get(day)
@@ -47,7 +49,13 @@ async def snapshot(db, employee, start, end):
                 raise conflict(f'{day}的考勤分钟或异常资料无法核对，请重新检查。')
             totals[key] += value
         days.append([str(day), row.id, row.input_signature, row.basis_event_id, shown, overtime])
+        if include_punctuality:
+            reading = display_punctuality(row, shown)
+            measured.append(reading)
+            days[-1].append(reading)
     summary = dict(**totals, days=len(days), period_start=str(first), period_end=str(last))
+    if include_punctuality:
+        summary['punctuality'] = period_punctuality(measured)
     return summary, digest([employee.id, str(start), str(end), days])
 
 
@@ -196,7 +204,9 @@ async def respond(db, person, review, payload, actor_id):
     if decision or revision.deadline < shanghai_today():
         raise conflict('本次回复期限已过或已办理，请联系考勤管理员。')
     if payload.action == 'confirmed':
-        _, proof = await snapshot(db, person, review.start_date, review.end_date)
+        # 原来发出的摘要只按当时展示的内容核对，保留历史依据。
+        _, proof = await snapshot(db, person, review.start_date, review.end_date,
+                                  include_punctuality='punctuality' in revision.summary)
         if proof != revision.source_digest:
             raise conflict('发布后考勤资料有变化，请联系考勤管理员发送新的摘要。')
     db.add(Response(revision_id=revision.id, actor_id=actor_id, action=payload.action, comment=comment))
@@ -223,7 +233,9 @@ async def decide(db, person, review, payload, actor_id):
         raise conflict('员工仍可在期限内回复，请等待其回复或等到期后再处理。')
     lock_id, reused = None, False
     if payload.action == 'lock':
-        _, proof = await snapshot(db, person, review.start_date, review.end_date)
+        # 原来发出的摘要只按当时展示的内容核对，保留历史依据。
+        _, proof = await snapshot(db, person, review.start_date, review.end_date,
+                                  include_punctuality='punctuality' in revision.summary)
         if proof != revision.source_digest:
             raise conflict('考勤资料与员工看到的摘要不同，请先发送更正后的摘要。')
         existing = next((row for row, _ in await attendance_locks.active(db)

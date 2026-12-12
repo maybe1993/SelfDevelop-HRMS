@@ -110,6 +110,9 @@ function PayrollContent() {
   const [schemes, setSchemes] = useState<SalaryScheme[]>([])
   const [selected, setSelected] = useState<SalaryScheme | null>(null)
   const [items, setItems] = useState<SalaryItem[]>([])
+  const usesPendingAmounts = amountsVisible && items.some(item =>
+    /\b(?:position_salary|meal_allowance|performance_bonus)\b/.test(item.formula ?? ''))
+  const amountNotice = '薪资档案中的岗位工资、餐补和绩效奖金目前按 0 元带入公式。请核对实际应发金额，避免少发。方案中另行填写的固定金额不受影响。'
   const [tasks, setTasks] = useState<PayrollTask[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>(null)
@@ -650,6 +653,9 @@ function PayrollContent() {
         <RoleButton permission="payroll:read" aria-label="刷新算薪记录" title="刷新算薪记录" icon={<ReloadOutlined />} onClick={load} />
       </Space>
 
+      {selected && usesPendingAmounts && <Alert type="warning" showIcon
+        message="请在试算和锁定前核对工资项目" description={amountNotice} />}
+
       {problems && problems.length > 0 && (
         <Alert
           type="error"
@@ -691,7 +697,7 @@ function PayrollContent() {
               columns={itemColumns}
               dataSource={items}
               pagination={false}
-              locale={{ emptyText: '该方案尚未配置薪资项，请联系薪资管理员核对。' }}
+              locale={{ emptyText: '该方案还没有薪资项目，请联系薪资专员核对。' }}
             />
           </Card>
 
@@ -870,6 +876,7 @@ function PayrollContent() {
             />
           </Form.Item>
           {/* W12 用户反馈①：变量目录内嵌编辑界面（左表右变量 + 搜索） */}
+          {amountsVisible && <Alert type="warning" showIcon message={amountNotice} />}
           <VariablePanel
             variables={variables}
             ensureLoaded={openVarCatalog}

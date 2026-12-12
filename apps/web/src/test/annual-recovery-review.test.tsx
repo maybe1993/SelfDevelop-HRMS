@@ -30,8 +30,8 @@ async function dialog(button: string) {
   await waitFor(() => expect(within(box).getByRole('button', { name: '确认保存处理记录' })).toBeEnabled())
   return box
 }
-function common(box: HTMLElement) {
-  fireEvent.change(within(box).getByRole('textbox', { name: '年度收回处理月份' }), { target: { value: `${year}-12` } })
+function common(box: HTMLElement, month = `${year}-12`) {
+  fireEvent.change(within(box).getByRole('textbox', { name: '年度收回处理月份' }), { target: { value: month } })
   fireEvent.keyDown(within(box).getByRole('textbox', { name: '年度收回处理月份' }), { key: 'Enter', code: 'Enter', keyCode: 13 })
   fireEvent.change(within(box).getByRole('textbox', { name: '年度收回处理原因' }), { target: { value: '原税费分别核对后处理' } })
 }
@@ -69,6 +69,7 @@ it('实际归还必须填收款凭据，不能只核定就减少已收金额', a
   fireEvent.change(within(box).getByRole('textbox', { name: '年度实际归还凭据' }), { target: { value: '已核对收款凭据001' } })
   fireEvent.click(within(box).getByRole('button', { name: '确认保存处理记录' }))
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/annual-recoveries/11/31/events', expect.objectContaining({ action: 'receipt', amount: expect.stringMatching(/^20(\.0+)?$/), reference: '已核对收款凭据001' })))
+  expect(vi.mocked(api.post).mock.calls[0][1]).not.toHaveProperty('prior_period')
 })
 it('未采用登记的作废保留原因，金额为零且不填写收款凭据', async () => {
   render(page()); await screen.findByText('税款、个人缴费已经分别核对'); const box = await dialog('作废未采用登记')
@@ -212,4 +213,125 @@ it('重新核定后同时展示原70元、当前40元、历史已收60元及待�
   view.unmount(); render(page()); await screen.findByText('工资退还')
   expect(screen.queryByText('payroll-detail:private')).not.toBeInTheDocument()
   expect(screen.getByText('已保留对应工资依据')).toBeInTheDocument()
+})
+
+const priorRecovery = () => {
+  const value = result(), book = value.books[0]
+  book.prior_period = `${year}-11`; book.recheck_basis = null
+  value.candidates = []
+  value.latest_locked = `${year + 1}-03`; value.payroll_integration = true
+  return value
+}
+const priorRefund = () => {
+  const value = priorRecovery(), book = value.books[0], state = book.state
+  const { already_registered: _, ...basis } = candidate()
+  book.prior_period = `${year + 1}-02`
+  state.format = 'annual-recovery-recheck-v1'
+  state.assessment = { ...state.registration, receivable_amount: '40.00', verification_basis: '原任期已核定需收40元' }
+  state.status = 'refund_due'; state.version = 3
+  state.events = [
+    { id: 'received', action: 'receipt', amount: '60.00', period: `${year}-12`, reason: '原任期已收款', reference: '旧收款凭据' },
+    { id: 'reassessed', action: 'recheck', amount: '40.00', period: `${year}-12`, reason: '原任期重新核定', reference: '原任期已核定需收40元', basis, locked_through: `${year}-11` },
+    { id: 'already-refunded', action: 'payroll_refund', amount: '5.00', period: `${year + 1}-01`, reason: '原任期工资已退一部分', reference: 'payroll-detail:prior-private' },
+  ]
+  state.used_by_wages = ['payroll-detail:prior-private']
+  state.balance = { ...state.balance, remaining: '0.00', received: '60.00', payroll_refunded: '5.00', refund_due: '15.00' }
+  return value
+}
+
+it('原任期的未清余额只提供工资外归还登记，可登记生效月且不受返聘后的工资锁定月份限制', async () => {
+  vi.mocked(api.get).mockResolvedValue(priorRecovery() as never)
+  render(page()); const row = (await screen.findByText('原任期', { selector: '.ant-tag' })).closest('tr')!
+  expect(within(row).getByText(`最后工资月 ${year}-11`, { exact: false })).toBeInTheDocument()
+  expect(screen.getByText(/本次任职的年度余额从零开始/)).toBeInTheDocument()
+  expect(within(row).queryByRole('button', { name: '作废未采用登记' })).not.toBeInTheDocument()
+  expect(within(row).queryByRole('button', { name: '重新核定收回及待退款' })).not.toBeInTheDocument()
+  expect(within(row).queryByRole('button', { name: '登记原任期实际退还' })).not.toBeInTheDocument()
+
+  const box = await dialog('登记原任期实际归还')
+  fireEvent.change(within(box).getByRole('spinbutton', { name: '年度收回处理金额' }), { target: { value: '20' } })
+  fireEvent.change(within(box).getByRole('textbox', { name: '年度实际归还凭据' }), { target: { value: '原任期工资外收款凭据' } })
+  common(box, `${year}-11`)
+  fireEvent.click(within(box).getByRole('button', { name: '确认保存处理记录' }))
+  await within(box).findByText(`处理月份不得早于${year}-12。`)
+  expect(api.post).not.toHaveBeenCalled()
+
+  common(box)
+  fireEvent.click(within(box).getByRole('button', { name: '确认保存处理记录' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/annual-recoveries/11/31/events', expect.objectContaining({
+    action: 'receipt', prior_period: `${year}-11`, effective_period: `${year}-12`, amount: '20', reference: '原任期工资外收款凭据', reason: '原税费分别核对后处理',
+  })))
+})
+
+it('原任期已多收时只登记已实际退还，需要凭据与月份，刷新后工资外退还和旧工资退还分别显示', async () => {
+  const value = priorRefund(), updated = priorRefund(), state = updated.books[0].state
+  state.balance.manual_refunded = '10.00'; state.balance.refund_due = '5.00'; state.version++
+  state.events.push({ id: 'manual-refund', action: 'prior_refund', amount: '10.00', period: `${year + 1}-01`, reason: '原税费分别核对后处理', reference: '原任期退款凭据' })
+  vi.mocked(api.get).mockResolvedValue(value as never).mockResolvedValueOnce(value as never).mockResolvedValueOnce(value as never).mockResolvedValueOnce(updated as never)
+  render(page()); await screen.findByText('待退还')
+  expect(screen.queryByRole('button', { name: '登记原任期实际归还' })).not.toBeInTheDocument()
+  const box = await dialog('登记原任期实际退还')
+  fireEvent.change(within(box).getByRole('spinbutton', { name: '年度收回处理金额' }), { target: { value: '10' } })
+  common(box)
+  const save = within(box).getByRole('button', { name: '确认保存处理记录' })
+  fireEvent.click(save)
+  await within(box).findByText('请填写处理月份、原因、有效金额和收退款凭据。')
+  fireEvent.change(within(box).getByRole('textbox', { name: '原任期实际退还凭据' }), { target: { value: '原任期退款凭据' } })
+  fireEvent.click(save)
+  await within(box).findByText(`处理月份不得早于${year + 1}-01。`)
+  expect(api.post).not.toHaveBeenCalled()
+
+  common(box, `${year + 1}-01`)
+  fireEvent.click(save)
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/annual-recoveries/11/31/events', expect.objectContaining({
+    action: 'prior_refund', prior_period: `${year + 1}-02`, effective_period: `${year + 1}-01`, amount: '10', reference: '原任期退款凭据', reason: '原税费分别核对后处理',
+  })))
+  await screen.findByText('工资外实际退还')
+  const row = (await screen.findByText('待退还')).closest('tr')!
+  const table = within(row.closest('table')!)
+  const headings = table.getAllByRole('columnheader').map(cell => cell.textContent)
+  const cells = within(row).getAllByRole('cell')
+  expect(cells[headings.indexOf('工资已退还（元）')]).toHaveTextContent('5.00')
+  expect(cells[headings.indexOf('工资外已退还（元）')]).toHaveTextContent('10.00')
+  expect(cells[headings.indexOf('剩余待退（元）')]).toHaveTextContent('5.00')
+  expect(screen.getByText('原任期退款凭据')).toBeInTheDocument()
+  expect(screen.queryByText('payroll-detail:prior-private')).not.toBeInTheDocument()
+})
+
+it.each(['只读', '金额隐藏', '接口拒绝经办'])('原任期收退入口服从%s权限', async role => {
+  const value = priorRefund(), open = priorRecovery().books[0]
+  value.books.push({ ...open, record_id: 32, state: { ...open.state, registration: { ...open.state.registration, source_id: 'other-prior-source' } } })
+  value.can_manage = role !== '接口拒绝经办'
+  vi.mocked(api.get).mockResolvedValue(value as never)
+  render(page(role === '只读' ? who(['payroll:read']) : who(undefined, role !== '金额隐藏')))
+  if (role === '金额隐藏') {
+    await screen.findByText('当前角色的年度收回金额和核对说明已隐藏。')
+    expect(screen.queryByText('原任期退款凭据')).not.toBeInTheDocument()
+    expect(screen.queryByText('旧收款凭据')).not.toBeInTheDocument()
+  } else {
+    await screen.findByText('旧收款凭据')
+  }
+  for (const name of ['登记原任期实际归还', '登记原任期实际退还']) {
+    if (role === '接口拒绝经办') expect(screen.getByRole('button', { name })).toBeDisabled()
+    else expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  }
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+it('打开归还时任期已改变，必须关闭旧表单后重新读取', async () => {
+  vi.mocked(api.get).mockResolvedValue(priorRecovery() as never).mockResolvedValueOnce(result() as never)
+  render(page()); fireEvent.click(await screen.findByRole('button', { name: '登记年度实际归还' }))
+  const box = await screen.findByRole('dialog')
+  await within(box).findByText('原登记或余额已经变化，请关闭后重新核对。')
+  expect(within(box).getByRole('button', { name: '确认保存处理记录' })).toBeDisabled()
+  expect(api.post).not.toHaveBeenCalled()
+})
+
+it('原任期标记或工资外退还余额缺失时暂停读取', async () => {
+  const value = priorRefund(), book = value.books[0]
+  book.prior_period = `${year}-13`
+  vi.mocked(api.get).mockResolvedValue(value as never)
+  await expect(loadRecoveries(11, year)).rejects.toThrow('原任期或工资外退还记录未读完整，请重新读取。')
+  book.prior_period = `${year}-11`; book.state.balance.manual_refunded = '1.00'
+  await expect(loadRecoveries(11, year)).rejects.toThrow('原任期或工资外退还记录未读完整，请重新读取。')
 })

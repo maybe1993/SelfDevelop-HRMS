@@ -54,6 +54,33 @@ it.each(['工作日历','打卡方式','排班分组','补卡规则','考勤周�
  expect(screen.getAllByText(tab).length).toBeGreaterThan(0)
  expect(api.post).not.toHaveBeenCalled();expect(api.put).not.toHaveBeenCalled();expect(api.delete).not.toHaveBeenCalled()
 })
+it('排班合规显示具体修改期限，并在编辑时说明要填写的内容', async () => {
+ const get = vi.mocked(api.get)
+ const originalGet = get.getMockImplementation()!
+ get.mockImplementation(path => path === '/v1/attendance/settings/compliances'
+   ? Promise.resolve([
+       { ...row, name: '提前三天', edit_window: 'next_n_days', edit_window_days: 3 },
+       { ...row, id: 2, name: '从今天起', edit_window: 'next_n_days', edit_window_days: 0 },
+       { ...row, id: 3, name: '每月截止', edit_window: 'day_of_month', edit_window_days: 25 },
+       { ...row, id: 4, name: '缺少截止日', edit_window: 'day_of_month', edit_window_days: null },
+     ] as never)
+   : originalGet(path))
+ render(page('settings', writer))
+ fireEvent.click(await screen.findByRole('tab', { name: '排班合规' }))
+ expect(await screen.findByText('可修改从今天往后推 3 天起的排班')).toBeInTheDocument()
+ expect(screen.getByText('可修改今天及以后的排班')).toBeInTheDocument()
+ expect(screen.getByText('每月 25 日截止，截止当天仍可修改上月排班')).toBeInTheDocument()
+ expect(screen.getByText('请编辑规则并填写每月截止日。')).toBeInTheDocument()
+
+ fireEvent.click(within(screen.getByRole('row', { name: /提前三天/ })).getByRole('button', { name: '编辑' }))
+ const dialog = within(await screen.findByRole('dialog'))
+ expect(dialog.getByRole('spinbutton', { name: '提前天数' })).toHaveDisplayValue('3')
+ fireEvent.mouseDown(dialog.getByLabelText('排班修改窗口'))
+ fireEvent.click(await screen.findByText('每月设一天作为上月排班修改截止日', { selector: '.ant-select-item-option-content' }))
+ expect(dialog.getByRole('spinbutton', { name: '每月截止日' })).toBeInTheDocument()
+ expect(api.put).not.toHaveBeenCalled()
+})
+
 it('只读加班规则保留启用及停用记录，隐藏新增编辑启停',async()=>{
  render(page('overtime',readonly));await screen.findByText('可读设置');expect(screen.getByText('停用设置')).toBeInTheDocument()
  expect(screen.queryAllByRole('button',{name:writes})).toHaveLength(0)

@@ -52,6 +52,38 @@ it.each([
 })
 function file(text?:Promise<string>){const f=new File([''], '合成打卡.csv',{type:'text/csv'});Object.defineProperty(f,'text',{value:()=>text??Promise.resolve('external_id,employee_no,work_date,punch_minute,punch_type\ndemo,A001,2026-11-03,09:00,punch_in')});return f}
 function upload(f=file()){fireEvent.change(document.querySelector('input[type="file"]')!,{target:{files:[f]}})}
+it.each([
+  ['The requested file could not be read.', '无法读取此文件。请将文件保存到本机，再重新选择 CSV 文件。'],
+  ['此文件已移动，请重新选择原文件。', '此文件已移动，请重新选择原文件。'],
+])('打卡文件读取失败时显示可操作的说明（%s）', async (detail, expected) => {
+  render(view('import', importer))
+  const chosen = new File([''], '合成打卡.csv', { type: 'text/csv' })
+  Object.defineProperty(chosen, 'text', { value: () => Promise.reject(new DOMException(detail, 'NotReadableError')) })
+
+  upload(chosen)
+
+  expect(await screen.findByText(expected)).toBeInTheDocument()
+  expect(screen.getByTestId('import-upload')).toBeInTheDocument()
+  expect(attendanceImportApi.precheck).not.toHaveBeenCalled()
+  expect(attendanceImportApi.commit).not.toHaveBeenCalled()
+})
+
+it('换选文件后不再提示上一个文件的读取错误', async () => {
+  render(view('import', importer))
+  let rejectRead!: (error: DOMException) => void
+  const old = new File([''], '原打卡.csv', { type: 'text/csv' })
+  const read = vi.fn(() => new Promise<string>((_, reject) => { rejectRead = reject }))
+  Object.defineProperty(old, 'text', { value: read })
+  upload(old)
+  await waitFor(() => expect(read).toHaveBeenCalled())
+  upload()
+  await screen.findByTestId('run-precheck')
+  await act(async () => { rejectRead(new DOMException('原文件已被移动', 'NotReadableError')) })
+  expect(screen.queryByText('原文件已被移动')).not.toBeInTheDocument()
+  expect(screen.getByTestId('run-precheck')).toBeInTheDocument()
+  expect(attendanceImportApi.commit).not.toHaveBeenCalled()
+})
+
 it('从公司的打卡文件中辨认编号、类型和时间，保留工号开头的零', async () => {
   render(view('import', importer))
   upload(file(Promise.resolve('员工编号,打卡类型,考勤日期,打卡时间,记录编号\n001,punch_in,2026-11-03,09:00,R1')))

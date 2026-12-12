@@ -1,4 +1,4 @@
-import { cleanup, configure, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../api/client'
 import * as staffOptions from '../utils/staff-options'
@@ -43,4 +43,14 @@ it('人事从有权限的名单选择员工后才读取该员工的考勤',async
   fireEvent.click(await screen.findByText('跨月考勤样本（RW054）'))
   expect(await screen.findByText('14400 分钟')).toBeInTheDocument()
   expect(get).toHaveBeenCalledWith('/v1/attendance/payroll-month-review?pay_month=2026-11&employee_id=54')
+})
+
+it('员工核对实际迟到和早退，工资公式可用的分钟另列', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({ ...ready, totals: { ...ready.totals, late_minutes: 3,
+    punctuality: { actual_late_minutes: 8, actual_early_leave_minutes: 5, late_days: 1, early_leave_days: 0 } } })
+  render(<PayrollAttendanceReview own initialMonth="2026-11" close={vi.fn()} />)
+  await waitFor(() => expect(screen.getByText('已记录的实际迟到 8 分钟，早退 5 分钟')).toBeVisible(), { timeout: 10000 })
+  expect(screen.getByText(/迟到异常 1 天，早退异常 0 天/)).toBeVisible()
+  expect(screen.getByText('工资公式可用的迟到分钟')).toBeVisible()
+  expect(screen.getByText('3 分钟')).toBeVisible()
 })

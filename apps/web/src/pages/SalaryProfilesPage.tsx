@@ -57,6 +57,7 @@ function SalaryProfilesContent({ companyScope }: { companyScope: boolean }) {
   return <Space direction="vertical" style={{ width: '100%' }} size="middle">
     <PageHeader title="薪资档案" description="按员工保存带生效日期的工资设置，旧档案保留。这里只修改工资依据，不会自动改动已锁定的工资。" />
     {canManageSickLeaveRules && <SickLeaveRegionSettings />}
+    {visible && access.can('salary:write') && <Alert type="info" showIcon message="员工返聘后，请用返聘日作为生效日期，新增薪资档案。沿用原标准时，可选“复制为新档案”后保存。年薪有集中发放安排的，还需重新保存年度发放计划。" />}
     {!visible && <Alert type="info" showIcon message="当前角色可以查看档案日期和状态，工资金额及计算方式已隐藏。修改前需由管理员开通完整的工资内容显示权限。" />}
     {peopleError ? <ErrorState error={peopleError} onRetry={() => setPeopleReload(n => n + 1)} /> : <Card>
       <Space wrap><Select aria-label="选择员工" showSearch optionFilterProp="label" placeholder="请选择员工" style={{ minWidth: 260 }} loading={peopleLoading}

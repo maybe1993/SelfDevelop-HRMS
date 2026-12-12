@@ -61,7 +61,8 @@ async def _state(db, eid, year):
     _verify(plans)
     profiles = list((await db.scalars(select(SalaryProfile).where(
         SalaryProfile.employee_id == eid).order_by(SalaryProfile.id))).all())
-    salary_token = _salary_configuration_token(eid, profiles)
+    from app.api.hr import _last_rehire
+    salary_token = _salary_configuration_token(eid, profiles, await _last_rehire(db, eid))
     token = _signed(dict(employee_id=eid, year=year, salary_token=salary_token,
                         plans=[dict(id=row.id, **_values(row)) for row in plans]))
     return plans, profiles, token
@@ -82,8 +83,12 @@ async def history(employee_id: int, db: DbSession, principal: CurrentPrincipal,
     legacy=list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee_id,
         PayrollDetail.period.startswith(f'{year}-'),PayrollDetail.status.in_(['locked','adjusted']),PayrollDetail.annual_payroll_basis.is_(None)))).all())
     from app.models.annual_payment import AnnualPayrollRecord
+    from app.api.hr import _last_rehire
+    rehire = await _last_rehire(db, employee_id)
     used=await db.scalar(select(AnnualPayrollRecord.id).where(AnnualPayrollRecord.employee_id==employee_id,
         AnnualPayrollRecord.period.startswith(f'{year}-')).limit(1))
+    if rehire:
+        legacy = [m for m in legacy if m >= rehire.effective_date.strftime('%Y-%m')]
     items = []
     for row in list(reversed(plans))[(page-1)*page_size:page*page_size]:
         values = dict(id=row.id, **_values(row), created_at=row.created_at.isoformat(),
@@ -122,6 +127,8 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
     await access.employee(db, employee_id)
     plans, profiles, token = await _state(db, employee_id, year)
     from app.models.annual_payment import AnnualPayrollRecord
+    from app.api.hr import _last_rehire
+    rehire = await _last_rehire(db, employee_id)
     used=await db.scalar(select(AnnualPayrollRecord.id).where(AnnualPayrollRecord.employee_id==employee_id,
         AnnualPayrollRecord.period.startswith(f'{year}-')).limit(1))
     if used is not None and opening!=(plans[-1].opening_balance if plans else None):
@@ -131,6 +138,14 @@ async def create(employee_id: int, payload: PlanCreate, request: Request, db: Db
     from app.models.payroll import PayrollDetail
     legacy=list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee_id,
         PayrollDetail.period.startswith(f'{year}-'),PayrollDetail.status.in_(['locked','adjusted']),PayrollDetail.annual_payroll_basis.is_(None)))).all())
+    if rehire:
+        legacy = [m for m in legacy if m >= rehire.effective_date.strftime('%Y-%m')]
+        if year >= rehire.effective_date.year:
+            from app.services.annual_payroll import confirmed_rehire_profiles
+            try:
+                confirmed_rehire_profiles(profiles, rehire)
+            except ValueError as exc:
+                raise ApiError('ANNUAL_SALARY_REQUIRED', str(exc), 409) from None
     if legacy and (opening is None or opening['through_period']<max(legacy)):
         raise ApiError('ANNUAL_OPENING_REQUIRED','本年已有旧锁定工资，请先核对接续月份、已发年度款和待扣明细',409)
     if not any(p.status == 'active' and p.annual_salary is not None for p in profiles):

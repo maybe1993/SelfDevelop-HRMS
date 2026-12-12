@@ -29,11 +29,16 @@ describe('出差单列分钟', () => {
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/attendance/trip-execution', { name: '明确单列', replaces_id: null, rule_version_id: 5, expected_rule_digest: 'a'.repeat(64), day_version_id: 7, expected_day_digest: 'b'.repeat(64), day_event_id: 11, employee_ids: [2], start_date: '2026-11-02', end_date: '2026-11-02' }))
   expect(api.post).toHaveBeenCalledTimes(1)
  })
- it('启用必须填写原因并携带期望事件，不自动重算', async () => {
-  render(<App><TripExecutionPanel {...props} /></App>); fireEvent.click(await screen.findByRole('button', { name: '启用单列分钟' }))
+ it('启用须填写原因，并提示旧单列方案限制和重算入口', async () => {
+  render(<App><TripExecutionPanel {...props} /></App>)
+  expect(screen.getByText(/同一员工同一天的外出与出差旧单列方案不能同时启用。即使其中一项已暂停，也不能启用另一项。/)).toBeInTheDocument()
+  expect(screen.getByText(/如需同时把外出和出差计入出勤，请使用下方的「公出计入出勤」，重叠时段只计算一次。/)).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: '启用单列分钟' }))
   await screen.findByLabelText('操作原因'); fireEvent.click(screen.getByRole('button', { name: '确认保存启停记录' })); await screen.findByText('请填写操作原因后再保存', {}, { timeout: 10000 }); expect(api.post).not.toHaveBeenCalled()
   fireEvent.change(screen.getByLabelText('操作原因'), { target: { value: '核对后启用' } }); fireEvent.click(screen.getByRole('button', { name: '确认保存启停记录' }))
-  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/attendance/trip-execution/8/actions', { checksum: row.digest, expected_event_id: 0, action: 'enabled', reason: '核对后启用' })); expect(api.post).toHaveBeenCalledTimes(1)
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/attendance/trip-execution/8/actions', { checksum: row.digest, expected_event_id: 0, action: 'enabled', reason: '核对后启用' }))
+  expect(await screen.findByText('启停记录已保存。请到「考勤工作台」选择相关月份，点击「重新计算」，再到「考勤日报」查看。')).toBeInTheDocument()
+  expect(api.post).toHaveBeenCalledTimes(1)
  })
  it('被接替的版本只可查看，历史原因可回读', async () => {
   vi.mocked(api.get).mockImplementation(async path => path.includes('public-outing-rule-versions') ? reviews : path.includes('day-policies') ? plans : [{ ...row, state: 'replaced', last_event_id: 18, events: [{ id: 18, action: 'stopped', reason: '原方案核对后暂停', actor_id: 1, created_at: '2026-11-21T10:00:00Z' }] }])

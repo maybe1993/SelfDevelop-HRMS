@@ -79,12 +79,26 @@ def refund_item(items):
         raise AnnualPaymentError('其他收入或扣款再次采用年度退还，请改为仅统计，避免重复退还或重复扣款')
 
 
+def confirmed_rehire_profiles(profiles, rehire):
+    # 返聘后的首份工资必须由薪资专员重新保存。旧档案中预设的后续调薪也不能自动带入。
+    active = [p for p in profiles if p.status == 'active' and p.effective_from >= rehire.effective_date]
+    latest = {p.effective_from: p for p in sorted(active, key=lambda p: p.id)}
+    if rehire.effective_date not in latest or any(p.created_at <= rehire.created_at for p in latest.values()):
+        raise AnnualPaymentError('请薪资专员在薪资档案中以返聘日为生效日期，新增档案或复制原档案后保存。如有预定调薪，也请逐项确认。')
+
+
 async def context(db,employee,period,items,*,reopening=None):
     start,end=period_bounds(period);year=start.year
     profiles=list((await db.scalars(select(SalaryProfile).where(SalaryProfile.employee_id==employee.id).order_by(SalaryProfile.id))).all())
     state=await history(db,employee.id,year)
+    if state['rehire_event_id']:
+        from app.models.hr import LifecycleEvent
+        rehire = await db.get(LifecycleEvent, state['rehire_event_id'])
+        confirmed_rehire_profiles(profiles, rehire)
+        if period < state['rehire_date'][:7]:
+            raise AnnualPaymentError('该月份属于原任期，请先核对原工资。')
     from app.services.annual_recovery_payroll import context_for as recovery_context
-    recovery=await recovery_context(db,employee,period)
+    recovery=await recovery_context(db,employee,period,ledger=state)
     reopen_refs = {}
     if reopening is not None and reopening.annual_payroll_basis is not None:
         if not state['rows'] or state['rows'][-1].detail_id != reopening.id:
@@ -125,11 +139,22 @@ async def context(db,employee,period,items,*,reopening=None):
         annual_payout_mode=p.annual_payout_mode,monthly_payout_ratio=str(p.monthly_payout_ratio),currency=p.currency,status=p.status) for p in current_profiles]
     if projection['concentrated_total']>0 and plan is None:
         raise AnnualPaymentError('请先在薪资档案中为该员工保存本年的年度发放计划')
+    if state['rehire_event_id'] and projection['concentrated_total'] > 0 and (
+            plan.created_at <= rehire.created_at or plan.salary_profiles != values):
+        raise AnnualPaymentError('返聘后请薪资专员按本次任职的薪资档案重新保存年度发放计划。')
     if plan and plan.salary_profiles!=values:
         raise AnnualPaymentError('年度计划采用的薪资档案已变化，请重新核对并另存计划后再试算')
     opening=checked_opening(plan.opening_balance,year) if plan else None
     old=list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee.id,
         PayrollDetail.period.startswith(f'{year}-'),PayrollDetail.status.in_(['locked','adjusted']),PayrollDetail.annual_payroll_basis.is_(None)))).all())
+    if state['rehire_date']:
+        first_month = state['rehire_date'][:7]
+        if period < first_month or any(old_term['rows'][-1].period >= period for old_term in state['prior_terms']):
+            raise AnnualPaymentError('原任期已有工资，请先核对两段任职的工资月份。')
+        old = [month for month in old if month >= first_month]
+        if opening and opening['through_period'] < first_month:
+            opening = None
+        reopen_refs.update(rehire_event_id=state['rehire_event_id'], rehire_date=state['rehire_date'])
     if old and (opening is None or opening['through_period']<max(old)):
         raise AnnualPaymentError('本年已有旧锁定工资，请先核对接续月份、已发年度款和待扣明细，不能按0补发')
     if opening and period<=opening['through_period']:
@@ -161,7 +186,7 @@ async def context(db,employee,period,items,*,reopening=None):
     else:
         due=scheduled_amount(projection['concentrated_total'],[(r['month'],Decimal(r['ratio'])) for r in plan.month_ratios],start.month,paid,
             leaving_month=leave.month if leave and leave.year==year else None) if plan else Decimal(0)
-    if reopen_refs and due != anchor.concentrated_amount:
+    if 'reopen_anchor' in reopen_refs and due != anchor.concentrated_amount:
         live = await recovery_context(db, employee, period)
         if live and any(b['state']['status'] != 'cancelled'
                         and b['state']['registration']['source_id'] == f'annual-record:{anchor.id}'
