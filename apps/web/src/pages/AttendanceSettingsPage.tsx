@@ -142,7 +142,7 @@ interface UserOption { user_id: number; name: string }
 /* ---------------- 常量 ---------------- */
 
 const REST_KIND: Record<string, string> = { weekly: '按周休息', monthly: '按月休息', none: '无固定休息日' }
-const PUNCH_KIND: Record<string, string> = { location: '地点考勤', wifi: 'WiFi考勤', machine: '考勤机', self: '自主签到' }
+const PUNCH_KIND: Record<string, string> = { location: '地点核对资料', wifi: '办公网络核对资料', machine: '考勤机资料', self: '自主签到资料' }
 const WEEKDAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 const ALERT_TARGET: Record<string, string> = {
   employee: '员工本人', mgr_leader: '直属领导', dept_leader: '部门负责人', schedule_specialist: '排班专员',
@@ -358,6 +358,8 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
           latitude: v.latitude ?? null, longitude: v.longitude ?? null,
           radius_meters: v.radius_meters ?? null,
           wifi_name: v.wifi_name ?? null, wifi_mac: v.wifi_mac ?? null,
+          // 网页没有额外网络清单的编辑项，保存原方案时沿用已读到的清单。
+          ...(editingId == null ? {} : { wifi_entries: form.getFieldValue('wifi_entries') }),
           photo_required: !!v.photo_required,
           is_default: !!v.is_default, enabled: v.enabled !== false,
         }
@@ -552,15 +554,15 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
 
   const punchCols: ColumnsType<PunchMethodRow> = [
     { title: '方案名称', dataIndex: 'name', width: 160 },
-    { title: '考勤方式', dataIndex: 'kind', width: 110,
+    { title: '资料类型', dataIndex: 'kind', width: 140,
       render: (v: string) => PUNCH_KIND[v] ?? v },
-    { title: '位置/网络', key: 'pos', width: 220,
+    { title: '地点或办公网络资料', key: 'pos', width: 220,
       render: (_, r) => r.kind === 'location'
         ? `${r.latitude ?? '—'}, ${r.longitude ?? '—'}（半径 ${r.radius_meters ?? '—'} 米）`
         : r.kind === 'wifi' ? `${r.wifi_name ?? '—'} / ${r.wifi_mac ?? '—'}` : '—' },
     { title: '默认', dataIndex: 'is_default', width: 80,
       render: (v: boolean) => (v ? <Tag color="blue">默认</Tag> : '') },
-    { title: '状态', dataIndex: 'enabled', width: 90,
+    { title: '原方案状态', dataIndex: 'enabled', width: 100,
       render: (v: boolean) => (v ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>) },
     { title: '操作', key: 'act', width: 80, render: (_, r) => editBtn('punch', r as unknown as Record<string, unknown>) },
   ]
@@ -571,7 +573,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
       render: (v: number | null) => calendars.find((c) => c.id === v)?.name ?? '—' },
     { title: '默认班次', dataIndex: 'default_shift_id', width: 130,
       render: (v: number | null) => shifts.find((s) => s.id === v)?.name ?? '—' },
-    { title: '打卡方式', dataIndex: 'punch_method_ids', width: 160,
+    { title: '原打卡方案', dataIndex: 'punch_method_ids', width: 160,
       render: (v: number[] | null) => (v ?? []).length
         ? v!.map((id) => punchMethods.find((p) => p.id === id)?.name ?? `#${id}`).join('、') : '—' },
     { title: '排班专员', dataIndex: 'specialist_name', width: 110,
@@ -822,7 +824,7 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
   }
 
   const modalTitle: Record<string, string> = {
-    calendar: '工作日历', punch: '打卡方案', group: '排班分组', makeup: '补卡规则',
+    calendar: '工作日历', punch: '打卡方案资料', group: '排班分组', makeup: '补卡规则',
     period: '考勤周期', alert: '异常提醒规则', compliance: '排班合规规则', exempt: '考勤豁免',
     comprehensiveHours: '综合工时规则', outing: '公出规则',
   }
@@ -863,9 +865,12 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
               key: 'punch', label: '打卡方式',
               children: (
                 <>
-                  <Space style={{ marginBottom: 12 }}>{addBtn('punch', '创建打卡方案')}</Space>
+                  <Alert type="info" showIcon style={{ marginBottom: 12 }}
+                    message="考勤管理员在「考勤管理 → 考勤数据导入」上传公司已核对的打卡记录。"
+                    description="这里的打卡方案供查阅和维护。员工在公司的打卡系统打卡，定位、办公网络和拍照也由该系统按公司要求核对。" />
+                  <Space style={{ marginBottom: 12 }}>{addBtn('punch', '创建打卡方案资料')}</Space>
                   <Table rowKey="id" size="small" columns={punchCols} dataSource={punchMethods} pagination={false}
-                    locale={{ emptyText: '还没有打卡方案——地点/WiFi/考勤机/自主签到可并行' }} />
+                    locale={{ emptyText: '暂无打卡方案资料' }} />
                 </>
               ),
             },
@@ -1049,50 +1054,45 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
           {modalType === 'punch' && (
             <>
               <Form.Item name="name" label="方案名称" rules={[{ required: true, message: '必填' }]}>
-                <Input placeholder="如 总部办公地点" />
+                <Input placeholder="如 总部打卡方案" />
               </Form.Item>
               <Form.Item noStyle shouldUpdate={(p, c2) => p.kind !== c2.kind}>
                 {({ getFieldValue }) => (
                   <>
-                    <Form.Item name="kind" label="考勤方式" rules={[{ required: true }]}>
-                      <Select options={[
-                        { value: 'location', label: '地点考勤' },
-                        { value: 'wifi', label: 'WiFi考勤' },
-                        { value: 'machine', label: '考勤机' },
-                        { value: 'self', label: '自主签到' },
-                      ]} />
+                    <Form.Item name="kind" label="资料类型" rules={[{ required: true }]}>
+                      <Select options={Object.entries(PUNCH_KIND).map(([value, label]) => ({ value, label }))} />
                     </Form.Item>
                     {getFieldValue('kind') === 'location' && (
                       <>
                         <Form.Item name="latitude" label="纬度"
-                          extra="地图选点坐标，如 31.2304（上海）">
+                          extra="填写原打卡方案记录的坐标。">
                           <InputNumber min={-90} max={90} step={0.000001} style={{ width: '100%' }} />
                         </Form.Item>
                         <Form.Item name="longitude" label="经度">
                           <InputNumber min={-180} max={180} step={0.000001} style={{ width: '100%' }} />
                         </Form.Item>
-                        <Form.Item name="radius_meters" label="打卡半径（米）">
+                        <Form.Item name="radius_meters" label="原方案地点半径（米）">
                           <InputNumber min={10} max={10000} style={{ width: '100%' }} />
                         </Form.Item>
                       </>
                     )}
                     {getFieldValue('kind') === 'wifi' && (
                       <>
-                        <Form.Item name="wifi_name" label="WiFi名称"><Input /></Form.Item>
-                        <Form.Item name="wifi_mac" label="MAC地址"><Input /></Form.Item>
+                        <Form.Item name="wifi_name" label="原方案办公网络名称"><Input /></Form.Item>
+                        <Form.Item name="wifi_mac" label="原方案 MAC 地址"><Input /></Form.Item>
                       </>
                     )}
                   </>
                 )}
               </Form.Item>
-              <Form.Item name="photo_required" label="拍照打卡" valuePropName="checked"
-                extra="记录是否要求打卡时拍摄现场照片。">
+              <Form.Item name="photo_required" label="原方案要求拍照" valuePropName="checked"
+                extra="需要拍照时，由公司的打卡系统处理。">
                 <Switch />
               </Form.Item>
-              <Form.Item name="is_default" label="设为默认方案" valuePropName="checked">
+              <Form.Item name="is_default" label="原方案设为默认" valuePropName="checked">
                 <Switch />
               </Form.Item>
-              <Form.Item name="enabled" label="启用" valuePropName="checked">
+              <Form.Item name="enabled" label="原方案已启用" valuePropName="checked">
                 <Switch />
               </Form.Item>
             </>
@@ -1127,18 +1127,18 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
               <Form.Item name="multi_shift_per_day" label="一天可多班次" valuePropName="checked">
                 <Switch />
               </Form.Item>
-              <Form.Item name="punch_method_ids" label="打卡方式"
-                extra="留空 = 使用全部打卡方案">
-                <Select mode="multiple" placeholder="留空为全部方案"
+              <Form.Item name="punch_method_ids" label="原打卡方案"
+                extra="保留分组关联的方案资料，实际打卡按公司打卡系统办理。">
+                <Select mode="multiple" placeholder="选择分组关联的方案资料"
                   options={punchMethods.map((p) => ({ value: p.id, label: p.name }))} />
               </Form.Item>
               <Form.Item name="timezone" label="排班所在地时区" extra="有夏令时的地区请选择城市。保存分组后，请到“员工排班时区”选员工和生效排班日。">
                 <GroupTimezoneSelect />
               </Form.Item>
-              <Form.Item name="photo_required" label="拍照打卡" valuePropName="checked">
+              <Form.Item name="photo_required" label="原方案要求拍照" valuePropName="checked">
                 <Switch />
               </Form.Item>
-              <Form.Item name="outside_policy" label="地点半径外打卡">
+              <Form.Item name="outside_policy" label="原方案半径外处理">
                 <Select options={[
                   { value: 'outing', label: '外勤打卡' },
                   { value: 'forbid', label: '禁止打卡' },
@@ -1149,11 +1149,10 @@ function AttendanceSettingsPageContent({ payrollPeriods, canReadAttendance, canC
                 {({ getFieldValue }) => (
                   getFieldValue('outside_policy') === 'outing' ? (
                     <>
-                      <Form.Item name="outside_photo" label="外勤需现场拍照" valuePropName="checked">
+                      <Form.Item name="outside_photo" label="原方案外勤拍照要求" valuePropName="checked">
                         <Switch />
                       </Form.Item>
-                      <Form.Item name="outside_face" label="外勤需人脸识别" valuePropName="checked"
-                        extra="现场拍照与人脸识别只能二选一">
+                      <Form.Item name="outside_face" label="原方案外勤人脸识别要求" valuePropName="checked">
                         <Switch />
                       </Form.Item>
                     </>

@@ -54,6 +54,50 @@ it.each(['工作日历','打卡方式','排班分组','补卡规则','考勤周�
  expect(screen.getAllByText(tab).length).toBeGreaterThan(0)
  expect(api.post).not.toHaveBeenCalled();expect(api.put).not.toHaveBeenCalled();expect(api.delete).not.toHaveBeenCalled()
 })
+
+it('打卡方式告诉只读考勤管理员由公司打卡系统核对及导入位置', async () => {
+ const get = vi.mocked(api.get)
+ const originalGet = get.getMockImplementation()!
+ get.mockImplementation(path => path === '/v1/attendance/settings/punch-methods'
+   ? Promise.resolve([] as never)
+   : originalGet(path))
+ render(page('settings', readonly))
+ fireEvent.click(await screen.findByRole('tab', { name: '打卡方式' }))
+ expect(await screen.findByText('考勤管理员在「考勤管理 → 考勤数据导入」上传公司已核对的打卡记录。')).toBeInTheDocument()
+ expect(screen.getByText(/定位、办公网络和拍照也由该系统按公司要求核对/)).toBeInTheDocument()
+ expect(screen.getByText('暂无打卡方案资料')).toBeInTheDocument()
+ expect(screen.queryByText(/自主签到可并行/)).not.toBeInTheDocument()
+ expect(screen.queryByRole('button', { name: '创建打卡方案资料' })).not.toBeInTheDocument()
+ expect(api.post).not.toHaveBeenCalled()
+})
+
+it('有权考勤管理员改原打卡方案名称时保留网络资料和原有选项', async () => {
+ const get = vi.mocked(api.get)
+ const originalGet = get.getMockImplementation()!
+ const wifiEntries = [{ name: '合成备用网', mac: '00:11:22:33:44:66' }]
+ get.mockImplementation(path => path === '/v1/attendance/settings/punch-methods'
+   ? Promise.resolve([{ id: 9, name: '原办公网络方案', kind: 'wifi', wifi_name: '合成办公网',
+       wifi_mac: '00:11:22:33:44:55', wifi_entries: wifiEntries, photo_required: true, is_default: true, enabled: false }] as never)
+   : originalGet(path))
+ vi.mocked(api.put).mockResolvedValue({ id: 9, message: '已保存' })
+ render(page('settings', writer))
+ fireEvent.click(await screen.findByRole('tab', { name: '打卡方式' }))
+ const old = await screen.findByRole('row', { name: /原办公网络方案/ })
+ expect(old).toHaveTextContent('办公网络核对资料')
+ expect(old).toHaveTextContent('停用')
+ fireEvent.click(within(old).getByRole('button', { name: '编辑' }))
+ const dialog = within(await screen.findByRole('dialog', { name: '编辑打卡方案资料' }))
+ expect(dialog.getByRole('textbox', { name: '原方案办公网络名称' })).toHaveValue('合成办公网')
+ expect(dialog.getByRole('switch', { name: '原方案要求拍照' })).toBeChecked()
+ expect(dialog.getByText('需要拍照时，由公司的打卡系统处理。')).toBeInTheDocument()
+ fireEvent.change(dialog.getByRole('textbox', { name: '方案名称' }), { target: { value: '改名后的办公网络方案' } })
+ fireEvent.click(dialog.getByRole('button', { name: /^保\s*存$/ }))
+ await waitFor(() => expect(api.put).toHaveBeenCalledWith('/v1/attendance/settings/punch-methods/9', expect.objectContaining({
+   name: '改名后的办公网络方案', kind: 'wifi', wifi_name: '合成办公网', wifi_mac: '00:11:22:33:44:55',
+   wifi_entries: wifiEntries, photo_required: true, is_default: true, enabled: false,
+ })), { timeout: 90000 })
+})
+
 it('排班合规显示具体修改期限，并在编辑时说明要填写的内容', async () => {
  const get = vi.mocked(api.get)
  const originalGet = get.getMockImplementation()!
@@ -160,12 +204,18 @@ it('公出按职位有明确名单，切换范围会清除旧部门编号',async
 })
 
 it('只改分组名称保留原附加职位和条件关系',async()=>{
- vi.mocked(api.get).mockResolvedValue([{...row,calendar_id:1,scope_type:'employee',scope_values:[1],position_ids:[22],scope_relation:'and'}])
+ vi.mocked(api.get).mockResolvedValue([{...row,calendar_id:1,scope_type:'employee',scope_values:[1],position_ids:[22],scope_relation:'and',
+   punch_method_ids:[1],photo_required:true,outside_policy:'outing',outside_photo:true,outside_face:false}])
  vi.mocked(api.put).mockResolvedValue({id:1,message:'已保存'})
  render(page('settings',writer));await screen.findByText('可读设置')
  fireEvent.click(screen.getByRole('tab',{name:'排班分组'}));fireEvent.click(screen.getByRole('button',{name:'编辑'}))
  const dialog=await screen.findByRole('dialog')
+ expect(within(dialog).getByText('保留分组关联的方案资料，实际打卡按公司打卡系统办理。')).toBeInTheDocument()
+ expect(within(dialog).queryByText('留空 = 使用全部打卡方案')).not.toBeInTheDocument()
  fireEvent.change(within(dialog).getByRole('textbox',{name:'分组名称'}),{target:{value:'改名后的分组'}})
  fireEvent.click(within(dialog).getByRole('button',{name:/^保\s*存$/}))
- await waitFor(()=>expect(api.put).toHaveBeenCalledWith('/v1/attendance/settings/groups/1',expect.objectContaining({name:'改名后的分组',scope_values:[1],position_ids:[22],scope_relation:'and'})),{timeout:90000})
+ await waitFor(()=>expect(api.put).toHaveBeenCalledWith('/v1/attendance/settings/groups/1',expect.objectContaining({
+   name:'改名后的分组',scope_values:[1],position_ids:[22],scope_relation:'and',
+   punch_method_ids:[1],photo_required:true,outside_policy:'outing',outside_photo:true,outside_face:false,
+ })),{timeout:90000})
 })
