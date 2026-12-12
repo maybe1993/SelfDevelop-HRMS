@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { Alert, Card, Form, Input, Modal, Select, Space } from 'antd'
+import { Alert, Card, Checkbox, Form, Input, Modal, Select, Space } from 'antd'
 import { ApiError, isWriteResultUnconfirmed } from '../api/client'
+import { PAYROLL_REOPEN, type PayrollReopenSickLeaveReview } from '../api/payroll-reopen'
 import { sickLeavePayApi, type DurationMode, type SickLeaveDraft, type SickLeaveReviewDay } from '../api/sick-leave-pay'
 import { useCurrentPage } from '../utils/use-current-page'
 import { useRoleAccess } from './RoleAccess'
@@ -48,30 +49,43 @@ function reviewFields(value: SickLeaveDraft): ReviewFields[] {
   })
 }
 
-export function SickLeavePayrollReview({ detailId, employee, draft, isDraft, close, saved, readAgain }: {
-  detailId: number
+type Props = {
   employee: string
   draft: SickLeaveDraft
-  isDraft: boolean
   close: () => void
+} & ({
+  mode?: 'ordinary'
+  detailId: number
+  isDraft: boolean
   saved: () => void
   readAgain: () => void
-}) {
+} | {
+  mode: 'reopen'
+  confirmReview: (review: PayrollReopenSickLeaveReview) => void
+})
+
+export function SickLeavePayrollReview(props: Props) {
+  const { employee, draft, close } = props
+  const reopen = props.mode === 'reopen'
+  const noDays = reopen && draft.days.length === 0
+  const readAgain = props.mode === 'reopen' ? close : props.readAgain
   const access = useRoleAccess()
   const alive = useCurrentPage()
   const [form] = Form.useForm<{ days: ReviewFields[] }>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [needsRead, setNeedsRead] = useState(false)
+  const [confirmedNoDays, setConfirmedNoDays] = useState(false)
   const sending = useRef(false)
   const visible = access.can('payroll:read') && access.canView('payroll:view_amount', 'payroll')
-  const mayEdit = visible && isDraft && access.can(SICK_LEAVE_ASSESS)
-  const ready = draft.can_review !== false && draft.quote_ref.trim() !== '' && draft.days.length > 0
+  const mayEdit = visible && access.can(SICK_LEAVE_ASSESS)
+    && (props.mode === 'reopen' ? access.can(PAYROLL_REOPEN) && access.can('payroll:calculate') : props.isDraft)
+  const ready = draft.can_review !== false && draft.quote_ref.trim() !== '' && (reopen || draft.days.length > 0)
     && draft.days.every(day => day.duration_mode !== null && day.attendance_ref.trim() !== '')
   const income = draft.items.filter(item => item.type === 'income')
 
-  async function submit({ days }: { days: ReviewFields[] }) {
-    if (!alive() || !mayEdit || !ready || needsRead || sending.current) return
+  async function submit({ days = [] }: { days: ReviewFields[] }) {
+    if (!alive() || !mayEdit || !ready || needsRead || sending.current || (noDays && !confirmedNoDays)) return
     setError('')
     const payload: SickLeaveReviewDay[] = []
     for (const [index, day] of draft.days.entries()) {
@@ -90,13 +104,17 @@ export function SickLeavePayrollReview({ detailId, employee, draft, isDraft, clo
         item_codes: itemCodes,
       })
     }
+    if (props.mode === 'reopen') {
+      props.confirmReview({ quote_ref: draft.quote_ref, days: payload, confirm_no_days: noDays && confirmedNoDays })
+      return
+    }
     sending.current = true
     setBusy(true)
     try {
-      await sickLeavePayApi.savePayrollReview(detailId, {
+      await sickLeavePayApi.savePayrollReview(props.detailId, {
         quote_ref: draft.quote_ref, expected_version_id: draft.review?.id ?? null, days: payload,
       })
-      if (alive()) saved()
+      if (alive()) props.saved()
     } catch (e) {
       if (!alive()) return
       const unconfirmed = !(e instanceof ApiError) || isWriteResultUnconfirmed(e)
@@ -111,18 +129,24 @@ export function SickLeavePayrollReview({ detailId, employee, draft, isDraft, clo
     }
   }
 
-  if (!visible) return null
-  return <Modal title={`${employee}的病假工资`} open width={720} onCancel={() => { if (!sending.current) (needsRead ? readAgain : close)() }}
-    onOk={() => needsRead ? readAgain() : form.submit()} okText={needsRead ? '重新读取工资明细' : '保存病假核对'}
+  if (!visible || (reopen && !mayEdit)) return null
+  return <Modal title={reopen ? '核对本次病假' : `${employee}的病假工资`} open width={720}
+    onCancel={() => { if (!sending.current) (needsRead ? readAgain : close)() }}
+    onOk={() => needsRead ? readAgain() : form.submit()}
+    okText={needsRead ? '重新读取工资明细' : reopen ? '确认并试算' : '保存病假核对'}
     footer={mayEdit && ready ? undefined : null} confirmLoading={busy}
+    okButtonProps={{ disabled: noDays && !confirmedNoDays }}
     cancelButtonProps={{ disabled: busy }} closable={!busy} keyboard={!busy} maskClosable={!busy}>
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Alert type={draft.status === 'pending' ? 'warning' : 'info'} showIcon message={sickLeaveStatus(draft)}
         description={draft.reason || undefined} />
-      {mayEdit && <p>地区规则和员工工龄、基数在“薪资档案”中维护。保存核对后请回到算薪页，用原方案、月份和人员重新试算。</p>}
+      {mayEdit && !reopen && <p>地区规则和员工工龄、基数在“薪资档案”中维护。保存核对后请回到算薪页，用原方案、月份和人员重新试算。</p>}
+      {mayEdit && reopen && <p>{employee}。请核对本次病假，确认后按这里填写的依据试算新版工资。</p>}
       {draft.result && <p>病假工资应付 {draft.result.target_pay} 元，原工资已计入 {draft.result.already_paid} 元，本次差额 {draft.result.adjustment} 元。</p>}
       {mayEdit && !ready && <Alert type="warning" showIcon message="本次考勤或地区规则依据还不完整。请核对相关设置后重新试算，再回来填写。" />}
       {error && <Alert type="error" showIcon message={error} />}
+      {noDays && ready && <Checkbox checked={confirmedNoDays}
+        onChange={event => setConfirmedNoDays(event.target.checked)}>确认原病假本次无须计入</Checkbox>}
       <Form form={form} layout="vertical" initialValues={{ days: reviewFields(draft) }} onFinish={values => void submit(values)}
         disabled={busy || needsRead}>
         {draft.days.map((day, index) => {
