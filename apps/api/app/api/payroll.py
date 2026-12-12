@@ -21,7 +21,7 @@ from hashlib import sha256
 from typing import Annotated, Literal
 from app.core.employment_dates import employment_day
 from app.services.payroll_employment import (
-    attendance_rows as payroll_attendance_rows, employment_context, ensure_payroll_sources,
+    pay_period_rows, employment_context, ensure_payroll_sources,
     explicit_pay_end, last_pay_day, period_fields,
 )
 from app.services.payroll_attendance_periods import attendance_windows, statement_dates
@@ -945,7 +945,12 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
     for row in attendance_rows:
         att_map[row.employee_id].append(row)
     for employee in employees:
-        att_map[employee.id] = payroll_attendance_rows(employee, att_map[employee.id])
+        window = windows[employee.id]
+        try:
+            att_map[employee.id] = await pay_period_rows(db, employee, att_map[employee.id], window.start, window.end)
+        except ValueError as exc:
+            from app.api.auth import ApiError
+            raise ApiError('PAYROLL_TERM_REVIEW_REQUIRED', str(exc), 409) from None
 
     # 先校验全员考勤齐全，再写任何草稿——
     # 避免"算了一半才发现有人缺考勤"的半成品状态。

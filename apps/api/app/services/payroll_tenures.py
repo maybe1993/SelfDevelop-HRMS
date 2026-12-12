@@ -83,6 +83,9 @@ async def payroll_salary_basis(db, employee, profiles, rows, start, end, *, day_
     by_date = {r.work_date: r for r in rows if start <= r.work_date <= end}
     counted = set()
     segments, choices, overtime, plans, summary, dates = [], [], [], [], [], []
+    # 各任期各自结算到分，再按加班类别合计。分段明细之和必须等于工资项目。
+    from app.services.payroll_overtime_compensation import SCENES
+    by_scene = {kind: Decimal(0) for kind in SCENES}
     standard = Decimal(day_count_basis['days']) if day_count_basis else STANDARD_WORKDAYS
     fields = dict(standard_workdays=standard, daily_work_hours=DAILY_WORK_HOURS)
     for person, hire, following in terms:
@@ -103,6 +106,8 @@ async def payroll_salary_basis(db, employee, profiles, rows, start, end, *, day_
         basis, plan = _monthly_plan(person, available, selected, start, end, day_count_basis, pay_month)
         base, reduction = payment_parts(fields, plan)
         calc = apply_segments(fields, basis, explicit_period=True)
+        for kind in by_scene:
+            by_scene[kind] += calc[kind + '_ot_pay']
         summary.append(dict(start=str(first), end=basis['through'],
             workdays=sum(r['workdays'] for r in basis['segments']), gross_base=str(q2(base)),
             attendance_reduction=str(q2(reduction)), overtime_pay=str(calc['total_ot_pay'])))
@@ -118,6 +123,7 @@ async def payroll_salary_basis(db, employee, profiles, rows, start, end, *, day_
                   employment_terms=summary, employment_dates=dates,
                   day_salary_proration=dict(policy=POLICY, mode='multiple_terms', terms=plans,
                       days=[d for plan in plans for d in plan['days']]))
+    result['employment_overtime'] = {kind: str(value) for kind, value in by_scene.items()}
     if day_count_basis:
         result['day_count_basis'] = day_count_basis
     if choices:

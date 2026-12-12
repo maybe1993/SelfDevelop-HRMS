@@ -1,6 +1,7 @@
 """排班日数加权月薪、加班发生日基数及锁定工资；仅在服务器隔离库执行。"""
 from datetime import date
 from decimal import Decimal
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
@@ -12,6 +13,8 @@ from app.models.attendance import AttendanceChange, AttendanceShift, DailyAttend
 from app.models.hr import LifecycleEvent
 from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, PayslipIssue, SalaryItem, TaxLedger
 from app.models.system import Role, RolePermission, User, UserRole
+from app.services import salary_contract_basis
+from app.services.payroll_rate_segments import disputed_basis
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
 from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
@@ -55,6 +58,12 @@ async def wage(s):
 
 async def lock(s):
     return await s.a.post(f'{ROOT}/payroll/tasks/{s.tids[0]}/lock', json={})
+
+
+async def independently_read_wage(s, detail_id):
+    response = await s.b.get(f'{ROOT}/payroll/details/{detail_id}')
+    assert response.status_code == 200, response.text
+    return response.json()
 
 
 async def statement(s):
@@ -230,8 +239,10 @@ async def test_two_hires_one_slip_independent_salary_once_per_month(rates_case, 
         returned = await s.a.post(path, json=dict(action='rehire', effective_date=str(day(16)), reason='同月返聘'))
         assert returned.status_code == 200, returned.text
         before = await statement(s)
+        before_read = await independently_read_wage(s, before['detail']['id'])
         refused = await wage(s)
         assert refused.status_code == 409 and '返聘日' in refused.text
+        assert await independently_read_wage(s, before['detail']['id']) == before_read
         assert await statement(s) == before
         await save_salary(s, 16, '17400')
         trial = await wage(s)
@@ -266,6 +277,106 @@ async def test_two_hires_one_slip_independent_salary_once_per_month(rates_case, 
             await db.execute(update(User).where(User.id == s.uid, User.employee_id == s.eid).values(employee_id=None))
             await db.execute(delete(PayslipIssue).where(PayslipIssue.employee_id == s.eid))
             await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('resigns_again', [False, True], ids=['active-after-rehire', 'resigns-again'])
+async def test_rehire_rounds_workday_overtime_for_each_paid_term(rates_case, resigns_again):
+    s = rates_case
+    path = f'{ROOT}/hr/employees/{s.eid}/lifecycle'
+    records_path = f'{ROOT}/attendance/records'
+    old_term_dates = {'employee_id': s.eid, 'start_date': str(day(1)), 'end_date': str(day(15))}
+    await save_salary(s, 1, '8702')
+    async with s.factory.begin() as db:
+        db.add(LifecycleEvent(employee_id=s.eid, action='hire', status_after='active', effective_date=day(1)))
+    try:
+        old = await s.b.get(records_path, params=old_term_dates)
+        assert old.status_code == 200, old.text
+        assert old.json()['total'] == 15
+        assert {row['work_date']: row['workday_ot_minutes'] for row in old.json()['items']
+                if row['workday_ot_minutes']} == {str(day(2)): 60}
+        departed = await s.a.post(path, json={
+            'action': 'resign', 'effective_date': str(day(15)), 'last_pay_date': str(day(15)),
+            'reason': '原任期结束',
+        })
+        assert departed.status_code == 200, departed.text
+        returned = await s.a.post(path, json={
+            'action': 'rehire', 'effective_date': str(day(16)), 'reason': '同月返聘',
+        })
+        assert returned.status_code == 200, returned.text
+        await save_salary(s, 16, '8702')
+        if resigns_again:
+            departed = await s.a.post(path, json={
+                'action': 'resign', 'effective_date': str(day(25)), 'last_pay_date': str(day(30)),
+                'reason': '新任期结束，计薪至月底',
+            })
+            assert departed.status_code == 200 and departed.json()['status_after'] == 'left', departed.text
+            # 夹具原先为26日至30日生成了空的休息日报。移除这些无在岗日期的测试资料。
+            async with s.factory.begin() as db:
+                await db.execute(delete(DailyAttendance).where(
+                    DailyAttendance.employee_id == s.eid, DailyAttendance.work_date >= day(26),
+                    DailyAttendance.shift_id == s.rest))
+                await db.execute(delete(ShiftSchedule).where(
+                    ShiftSchedule.employee_id == s.eid, ShiftSchedule.work_date >= day(26),
+                    ShiftSchedule.shift_id == s.rest))
+            tail = await s.b.get(records_path, params={
+                'employee_id': s.eid, 'start_date': str(day(26)), 'end_date': str(day(30)),
+            })
+            assert tail.status_code == 200 and tail.json()['total'] == 0, tail.text
+
+        trial = await wage(s)
+        assert trial.status_code == 200, trial.text
+        draft = await verify_pay(s, '8702', '150.04')
+        basis = draft['detail']['salary_rate_basis']
+        terms = basis['employment_terms']
+        assert [(term['start'], term['end'], term['gross_base'], term['overtime_pay']) for term in terms] == [
+            (str(day(1)), str(day(15)), '4351.00', '75.02'),
+            (str(day(16)), str(day(30)), '4351.00', '75.02'),
+        ]
+        assert [(row['day'], row['effective_minutes']) for row in basis['overtime_days']] == [
+            (str(day(2)), 60), (str(day(16)), 60),
+        ]
+        if resigns_again:
+            [first, second] = basis['employment_dates']
+            assert (first['last_work_date'], second['last_work_date'], second['last_pay_date']) == (
+                str(day(15)), str(day(25)), str(day(30)),
+            )
+            assert second['continuation_days'] == 5
+        locked = await lock(s)
+        assert locked.status_code == 200, locked.text
+        posted = await verify_pay(s, '8702', '150.04')
+        assert posted['detail']['salary_rate_basis'] == basis and posted['detail']['status'] == 'locked'
+        readback = await independently_read_wage(s, posted['detail']['id'])
+        assert readback['salary_rate_explanation']['employment_terms'] == terms
+        current = await s.b.get(records_path, params=old_term_dates)
+        assert current.status_code == 200, current.text
+        assert current.json() == old.json()
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
+
+
+@pytest.mark.asyncio
+async def test_contract_dispute_included_for_paid_term_without_scheduled_work(monkeypatch):
+    db = object()
+    old_id, new_id = 41, 42
+    lookup = AsyncMock(side_effect=lambda _db, _employee, ids: {old_id}.intersection(ids))
+    monkeypatch.setattr(salary_contract_basis, 'disputed_profile_ids', lookup)
+    standard = {'monthly': '8702.00', 'annual': None, 'workday_ot': 0, 'restday_ot': 0, 'holiday_ot': 0}
+    basis = {
+        'employment_terms': [
+            {'start': str(day(1)), 'end': str(day(15)), 'workdays': 0, 'gross_base': '4351.00'},
+            {'start': str(day(16)), 'end': str(day(30)), 'workdays': 3, 'gross_base': '4351.00'},
+        ],
+        'segments': [
+            {**standard, 'start': str(day(1)), 'profile_id': old_id, 'workdays': 0},
+            {**standard, 'start': str(day(16)), 'profile_id': new_id, 'workdays': 3},
+        ],
+    }
+    assert await disputed_basis(db, 101, basis)
+    lookup.assert_awaited_once()
+    checked_db, employee_id, profile_ids = lookup.await_args.args
+    assert checked_db is db and employee_id == 101 and set(profile_ids) == {old_id, new_id}
 
 
 @pytest_asyncio.fixture
@@ -355,9 +466,11 @@ async def test_same_department_rehire_piecework_is_reviewed_by_term_and_paid_in_
         })
         assert rehired.status_code == 200, rehired.text
         await save_salary(s, 16, '17400')
+        before_read = await independently_read_wage(s, before['detail']['id'])
         refused = await writer.post(f'{ROOT}/payroll/calculate', json=trial_input)
         assert refused.status_code == 409, refused.text
         assert refused.json()['code'] == 'PAYROLL_PIECEWORK_REVIEW_REQUIRED'
+        assert await independently_read_wage(s, before['detail']['id']) == before_read
         assert await statement(s) == before
 
         first = input_row(project, '3', department_id=s.did, price_id=price['id'], work_term=str(day(1)))
@@ -379,8 +492,10 @@ async def test_same_department_rehire_piecework_is_reviewed_by_term_and_paid_in_
         assert self_review.status_code == 409, self_review.text
         assert '不能审核自己' in self_review.json()['message']
         assert await piecework_detail(s, version_id, client=reviewer) == pending
+        before_read = await independently_read_wage(s, before['detail']['id'])
         refused = await writer.post(f'{ROOT}/payroll/calculate', json=trial_input)
         assert refused.status_code == 409 and '尚未审核' in refused.json()['message']
+        assert await independently_read_wage(s, before['detail']['id']) == before_read
         assert await statement(s) == before
 
         reviewed = await approve(s, version_id, client=reviewer)

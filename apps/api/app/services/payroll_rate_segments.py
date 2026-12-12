@@ -200,7 +200,8 @@ def apply_segments(fields, basis, *, explicit_period=False, attendance_restorati
                 total += rates[entry['profile_id']] * difference
         if len(actual_rates.get(kind, set())) == 1:
             result[kind+'_ot_rate'] = next(iter(actual_rates[kind]))
-        result[kind+'_ot_pay'] = q2(total / 60)
+        result[kind+'_ot_pay'] = (Decimal(basis['employment_overtime'][kind])
+                                  if 'employment_overtime' in basis else q2(total / 60))
     result['total_ot_pay'] = sum(result[k+'_ot_pay'] for k in ('workday','restday','holiday'))
     return result
 
@@ -279,7 +280,7 @@ async def disputed_basis(db, employee_id, basis):
         return False
     from app.services.salary_contract_basis import disputed_profile_ids
     segments = basis['segments']
-    used = [s['profile_id'] for s in segments if len(segments) == 1 or s['workdays'] or
+    used = [s['profile_id'] for s in segments if basis.get('employment_terms') or len(segments) == 1 or s['workdays'] or
             s['workday_ot'] or s['restday_ot'] or s['holiday_ot'] or (not s['monthly'] and s['annual'])]
     return bool(await disputed_profile_ids(db, employee_id, used))
 
@@ -294,7 +295,9 @@ async def rate_status(db, detail, start, end, *, scheme=None, calendar_cache=Non
         DailyAttendance.work_date.between(start,end)))).all()
     saved = detail.salary_rate_basis if isinstance(detail.salary_rate_basis, dict) else {}
     try:
-        await check_records(db, attendance_rows(employee, rows))
+        from app.services.payroll_employment import pay_period_rows
+        rows = await pay_period_rows(db, employee, rows, start, end)
+        await check_records(db, rows)
         day_count_basis = await resolve_day_count(
             db, scheme=scheme, employee=employee, start=start, end=end, calendar_cache=calendar_cache,
         )
