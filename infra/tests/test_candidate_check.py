@@ -94,10 +94,14 @@ def prepare_gate(source_case):
         candidate.write_json(report, {**json.loads(report.read_text()), **fields})
     artifact = state / 'candidate-attempt/web-artifacts.json'
     artifact.parent.mkdir()
+    api_log = artifact.with_name('api-full.log')
+    api_log.write_text('运行模式：development\n2 passed, 1 warning in 3.12s\n'
+                       '运行模式：production\n2 passed, 25 warnings in 10269.56s (2:51:09)\n')
     candidate.write_json(artifact, {'runtime_image': images['web'], 'tested_builder': images['tested_web_builder'],
         'files': {'index.html': '5' * 64, 'main.js': '6' * 64}})
     record = {'status': 'PASS', 'temporary_resources_cleaned': True, 'images': images,
               'source_manifest_sha256': sha,
+              'log_sha256': {api_log.name: candidate.digest(api_log)},
               'web_artifact_manifest_sha256': candidate.digest(artifact),
               'report_sha256': {name: candidate.digest(state / name) for name in candidate.REPORTS}}
     candidate.write_json(state / 'candidate-run.json', record)
@@ -305,4 +309,38 @@ def test_even_matching_digests_require_complete_results(source_case, kind, key, 
     record['report_sha256'][path.name] = candidate.digest(path)
     candidate.write_json(state / 'candidate-run.json', record)
     with pytest.raises(candidate.CheckError):
+        candidate.verify_release(state, images['api'], images['web'])
+
+
+@pytest.mark.parametrize('second', ['0 passed in 1s', '2 failed, 3 passed in 1s', '3 passed in 2.3s\n3 passed in 2.3s', ''])
+def test_incomplete_api_log_cannot_supply_totals(tmp_path, second):
+    log = tmp_path / 'api-full.log'
+    log.write_text('运行模式：development\n3 passed in 2.3s\n运行模式：production\n' + second)
+    with pytest.raises(candidate.CheckError, match='两组检查结果'):
+        candidate.completed_api_checks(log)
+
+
+@pytest.mark.parametrize('missing', ['builder', 'count', 'log'])
+def test_matching_final_reports_still_need_builder_and_correct_totals(source_case, missing):
+    state, images, record = prepare_gate(source_case)
+    if missing == 'builder':
+        del images['tested_web_builder']
+        web = state / 'web-tests.json'
+        report = json.loads(web.read_text())
+        del report['tested_builder_image']
+        candidate.write_json(web, report)
+        record['report_sha256'][web.name] = candidate.digest(web)
+        path = state / 'candidate-attempt/web-artifacts.json'
+        artifact = json.loads(path.read_text())
+        del artifact['tested_builder']
+        candidate.write_json(path, artifact)
+        record['web_artifact_manifest_sha256'] = candidate.digest(path)
+    elif missing == 'count':
+        api = state / 'api-tests.json'
+        candidate.write_json(api, dict(json.loads(api.read_text()), tests_each_mode=[2, 1]))
+        record['report_sha256'][api.name] = candidate.digest(api)
+    else:
+        (state / 'candidate-attempt/api-full.log').write_text('missing')
+    candidate.write_json(state / 'candidate-run.json', record)
+    with pytest.raises(candidate.CheckError, match='产物清单|通过数量|检查日志'):
         candidate.verify_release(state, images['api'], images['web'])
