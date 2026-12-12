@@ -1,0 +1,105 @@
+{
+  "scope": "分版核对。旧版返聘算例只用来找出问题。",
+  "punctuality": {
+    "revision": "a3e0327b8818653fe41cd4b9a4fd1682cc9b3257",
+    "job": "review-grace-a3e0327b-api-r1",
+    "source_manifest_sha256": "30aecdd316559b3bd57412b897b87691fc71ff225e546fc97c4ca3f95cf407ac",
+    "runner_exit": 0,
+    "source_files": 1240,
+    "not_full_regression": true,
+    "audit_sha256": "5a0609a740e1bf0fe71b8fc6f6b69f112c13e9455cd849c0a6dfddd378e38778",
+    "files_checked": 472,
+    "api_targeted_exit": 0,
+    "log_sha256": "dc0e5c6444fe06acb9de8c61aa0501bcf4cfa67c13f392b4ceebbbe73af6819f",
+    "report_sha256": "5945d4eb18e4c02898d58baef2c5c3d728a296ebf556664dbf5319289c23dab1",
+    "status": "PASS",
+    "image": "sha256:7c5b148f3ad146f1305418294d06bc8b708bfc9fe34c935727a855f0db5ff274",
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      11,
+      11
+    ],
+    "files": [
+      "test_payroll_month_attendance_review.py",
+      "test_attendance_period_review.py",
+      "test_punch_tolerance_payroll_amount.py",
+      "test_punch_tolerance_effective_hints.py",
+      "test_punch_tolerance_shared_public_lock.py",
+      "test_attendance_period_review_expired_role_handoff.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "role_observations": null,
+    "server_source_reread": true
+  },
+  "former_behavior": {
+    "revision": "4ee17d90dc2db255d3f3403febfb1bac67edbe89",
+    "job": "review-rehire-4ee17d90-api-r1",
+    "source_manifest_sha256": "d4bb3e857ce4880f1bf60b6c4d7184a978401bd10c59990767d99ff24245a92d",
+    "runner_exit": 0,
+    "source_files": 1240,
+    "not_full_regression": true,
+    "audit_sha256": "4cbde02e27b4233298984e69ac9b9298608d1edba9413bba102895e81146fd4e",
+    "files_checked": 472,
+    "api_targeted_exit": 0,
+    "log_sha256": "8dddcec00343d4868b404715c71a806319b406fa61e29e979b725b8fdb435028",
+    "report_sha256": "33d081f9fc7b89fa4950e6cc16f4ba4e54366bdd6f91cad393cf2c8152f1ed22",
+    "status": "PASS",
+    "image": "sha256:23cafed18343b521bbe5d2588fe8fc078dc97b832d63aae525cf8b53659abd11",
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      17,
+      17
+    ],
+    "files": [
+      "test_payroll_reopen_annual.py",
+      "test_annual_balances_api.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "role_observations": null,
+    "server_source_reread": true
+  },
+  "web": {
+    "revision": "d829cd8c",
+    "job": "review-grace-d829cd8c-web-r1",
+    "web_build_exit": 0,
+    "web_specific_exit": 1,
+    "log_sha256": "cf367f335f42033411211a4d98200f000844a044ef0068a55db92d126f0a8986",
+    "passed": 140,
+    "failed": 3,
+    "unresolved_at_this_revision": [
+      "shift-import-permission",
+      "payroll-taxable-item",
+      "payroll-month-attendance-review"
+    ]
+  },
+  "earlier_full_api": {
+    "revision": "46cd9d3c",
+    "job": "combined-46cd9d3c-r1",
+    "status": "PASS",
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      4731,
+      4731
+    ],
+    "warnings_each_mode": [
+      25,
+      25
+    ],
+    "source_manifest_sha256": "027b9b4720274ca0c86f882c2af52404b557e95322773c0e682ad8f8a0a6b7c5",
+    "report_sha256": "e6488c27007d931857ded0fb54424d0dee75cf72209cf65755f1674dfb88b3e3",
+    "temporary_resources_cleaned": true
+  }
+}
