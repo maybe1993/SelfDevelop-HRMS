@@ -146,7 +146,7 @@ export const api = {
   delete: <T>(path: string) => request<T>('DELETE', path),
   // 文件只走相同会话和错误处理；multipart边界由浏览器填写。
   upload: <T>(path: string, formData: FormData) => request<T>('POST', path, undefined, { formData }),
-  postDownload: (path: string) => request<DownloadResponse>('POST', path, undefined, { download: true }),
+  postDownload: (path: string, body?: unknown) => request<DownloadResponse>('POST', path, body, { download: true }),
   download: (path: string) => request<DownloadResponse>('GET', path, undefined, { download: true }),
 }
 

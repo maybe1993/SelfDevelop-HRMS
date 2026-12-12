@@ -1,5 +1,6 @@
 import { SupplementalCoveragePanel } from '../components/SupplementalCoveragePanel'
 import { MonthlyInsuranceChanges } from '../components/MonthlyInsuranceChanges'
+import { DeclarationExportButton } from '../components/DeclarationExport'
 import { useCurrentPage } from '../utils/use-current-page'
 import { loadStaffOptions, type StaffOption } from '../utils/staff-options'
 import { canViewField } from '../utils/role-access'
@@ -396,6 +397,7 @@ function InsuranceContent({ amountsVisible }: { amountsVisible: boolean }) {
         {amountsVisible && <RoleButton icon={<PlusOutlined />} onClick={() => setEnrollModal(true)}>
           员工参保
         </RoleButton>}
+        <DeclarationExportButton kind="insurance" period={period} />
         <RoleButton permission="insurance:read" icon={<ReloadOutlined />} onClick={load} />
       </Space>
 
