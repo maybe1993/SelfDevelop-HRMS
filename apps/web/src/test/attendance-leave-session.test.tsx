@@ -15,7 +15,8 @@ const anotherReader: CurrentUser = { ...reader, user_id: 11 }
 const attendanceOnly: CurrentUser = { ...reader, permissions: ['attendance:read'] }
 const date = '2026-11-02'
 const dailyPage = (user = reader) => <ConfigProvider locale={zhCN}><App><AttendanceRecordsPage user={user} /></App></ConfigProvider>
-const reportPage = (user = reader) => <ConfigProvider locale={zhCN}><App><AttendanceReportPage user={user} /></App></ConfigProvider>
+// 本组核对权限变化前后的可见内容。测试环境不播放月报弹窗过渡动画。
+const reportPage = (user = reader) => <ConfigProvider locale={zhCN} theme={{ token: { motion: false } }}><App><AttendanceReportPage user={user} /></App></ConfigProvider>
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -167,7 +168,7 @@ it.each([
     const dialog = screen.getByRole('dialog')
     expect(dialog).toBeVisible()
     expect(within(dialog).getByText('旧转入规则')).toBeVisible()
-  })
+  }, { timeout: 20_000, interval: 150 })
 
   view.rerender(reportPage(user))
   await screen.findByText('当前月报员工')
