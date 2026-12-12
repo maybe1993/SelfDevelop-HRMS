@@ -136,8 +136,22 @@ def _checked_relocks(groups, current_id, locks):
                     or detail['period'] != first['period'] or detail['period'] != task['period']
                     or detail['revision_no'] != number):
                 return None
-            if detail['annual_payroll_basis'] is not None or group['adoptions']:
-                # 年度采用和收退的重开仍须分别核对，保留原采用并阻止再次归入期初。
+            annual = detail['annual_payroll_basis']
+            if (annual is not None) != (first['annual_payroll_basis'] is not None):
+                return None
+            if annual is not None:
+                check_basis(annual)
+                if (annual['employee_id'] != detail['employee_id'] or annual['period'] != detail['period']
+                        or any(Decimal(annual['sources']['result'][field]) != Decimal(detail[field])
+                               for field in ('gross_pay', 'tax', 'net_pay', 'si_employee', 'hf_employee', 'taxable_income'))):
+                    return None
+                if number == 1:
+                    origin, = group['adoptions'].values()
+                    if not _adoption(origin, detail, task)['snapshot_matches']:
+                        return None
+                elif group['adoptions']:
+                    return None
+            elif group['adoptions']:
                 return None
             if number == 1:
                 continue
@@ -152,6 +166,14 @@ def _checked_relocks(groups, current_id, locks):
                     or snapshot['policy'] != 'payroll-reopen-trial-v1' or snapshot['revision_id'] != revision.id
                     or snapshot['task_id'] != task['id'] or snapshot['scheme_id'] != task['scheme_id']):
                 return None
+            if annual is not None:
+                from app.services.payroll_reopen_annual import retained
+                if (snapshot['calculation']['annual_basis'] != annual
+                        or annual['sources']['reopened_from'] != previous['annual_payroll_basis']['digest']
+                        or annual['sources']['context']['reopen_anchor'] != origin['id']
+                        or annual['previous'] != first['annual_payroll_basis']['previous']
+                        or retained(annual) != retained(first['annual_payroll_basis'])):
+                    return None
             summary = snapshot['summary']
             if (summary['original_detail_id'] != previous['id'] or summary['employee_id'] != detail['employee_id']
                     or summary['period'] != detail['period'] or snapshot['draft_tax_snapshot'] != detail['tax_snapshot']
@@ -279,7 +301,11 @@ async def read_native_opening_wages(db, employee_id, year, through_period):
         adoptions = [_adoption(row, detail, task or {}) for row in group['adoptions'].values()]
         if any(not row['snapshot_matches'] for row in adoptions):
             issues.append(_issue('ANNUAL_ADOPTION_MISMATCH', '原年度采用与本份工资无法完整对应，请核对原记录'))
-        if detail['annual_payroll_basis'] is not None and not adoptions:
+        # 修订沿用第一份工资的年度登记，不能再造一笔登记或列为可选期初。
+        prior_annual_id = None
+        if relock is not None and detail['annual_payroll_basis'] is not None:
+            prior_annual_id = detail['annual_payroll_basis']['sources']['context']['reopen_anchor']
+        if detail['annual_payroll_basis'] is not None and not adoptions and prior_annual_id is None:
             issues.append(_issue('ANNUAL_ADOPTION_MISSING', '原工资有年度依据却没有对应采用记录，不自动补写或按旧工资采用'))
         tax_values = {key: detail[key] for key in ('tax', 'si_employee', 'hf_employee', 'taxable_income', 'tax_snapshot')}
         if not isinstance(detail['tax_snapshot'], dict) or not detail['tax_snapshot']:
@@ -294,7 +320,7 @@ async def read_native_opening_wages(db, employee_id, year, through_period):
         if calculation_ref is not None:
             raw['relock_calculation_ref'] = calculation_ref
         candidates = [row for row in items if row['classification'] == 'annual_candidate']
-        blocked = bool(issues or adoptions or replaced_by is not None)
+        blocked = bool(issues or adoptions or replaced_by is not None or prior_annual_id is not None)
         wages.append(dict(detail_id=detail['id'], task_id=detail['task_id'], employee_id=employee_id,
             period=detail['period'], original_identity=dict(system='hrms-native',
                 employee_key=f'employee:{employee_id}', wage_key=f'payroll-detail:{detail["id"]}'),
@@ -309,6 +335,9 @@ async def read_native_opening_wages(db, employee_id, year, through_period):
             can_confirm_no_annual_income=not blocked and not candidates and not any(
                 row['classification'] == 'original_detail_required' for row in items),
             message='已有年度采用，不重复归入旧期初' if adoptions else '请逐项核对收入，确认有没有年度款。'))
+        if prior_annual_id is not None:
+            wages[-1].update(prior_annual_id=prior_annual_id,
+                message='这份新工资已沿用原单的年度登记，接续旧工资时不用再计入。')
         if replaced_by is not None:
             wages[-1].update(replaced_by=replaced_by, message=f'此版本作为历史原件保留，当前使用工资单 {replaced_by} 核对')
     value = dict(policy=POLICY, employee_id=employee_id, year=year, through_period=through_period,

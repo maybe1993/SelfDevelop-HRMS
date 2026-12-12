@@ -40,7 +40,7 @@ ISSUE_MESSAGES = {
 
 
 def _wage_message(wage):
-    if wage.get('replaced_by') is not None:
+    if wage.get('replaced_by') is not None or wage.get('prior_annual_id') is not None:
         return wage['message']
     if wage['annual_adoptions']:
         return '这份工资关联了年度核算记录，请先核对，接续时不要重复计算。'

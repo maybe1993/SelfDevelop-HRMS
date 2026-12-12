@@ -1,6 +1,6 @@
 import { App, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError, type CurrentUser } from '../api/client'
 import PayrollPage from '../pages/PayrollPage'
@@ -69,7 +69,7 @@ async function openAdjustment(table: ReturnType<typeof within>, employee = emplo
   const header = await screen.findByText(title, { selector: '.ant-modal-title' })
   const current = header.closest<HTMLElement>('[role="dialog"]')
   if (!current) throw new Error('缺少对应员工的工资调整窗口。')
-  expect(current).toBeVisible()
+  await waitFor(() => expect(current).toBeVisible())
   return within(current)
 }
 
