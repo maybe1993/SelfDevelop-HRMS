@@ -202,3 +202,170 @@ async def test_second_reopen_does_not_forget_zero_sick_pay(sick_reopen_case, mis
     assert after['current'] == [(third_id,)]
     assert after['ledger'][0].cumulative_income == 100015
     assert after['original_reviews'] == before['original_reviews']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('decisions,final_net,net_change', [
+    pytest.param(('carry', 'carry'), '92496.00', '-11.25', id='carry-both'),
+    pytest.param(('included', 'included'), '92482.25', '-25.00', id='include-both'),
+    pytest.param(('included', 'carry'), '92481.00', '-26.25', id='include-supplement'),
+])
+async def test_corrected_sick_leave_combines_with_original_adjustment_choices(
+    sick_reopen_case, decisions, final_net, net_change,
+):
+    from types import SimpleNamespace
+
+    from sqlalchemy import delete
+
+    from app.models.payroll import PayrollAdjustment
+    from app.models.payroll_reopen_trial import PayrollReopenTrial
+    from app.services.payroll_tax_settlement import digest
+    from tests.sick_reopen_fixture import REOPEN_GRANTS
+    from tests.test_payroll_reopen_adjustments import (
+        ROOT, adjust, choices, ok, rows_with_amounts, snapshot as adjustment_snapshot,
+    )
+
+    case = sick_reopen_case
+    sample, original = case.sample, case.original
+    grants = [*REOPEN_GRANTS, 'payroll:adjust']
+    expected_final, expected_change = Decimal(final_net), Decimal(net_change)
+    expected_base_net, expected_tax = Decimal('92482.25'), Decimal('6920.25')
+    original_url = f'{ROOT}/details/{original.id}'
+    detail_ids = select(PayrollDetail.id).where(
+        PayrollDetail.task_id == original.task_id, PayrollDetail.employee_id == sample.eid,
+    )
+    case.specialist = await role_login(sample, grants, VISIBLE)
+    specialist = case.specialist
+    identity = ok(await specialist.get('/api/v1/auth/me'))
+    assert not identity['is_super'] and identity['user_id'] == sample.uid
+    assert set(identity['permissions']) == set(grants)
+    try:
+        supplement = await adjust(specialist, original.id, 'supplement', '15.00', '合成原工资补发十五元')
+        reversal = await adjust(specialist, original.id, 'reversal', '-1.25', '合成原工资扣回一元二角五分',
+                                supplement['id'])
+        additions = [supplement, reversal]
+        original_view = ok(await specialist.get(original_url))
+        assert original_view['sick_leave'] == case.original_statement['sick_leave']
+        assert Decimal(original_view['tax']) == original.tax == Decimal('6921.50')
+        assert Decimal(original_view['net_pay']) == original.net_pay == Decimal('92493.50')
+        assert Decimal(original_view['final_net_pay']) == Decimal('92507.25')
+
+        revision = await case.register_reopen('reopen-sick-and-adjustments')
+        url = case.trial_url(revision['id'])
+        selection = SimpleNamespace(sample=sample, original=original, revision=revision, additions=additions)
+        old_quote = await quote(case, url)
+        assert [row['sick_minutes'] for row in old_quote['days']] == [240]
+        old_preview = ok(await specialist.post(url, json=submission(case, old_quote)))
+        old_review = old_preview['adjustment_review']
+        assert old_review['complete'] is False and old_review['proposed_final_net'] is None
+
+        corrected = await case.correct_sick_leave()
+        assert corrected.sick_minutes == 120 and corrected.approval_id != case.original_source.approval_id
+        current_quote = await quote(case, url)
+        assert current_quote['quote_ref'] != old_quote['quote_ref']
+        assert [row['sick_minutes'] for row in current_quote['days']] == [120]
+        sick_body = submission(case, current_quote)
+        before = await case.stored_state()
+        adjustments_before = await adjustment_snapshot(selection)
+
+        # 使用已更正的病假和更正前的调整核对编号，仍应拒绝。
+        stale = {**sick_body, **choices(selection, old_review['reference'], decisions)}
+        denied = await specialist.post(url, json=stale)
+        assert denied.status_code == 409 and denied.json()['code'] == 'PAYROLL_REOPEN_ADJUSTMENTS_CHANGED'
+        reader, login = await sample.login()
+        assert login.status_code == 200 and reader.cookies['session_id'] != specialist.cookies['session_id']
+        assert ok(await reader.get(original_url)) == original_view
+        assert ok(await reader.get(url + '/saved', params={'employee_id': sample.eid})) is None
+        assert await read_receipt(reader, url + '/lock', sample.eid) is None
+        assert await case.stored_state() == before
+        assert await adjustment_snapshot(selection) == adjustments_before
+
+        preview = ok(await specialist.post(url, json=sick_body))
+        review = preview['adjustment_review']
+        assert review['reference'] != old_review['reference']
+        assert [row['id'] for row in review['rows']] == [row['id'] for row in additions]
+        body = {**sick_body, **choices(selection, review['reference'], decisions)}
+        saved = await save(case, url, body)
+        checked = saved['adjustment_review']
+        assert checked['complete'] is True and [row['decision'] for row in checked['rows']] == list(decisions)
+        assert Decimal(checked['original_final_net']) == Decimal('92507.25')
+        assert Decimal(checked['proposed_final_net']) == expected_final
+        assert Decimal(saved['proposed']['gross_pay']) == Decimal('100002.50')
+        assert Decimal(saved['proposed']['net_pay']) == expected_base_net
+        assert Decimal(saved['proposed']['tax']) == expected_tax
+        assert Decimal(saved['net_difference']) == expected_change
+        assert await case.stored_state() == before
+        async with sample.factory() as db:
+            draft = await db.get(PayrollReopenTrial, saved['saved_trial']['id'])
+            assert draft.actor_user_id == sample.uid and draft.snapshot['adjustment_review'] == checked
+            assert draft.snapshot['calculation']['sick_leave']['submitted']['quote_ref'] == current_quote['quote_ref']
+
+        lock_url = url + '/lock'
+        payload = lock_request(saved, 'lock-sick-and-adjustments')
+        receipt = ok(await specialist.post(lock_url, json=payload))
+        current_id = receipt['replacement_detail_id']
+        assert current_id != original.id and receipt['original_detail_id'] == original.id
+        assert receipt['status'] == 'locked' and receipt['payment_status'] == 'unconfirmed'
+        assert receipt['saved_trial_id'] == saved['saved_trial']['id']
+        assert Decimal(receipt['net_difference']) == expected_change
+
+        fresh, login = await sample.login()
+        assert login.status_code == 200 and fresh.cookies['session_id'] != specialist.cookies['session_id']
+        assert await read_receipt(fresh, lock_url, sample.eid) == receipt
+        assert ok(await fresh.get(original_url)) == original_view
+        replacement = ok(await fresh.get(f'{ROOT}/details/{current_id}'))
+        assert (Decimal(replacement['net_pay']), Decimal(replacement['final_net_pay']), Decimal(replacement['tax'])) == (
+            expected_base_net, expected_final, expected_tax,
+        )
+        retained = [(row['adjust_type'], row['amount'], row['reason'])
+                    for row, decision in zip(additions, decisions, strict=True) if decision == 'carry']
+        assert rows_with_amounts(replacement['adjustments'], 'type') == retained
+        assert {row['id'] for row in replacement['adjustments']}.isdisjoint({row['id'] for row in additions})
+        adopted = replacement['sick_leave']
+        assert adopted['quote_ref'] == current_quote['quote_ref']
+        assert [row['sick_minutes'] for row in adopted['days']] == [120]
+        assert Decimal(adopted['result']['adjustment']) == Decimal('2.50')
+        [current] = ok(await fresh.get(f'{ROOT}/tasks/{original.task_id}/details'))['items']
+        assert current['id'] == current_id and Decimal(current['final_net_pay']) == expected_final
+
+        after = await case.stored_state()
+        for key in ('original_detail', 'original_task', 'original_reviews', 'original_items',
+                    'approvals', 'effects', 'leaves'):
+            assert after[key] == before[key], key
+        assert after['current'] == [(current_id,)]
+        [old_ledger], [ledger] = before['ledger'], after['ledger']
+        assert ledger.id == old_ledger.id and ledger.version == old_ledger.version + 1
+        assert ledger.months_paid == old_ledger.months_paid
+        assert ledger.cumulative_income == Decimal('100002.50')
+        assert ledger.cumulative_tax_paid == expected_tax
+        assert ledger.cumulative_special_deduction == old_ledger.cumulative_special_deduction
+        assert after['tax_history'][:-1] == before['tax_history']
+        generation = after['tax_history'][-1]
+        assert (generation.ledger_version, generation.cause_revision_id) == (ledger.version, revision['id'])
+        [entry] = generation.snapshot['entries']
+        assert (entry['anchor_detail_id'], entry['effective_detail_id']) == (original.id, current_id)
+
+        posted = await adjustment_snapshot(selection)
+        assert [row for row in posted[2] if row.detail_id == original.id] == adjustments_before[2]
+        copies = [row for row in posted[2] if row.detail_id == current_id]
+        assert [(row.adjust_type, row.amount, row.reason) for row in copies] == retained
+        assert all(row.tax_effect == 0 for row in copies)
+        async with sample.factory() as db:
+            current_detail = await db.get(PayrollDetail, current_id)
+            assert current_detail.original_detail_id == original.id and current_detail.revision_no == original.revision_no + 1
+            assert entry['source_ref'] == digest(current_detail.tax_snapshot)
+            [new_review] = (await db.scalars(select(SickLeavePayrollReview).where(
+                SickLeavePayrollReview.detail_id == current_id,
+            ))).all()
+            assert new_review.id == adopted['review']['id'] != case.initial_review['id']
+            assert new_review.quote_ref == current_quote['quote_ref'] and new_review.actor_id == sample.uid
+            assert not (await load_unsettled_attendance(db, employee_id=sample.eid, start=FIRST, end=LAST)).days
+        assert ok(await specialist.post(lock_url, json=payload)) == receipt
+        assert await case.stored_state() == after
+        assert await adjustment_snapshot(selection) == posted
+    finally:
+        async with sample.factory.begin() as db:
+            await db.execute(delete(PayrollAdjustment).where(PayrollAdjustment.detail_id.in_(
+                detail_ids.where(PayrollDetail.id != original.id),
+            )))
+            await db.execute(delete(PayrollAdjustment).where(PayrollAdjustment.detail_id == original.id))
