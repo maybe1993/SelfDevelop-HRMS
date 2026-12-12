@@ -1,0 +1,463 @@
+{
+  "scope": "分版服务器专项，演示资料。4c5a9fb9 为多位上传人分别确认，d416de54 追加 7.5 小时的调薪、返聘及锁定核对。5694c9a8 用于复测此前未通过的工资页面。",
+  "runs": [
+    {
+      "job": "hours-period-5694c9a8-web-r1",
+      "revision": "5694c9a82d91e8e7686180ecaad139d3beef308e",
+      "source_manifest_sha256": "49118761eb146e06e61bf2b5f3edb95e837aa46d4077e5cec2b8e7647807f64a",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "146be84bd6c6315395bba434ee2d4213999588ba525ea81b78c9e701f35d90ef",
+      "audit_sha256": "87c2bbcf7a7e3099494ec4d73f8df39590cdad4fb996a841ad779e2c7b0eed46",
+      "report_sha256": "bbc4d33c0d55ae838ddaec3a1db152ba6d45ce8d54f715c15754110b7b198c96",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/payroll-reopen-trial.test.tsx": 26,
+        "src/test/payroll-display.test.tsx": 16,
+        "src/test/salary-rate-explanation.test.tsx": 15,
+        "src/test/payroll-period.test.tsx": 1
+      },
+      "total_tests": 58,
+      "builder_image": "sha256:57413acf36431fd867e6a26782a72466aa6961ec1651ddd73670df2395bb88cd",
+      "runtime_image": "sha256:25cca64a627f146c125c6e0ad0b2a925649cf75eb4a0cd02ad909bc0eb8b044e",
+      "source_files": 1256,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "opening-group-4c5a9fb9-api-r1",
+      "revision": "4c5a9fb9dec76733659e6f0050f814366b4d487c",
+      "source_manifest_sha256": "4f5d99ddf12d986833252fba0b68068c051477e18c5f9ae4d244a6c874b2197e",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "23d0347db0eef207f7075a05399f495a81cd9c6a83f13dfd322a8ac4eb550d9d",
+      "audit_sha256": "9afaae3bacf34ab03655b19f32ff005a8c5875bcc73a24ca55c9e2e6d959c211",
+      "report_sha256": "28fdd17a9dd9eb163a1e8ed09a8e947fb324439925c70536e23a235f6599b383",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:205325049b1bf7cea9b5e7335aa3ed29caec1a367f477a3b50b8012db6c676bc",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        72,
+        72
+      ],
+      "files": [
+        "test_opening_multiple_uploaders.py",
+        "test_opening_confirmed_salary.py",
+        "test_opening_payroll_adoption.py",
+        "test_annual_opening_reviews_api.py",
+        "test_annual_opening_review_store.py",
+        "test_scheme_standard_hours.py"
+      ],
+      "empty_database_upgrade_0117_to_0118_and_back_then_head": true,
+      "source_files": 1257,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "opening-group-4c5a9fb9-web-r1",
+      "revision": "4c5a9fb9dec76733659e6f0050f814366b4d487c",
+      "source_manifest_sha256": "4f5d99ddf12d986833252fba0b68068c051477e18c5f9ae4d244a6c874b2197e",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "105c83bd2e08b5ff56a61c639edd2e5efce49e5f70d3f022162fb7fdaad26f90",
+      "audit_sha256": "7dd17e03785db17fb7a79da9000cf2033dd59376f83cd6f0cba654fcd8573b7e",
+      "report_sha256": "f16d7b50f65631dad10fedf7e3ce5b8c198759645b5bbf76244d721e53619f52",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/annual-opening-reviews.test.tsx": 33,
+        "src/test/annual-recovery-review.test.tsx": 26,
+        "src/test/annual-payment-plans.test.tsx": 11
+      },
+      "total_tests": 70,
+      "builder_image": "sha256:43db696cf894cf11ebeb43187549710130bf17a4c4d0ff9237290129bf142acf",
+      "runtime_image": "sha256:868656a76881fee02278159b5b2dc53508ebaa2b2a0153ef9689020a1d6a2df5",
+      "source_files": 1257,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    },
+    {
+      "job": "hours-terms-d416de54-api-r1",
+      "revision": "d416de544f8d94ba05e13c6607d3b06d8807caa1",
+      "source_manifest_sha256": "537d3d280327122ad1e09f1e5710e0f340a82ef6fccdfe367b1c8a795c76ec44",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "df44add07a5e8e9c6d3c8aa647c15e8680a884bbdcdfce41d4ff2797d4e4ebc5",
+      "audit_sha256": "1fcabc981ddfbace259ff936140f207f647cbddada9fa1cb9c9ac0cd2963a237",
+      "report_sha256": "45ec5de5c4e6994f942a4c57e05ebbfbc4251deb66cbbed94afa326029b55e29",
+      "source_reread": true,
+      "status": "PASS",
+      "image": "sha256:6373f725c0038cb79b6605e2eaf2b33891e1edc75aa8576013ab4a3e13f30f59",
+      "modes": [
+        "development",
+        "production"
+      ],
+      "tests_each_mode": [
+        21,
+        21
+      ],
+      "files": [
+        "test_scheme_standard_hours.py",
+        "test_opening_multiple_uploaders.py",
+        "test_opening_confirmed_salary.py"
+      ],
+      "empty_database_upgrade_0117_to_0118_and_back_then_head": true,
+      "source_files": 1257,
+      "source_fingerprints_checked_before_and_after": true,
+      "temporary_resources_cleaned": true
+    },
+    {
+      "job": "hours-terms-d416de54-web-r1",
+      "revision": "d416de544f8d94ba05e13c6607d3b06d8807caa1",
+      "source_manifest_sha256": "537d3d280327122ad1e09f1e5710e0f340a82ef6fccdfe367b1c8a795c76ec44",
+      "runner_exit": 0,
+      "not_full_regression": true,
+      "log_sha256": "64c0c5fe31d647def5c6d03dd55500f0a2e6e07d4ed958e5e3b39cb60825f055",
+      "audit_sha256": "719c6e355a1d3dbe44834edd99f411d9a7f4e843e91c51b4d6e5742e1144d4b4",
+      "report_sha256": "2dbf38b11f23e9aded1fed9cbe5771bd2e526fa7868f44b46b0c1e2b3ac58c9b",
+      "source_reread": true,
+      "status": "PASS",
+      "completed_files": {
+        "src/test/annual-opening-reviews.test.tsx": 33,
+        "src/test/salary-rate-explanation.test.tsx": 15,
+        "src/test/payroll-period.test.tsx": 1
+      },
+      "total_tests": 49,
+      "builder_image": "sha256:43db696cf894cf11ebeb43187549710130bf17a4c4d0ff9237290129bf142acf",
+      "runtime_image": "sha256:eead7a38f6fbfa4917dcc8d3d9ab1e34dff657f7ebab770f2b88556d544bbf8c",
+      "source_files": 1257,
+      "source_fingerprints_checked_before_and_after": true,
+      "five_artifacts_equal": true,
+      "formal_unchanged": true,
+      "demo_unchanged": true,
+      "payroll_calculation_tested": false
+    }
+  ],
+  "roleEvidence": [
+    {
+      "job": "opening-group-4c5a9fb9-api-r1",
+      "revision": "4c5a9fb9dec76733659e6f0050f814366b4d487c",
+      "log_sha256": "23d0347db0eef207f7075a05399f495a81cd9c6a83f13dfd322a8ac4eb550d9d",
+      "source_manifest_sha256": "4f5d99ddf12d986833252fba0b68068c051477e18c5f9ae4d244a6c874b2197e",
+      "tests_each_mode": [
+        72,
+        72
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 14,
+          "forbidden": 3,
+          "both": 3,
+          "missing_success": 441,
+          "unobserved": 427
+        },
+        "production": {
+          "accepted": 14,
+          "forbidden": 3,
+          "both": 3,
+          "missing_success": 441,
+          "unobserved": 427
+        }
+      },
+      "both_modes_identical": true,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "super conflict",
+          "super forbidden"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role conflict"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/schemes": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "role accepted",
+          "role conflict",
+          "super accepted",
+          "super conflict"
+        ]
+      },
+      "production": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role forbidden",
+          "role not_found",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "role not_found",
+          "super accepted",
+          "super conflict",
+          "super forbidden"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role conflict"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/schemes": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "role accepted",
+          "role conflict",
+          "super accepted",
+          "super conflict"
+        ]
+      }
+    },
+    {
+      "job": "hours-terms-d416de54-api-r1",
+      "revision": "d416de544f8d94ba05e13c6607d3b06d8807caa1",
+      "log_sha256": "df44add07a5e8e9c6d3c8aa647c15e8680a884bbdcdfce41d4ff2797d4e4ebc5",
+      "source_manifest_sha256": "537d3d280327122ad1e09f1e5710e0f340a82ef6fccdfe367b1c8a795c76ec44",
+      "tests_each_mode": [
+        21,
+        21
+      ],
+      "entries": 455,
+      "summary": {
+        "development": {
+          "accepted": 17,
+          "forbidden": 5,
+          "both": 2,
+          "missing_success": 438,
+          "unobserved": 425
+        },
+        "production": {
+          "accepted": 17,
+          "forbidden": 5,
+          "both": 2,
+          "missing_success": 438,
+          "unobserved": 425
+        }
+      },
+      "both_modes_identical": true,
+      "all_permissions_accepted": false,
+      "development": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "GET /api/v1/payroll/my/payslips": [
+          "role accepted"
+        ],
+        "GET /api/v1/payroll/my/payslips/{detail_id}": [
+          "role accepted"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "role forbidden",
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "super forbidden"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role conflict"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/schemes": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/issue-payslips": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "role accepted",
+          "role conflict",
+          "super accepted",
+          "super conflict"
+        ]
+      },
+      "production": {
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/native": [
+          "role accepted"
+        ],
+        "GET /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "GET /api/v1/payroll/my/payslips": [
+          "role accepted"
+        ],
+        "GET /api/v1/payroll/my/payslips/{detail_id}": [
+          "role accepted"
+        ],
+        "GET /api/v1/payroll/schemes": [
+          "role accepted",
+          "super accepted"
+        ],
+        "GET /api/v1/payroll/tasks/{task_id}/details": [
+          "role forbidden",
+          "super accepted"
+        ],
+        "POST /api/v1/attendance/calculate": [
+          "super accepted"
+        ],
+        "POST /api/v1/hr/employees/{employee_id}/annual-opening-sources/reviews": [
+          "role accepted",
+          "role conflict",
+          "role forbidden",
+          "super forbidden"
+        ],
+        "POST /api/v1/payroll/annual-recoveries/{employee_id}": [
+          "role accepted",
+          "role conflict"
+        ],
+        "POST /api/v1/payroll/calculate": [
+          "role accepted",
+          "super accepted",
+          "super conflict"
+        ],
+        "POST /api/v1/payroll/schemes": [
+          "role accepted",
+          "role forbidden"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/items": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/schemes/{scheme_id}/publish": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/issue-payslips": [
+          "role accepted"
+        ],
+        "POST /api/v1/payroll/tasks/{task_id}/lock": [
+          "role accepted",
+          "role conflict",
+          "super accepted",
+          "super conflict"
+        ]
+      }
+    }
+  ],
+  "follow_up": [
+    "46cd9d3c 未通过的 7 项网页检查以及 f831c88a 的工时说明在 5694c9a8 专项复测通过，原完整检查不改判。",
+    "发现少数历史工资请求耗时超过十秒，后续优化单独记录。"
+  ]
+}
