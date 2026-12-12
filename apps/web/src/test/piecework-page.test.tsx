@@ -7,6 +7,7 @@ import PieceworkPage from '../pages/PieceworkPage'
 
 const READ='payroll:piecework_read', WRITE='payroll:piecework_write', REVIEW='payroll:piecework_review'
 configure({ asyncUtilTimeout: 90000 })
+const stepWait = { timeout: 15000 }
 const who=(permissions:string[], id=2):CurrentUser=>({ user_id:id, username:'合成计件经办', employee_id:11, roles:['configured'], permissions, data_scope_unrestricted:true,
   field_visibility: {'payroll:view_amount': {piecework:'visible'}} })
 let row:PieceworkVersion
@@ -62,14 +63,36 @@ it('选错文件时显示处理方法，不把资料问题误报成网络故障'
   expect(screen.queryByText('加载失败')).not.toBeInTheDocument();expect(api.post).not.toHaveBeenCalled()
   expect(screen.getByRole('button',{name:'整批提交审核'})).toBeDisabled()
 })
-async function selectModalOption(dialog: HTMLElement, label: string, value: string) {
-  const input = await within(dialog).findByRole('combobox', { name: label })
+async function visibleModal(title: string) {
+  const heading = await screen.findByText(title, { selector: '.ant-modal-title' }, stepWait)
+  const dialog = heading.closest<HTMLElement>('[role="dialog"]')
+  if (!dialog) throw new Error(`找不到「${title}」所属的弹窗。`)
+  await waitFor(() => expect(dialog).toBeVisible(), stepWait)
+  expect(dialog).toHaveAttribute('aria-labelledby', heading.id)
+  return dialog
+}
+
+async function selectModalOption(area: HTMLElement, label: string, value: string) {
+  const input = await within(area).findByRole('combobox', { name: label }, stepWait)
+  const field = input.closest<HTMLElement>('.ant-select')
+  const selector = field?.querySelector<HTMLElement>('.ant-select-selector')
+  if (!field || !selector) throw new Error(`找不到「${label}」的选择控件。`)
   await waitFor(() => {
     expect(input).toBeEnabled()
     expect(input).not.toHaveAttribute('aria-disabled', 'true')
-  })
-  fireEvent.mouseDown(input)
-  fireEvent.click(await screen.findByText(value, { selector: '.ant-select-item-option-content' }, { timeout: 90000 }))
+  }, stepWait)
+  fireEvent.mouseDown(selector)
+  const menu = await waitFor(() => {
+    expect(input).toHaveAttribute('aria-expanded', 'true')
+    const list = document.getElementById(input.getAttribute('aria-controls') ?? '')
+    const popup = list?.closest<HTMLElement>('.ant-select-dropdown')
+    if (!popup || popup.classList.contains('ant-select-dropdown-hidden')) {
+      throw new Error(`「${label}」选项未展开。`)
+    }
+    return popup
+  }, stepWait)
+  fireEvent.click(await within(menu).findByText(value, { selector: '.ant-select-item-option-content' }, stepWait))
+  expect(await within(field).findByText(value, { selector: '.ant-select-selection-item' }, stepWait)).toBeVisible()
 }
 
 async function startManual() {
@@ -77,7 +100,7 @@ async function startManual() {
   const create = await screen.findByRole('button', { name: '录入计件资料' })
   await waitFor(() => expect(create).toBeEnabled())
   fireEvent.click(create)
-  const dialog = await screen.findByRole('dialog')
+  const dialog = await visibleModal('录入计件资料')
   await selectModalOption(dialog, '员工', '合成员工（PW11）')
   fireEvent.change(within(dialog).getByLabelText('计件项目'), { target: { value: '零数量项目' } })
   fireEvent.change(within(dialog).getByLabelText('数量'), { target: { value: '0' } })
@@ -134,7 +157,7 @@ it('同月两段任职分别选工作日期和部门，保留原版本并提交�
   await selectModalOption(first, '实际生产月份', '2026-11')
   const prices = within(dialog).getByRole('button', { name: '核对本期单价' })
   fireEvent.click(prices)
-  await within(dialog).findByText('第1条明细：这个生产月有多段任职，请选择本条产量对应的工作日期。')
+  expect(await within(dialog).findByText('第1条明细：这个生产月有多段任职，请选择本条产量对应的工作日期。', {}, stepWait)).toBeVisible()
   expect(vi.mocked(api.get).mock.calls.some(([url]) => url.includes('/quote?'))).toBe(false)
   const department = within(first).getByRole('combobox', { name: '实际工作部门' })
   expect(department.hasAttribute('disabled') || department.getAttribute('aria-disabled') === 'true').toBe(true)
@@ -152,22 +175,22 @@ it('同月两段任职分别选工作日期和部门，保留原版本并提交�
   const save = within(dialog).getByRole('button', { name: '保存并提交审核' })
   expect(save).toBeDisabled()
   fireEvent.click(prices)
-  await within(first).findByText(/适用单价 2.3456 元/)
-  await waitFor(() => expect(save).toBeEnabled())
+  expect(await within(first).findByText(/适用单价 2.3456 元/, {}, stepWait)).toBeVisible()
+  await waitFor(() => expect(save).toBeEnabled(), stepWait)
   await selectModalOption(second, '任职工作日期', '2026-11-01 至 2026-11-15')
   expect(save).toBeDisabled()
   expect(within(second).queryByText('合成部门乙')).not.toBeInTheDocument()
   await selectModalOption(second, '任职工作日期', '2026-11-21 至 2026-11-30')
   await selectModalOption(second, '实际工作部门', '合成部门乙')
   fireEvent.click(prices)
-  await waitFor(() => expect(save).toBeEnabled())
+  await waitFor(() => expect(save).toBeEnabled(), stepWait)
   fireEvent.click(save)
   await waitFor(() => expect(api.post).toHaveBeenCalledWith('/v1/payroll/piecework/batches', expect.objectContaining({
     entries: [expect.objectContaining({ employee_id: 11, expected_version_id: 21, lines: [
       expect.objectContaining({ work_term: '2026-11-01', department_id: 7, quantity: '0' }),
       expect.objectContaining({ work_term: '2026-11-21', department_id: 8, quantity: '6' }),
     ] })],
-  })))
+  })), stepWait)
   expect(vi.mocked(api.get).mock.calls.filter(([path]) => path.includes('/quote?')).map(([path]) => {
     const query = new URL('https://example.test'+path).searchParams
     return [query.get('work_term'), query.get('department_id')]
@@ -179,12 +202,13 @@ it('历史计件的分段开始日可回看并带入更正表单', async () => {
   row.lines = [{ ...row.lines![0], price_id: 99, production_month: '2026-11', department_id: 7, work_term: '2026-11-01' }]
   await ready(who([WRITE]))
   fireEvent.click(screen.getByRole('button', { name: '查看明细' }))
-  const details = await screen.findByRole('dialog', { name: '计件资料明细' })
-  expect(await within(details).findByText('2026-11-01')).toBeInTheDocument()
+  const details = await visibleModal('计件资料明细')
+  expect(await within(details).findByRole('cell', { name: '2026-11-01' }, stepWait)).toBeVisible()
   expect(within(details).getByRole('columnheader', { name: '本段工作开始日' })).toBeInTheDocument()
+  expect(api.get).toHaveBeenCalledWith('/v1/payroll/piecework/versions/21')
   fireEvent.click(within(details).getByRole('button', { name: '更正并重新提交' }))
-  const editing = await screen.findByRole('dialog', { name: '更正计件资料并重新提交' })
-  expect(await within(editing).findByText('2026-11-01 至 2026-11-15')).toBeInTheDocument()
+  const editing = await visibleModal('更正计件资料并重新提交')
+  expect(await within(editing).findByText('2026-11-01 至 2026-11-15', { selector: '.ant-select-selection-item' }, stepWait)).toBeVisible()
   expect(within(editing).getByText('请依据原始产量记录分段填写。原提交会保留，更正后的资料须重新审核。')).toBeInTheDocument()
   expect(within(editing).getByLabelText('数量')).toHaveValue('250.1250')
   expect(api.post).not.toHaveBeenCalled()
