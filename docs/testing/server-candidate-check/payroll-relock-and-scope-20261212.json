@@ -224,6 +224,33 @@
       "skipped": 19,
       "seconds": 164.38,
       "full_suite": false
+    },
+    "web_scoped": {
+      "status": "PASS",
+      "revision": "6deffd8ff4a1c7dcc6ff148df7516992c35731d4",
+      "job": "verified-history-6deffd8f-web-r1",
+      "runner_exit": 0,
+      "web_build_exit": 0,
+      "web_specific_exit": 0,
+      "source_manifest_sha256": "db7db10898027094b602b8e497088858742005915aab500cce1dd7ed6bdfd4be",
+      "source_files": 1206,
+      "web_audit_sha256": "bfd3b576d416f43a7c1bb2e9cf899fd298d5ffa0e77b0605b0344b24640385fe",
+      "web_tests_sha256": "bf98714f759e9c8057d8cebe2a3df216818fd9a0013930bb17e39d88b3d68d41",
+      "web_specific_sha256": "6d972c5002f09ce05440c95a51432588852440d1d23fff7d7da040d8fe536d20",
+      "builder_image": "sha256:1d9d2962cbc5b5a64d2b6f525720dd8e6003fa37a58ffc54301f3e91f81f14c1",
+      "runtime_image": "sha256:dd07138d6d5f6f64e09879add5df908b307e5ab5793a794101140cbd214d03a1",
+      "five_artifacts_equal": true,
+      "source_fingerprints_checked_before_and_after": true,
+      "completed_files": {
+        "payroll-reopen-trial": 26,
+        "personnel-display": 6,
+        "payroll-reopen-review": 11,
+        "payroll-reopen-scoped": 10,
+        "payroll-payslip-issue": 14,
+        "personnel-attachments": 2
+      },
+      "total_tests": 69,
+      "not_full_regression": true
     }
   },
   "original_bank_export": {
@@ -354,5 +381,40 @@
     ],
     "runner_exit": null,
     "automatic_activation": false
+  },
+  "piecework_relock": {
+    "revision": "656e20761454c7924b528d58e0a0e904f3373243",
+    "job": "verified-history-656e2076-api-r1",
+    "source_manifest_sha256": "52d00d5a56a14e8cc161b8b325b14fc081a5f6e95c5785e33a4ed7c72e9cc840",
+    "audit_sha256": "14c263457cc4301d7a82362f11e123fd9f7f827f18c3372db174f4e369a61b8a",
+    "report_sha256": "f42cc15a951e44cd4fce2f465058da901b5da023d4e4f47740ff8c9cfac2926a",
+    "runner_exit": 0,
+    "api_files_checked": 469,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      57,
+      57
+    ],
+    "files": [
+      "test_payroll_reopen_piecework.py",
+      "test_payroll_reopen_regular_trial.py",
+      "test_piecework.py",
+      "test_payroll_reopen_relock.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1207,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "2d13bd6f0819552b278474aede4b3322c3a7cbca3e41d673c5679316e7a53790",
+    "independent_review": {
+      "result": "PASS / LIMITED-SCOPE",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "scope": "计件版本和工资金额、零产量、角色范围、拒绝后的原工资及待办。未覆盖实际补发结算和离职后无工作日的零金额分支。"
+    }
   }
 }
