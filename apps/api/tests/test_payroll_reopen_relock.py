@@ -588,3 +588,67 @@ async def test_locked_tax_history_cannot_be_removed_or_emptied(relock_case):
     assert await read_receipt(observer, trial + '/lock', sample.eid) == locked.json()
     assert await relock_storage(sample, original.task_id) == before
     assert await protected_rows(sample) == protected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('revoke', ['lock', 'amount'])
+async def test_relock_rechecks_access_after_observed_source_wait(relock_case, revoke):
+    import asyncio
+    from app.services.attendance_freshness import lock_sources
+    from tests.rbac_client import patch_role
+
+    sample, original, base = relock_case
+    selected = {'employee_id': sample.eid}
+    writer = await role_login(sample, [*TRIAL_GRANTS, 'payroll:lock'], VISIBLE)
+    revision = await register(writer, base, sample.eid, 'wait-reopen')
+    trial = f'{base}/revisions/{revision["id"]}/trial'
+    await change_salary(sample, '110000')
+    saved = await save_trial(writer, trial, sample.eid, 'wait-save')
+    payload = lock_request(saved, 'wait-lock')
+    before = await protected_rows(sample)
+    storage = await relock_storage(sample, original.task_id)
+    before_preview = await sample.b.post(base + '/preview', json={'employee_ids': [sample.eid]})
+    assert before_preview.status_code == 200
+    before_draft = await sample.b.get(trial + '/saved', params=selected)
+    assert before_draft.status_code == 200 and before_draft.json()['saved_trial'] == saved['saved_trial']
+
+    async def observe_wait(holder_pid, request):
+        while not request.done():
+            async with sample.factory() as db:
+                waiting = await db.scalar(text(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() "
+                    "AND wait_event_type='Lock' AND query LIKE '%pg_advisory_xact_lock%' "
+                    "AND :holder = ANY(pg_blocking_pids(pid)))"
+                ), {'holder': holder_pid})
+                if waiting:
+                    return
+            await asyncio.sleep(.025)
+        pytest.fail('未等到工资重新锁定请求进入等待')
+
+    pending = None
+    try:
+        async with sample.factory.begin() as db:
+            await lock_sources(db)
+            holder_pid = await db.scalar(text('SELECT pg_backend_pid()'))
+            pending = asyncio.create_task(writer.post(trial + '/lock', json=payload))
+            await asyncio.wait_for(observe_wait(holder_pid, pending), timeout=20)
+            updated = ({'permission_codes': TRIAL_GRANTS} if revoke == 'lock'
+                       else {'field_visibility': {}, 'expected_field_visibility': VISIBLE})
+            changed = await patch_role(sample.a, sample.rid, updated)
+            assert changed.status_code == 200 and not pending.done()
+        denied = await asyncio.wait_for(pending, timeout=30)
+        assert denied.status_code in (401, 403), denied.text
+        reader, login = await sample.login(is_admin=True)
+        assert login.status_code == 200 and reader.cookies['session_id'] != writer.cookies['session_id']
+        assert await read_receipt(reader, trial + '/lock', sample.eid) is None
+        viewed = await reader.post(base + '/preview', json={'employee_ids': [sample.eid]})
+        assert viewed.status_code == 200
+        [target] = viewed.json()['items']
+        assert target['detail_id'] == original.id and viewed.json() == before_preview.json()
+        assert target['revisions'][0]['id'] == revision['id'] and target['revisions'][0]['status'] == 'pending_review'
+        assert (await reader.get(trial + '/saved', params=selected)).json() == before_draft.json()
+        assert await protected_rows(sample) == before
+        assert await relock_storage(sample, original.task_id) == storage
+    finally:
+        if pending is not None and not pending.done():
+            await asyncio.wait_for(pending, 30)
