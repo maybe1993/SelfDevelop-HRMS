@@ -140,3 +140,73 @@ async def test_pay_definition_uses_employee_attendance_window(period_case, mode,
                                          .values(kind=kind, name=name, year=year))
                     else:
                         await db.execute(delete(HolidayCalendar).where(HolidayCalendar.holiday_date == day))
+
+
+@pytest.mark.asyncio
+async def test_pay_g22_actual_22_shifts_and_fixed_divisor_on_same_attendance(period_case):
+    """同一跨月期间 22 个工作班。两方案各自试算，锁定排班天数方案，保留固定方案草稿。"""
+    s, period_id = period_case
+    rests = [date(2026, 11, n) for n in range(2, 11)]
+    async with s.factory.begin() as db:
+        rest_id = await db.scalar(select(ShiftSchedule.shift_id).where(
+            ShiftSchedule.employee_id == s.eid, ShiftSchedule.work_date == date(2026, 11, 27)))
+        await db.execute(delete(PunchRecord).where(
+            PunchRecord.employee_id == s.eid, PunchRecord.work_date.in_(rests)))
+        await db.execute(update(SalaryProfile).where(SalaryProfile.employee_id == s.eid).values(monthly_salary=21750))
+    changed = await s.a.post(f'{ROOT}/attendance/schedule/assign', json={'items': [
+        {'employee_id': s.eid, 'work_date': day.isoformat(), 'shift_id': rest_id} for day in rests]})
+    assert changed.status_code == 200
+    assert (await assign(s, period_id, MONTH, FIRST, LAST)).status_code == 200
+    updated = await s.a.post(f'{ROOT}/attendance/calculate', json={
+        'employee_ids': [s.eid], 'start_date': FIRST, 'end_date': LAST})
+    assert updated.status_code == 200 and updated.json()['computed_days'] == 31
+
+    worker = await role_login(s, ['payroll:read', 'payroll:write', 'payroll:calculate', 'payroll:lock'],
+                              {'payroll:view_amount': {'payroll': 'visible'}})
+    snapshots = {}
+    for mode, days, daily, hourly, ot in (
+        ('fixed_21_75', '21.75', '1000', '125', '187.50'),
+        ('scheduled_days', '22', '988.64', '123.58', '185.37'),
+    ):
+        created = await worker.post(f'{ROOT}/payroll/schemes', json={
+            'code': uuid4().hex, 'name': f'演示折算{days}', 'effective_from': '2026-10-01', 'day_count_mode': mode})
+        assert created.status_code == 201, created.text
+        sid = created.json()['id']
+        s.schemes.append(sid)
+        path = f'{ROOT}/payroll/schemes/{sid}'
+        for code, name, formula, kind in (
+            ('MONTH', '月薪', 'base_salary', 'income'),
+            ('DAILY', '日薪对照', 'daily_rate', 'statistical'),
+            ('HOURLY', '时薪对照', 'hourly_rate', 'statistical'),
+            ('EXTRA', '工作日加班费', 'workday_ot_pay', 'income'),
+            ('SIHF', '个人缴费', 'si_employee + hf_employee', 'deduction'),
+        ):
+            added = await worker.post(path + '/items', json={
+                'code': code, 'name': name, 'formula': formula, 'item_type': kind})
+            assert added.status_code == 201, added.text
+        assert (await worker.post(path + '/publish', json={})).status_code == 200
+        result = await worker.post(f'{ROOT}/payroll/calculate', json={
+            'period': MONTH, 'scheme_id': sid, 'employee_ids': [s.eid]})
+        assert result.status_code == 200, result.text
+        task = result.json()['task_id']
+        draft = await amounts(s, task)
+        assert draft['lines'] == dict(MONTH=21750, DAILY=Decimal(daily), HOURLY=Decimal(hourly),
+                                      EXTRA=Decimal(ot), SIHF=600)
+        assert draft['gross'] == 21750 + Decimal(ot)
+        basis = draft['rates']['day_count_basis']
+        assert (basis['mode'], basis['days'], basis['start_date'], basis['end_date']) == (mode, days, FIRST, LAST)
+        snapshots[mode] = (task, draft)
+
+    task, _ = snapshots['scheduled_days']
+    locked = await worker.post(f'{ROOT}/payroll/tasks/{task}/lock', json={})
+    assert locked.status_code == 200, locked.text
+    reader, login = await s.login()
+    assert login.status_code == 200 and reader.cookies['session_id'] != worker.cookies['session_id']
+    for mode, (task, draft) in snapshots.items():
+        state = await reader.get(f'{ROOT}/payroll/tasks/{task}/details')
+        assert state.status_code == 200
+        [row] = state.json()['items']
+        assert row['status'] == ('locked' if mode == 'scheduled_days' else 'draft')
+        assert Decimal(row['gross_pay']) == draft['gross']
+        readback = await amounts(s, task)
+        assert readback['lines'] == draft['lines'] and readback['rates'] == draft['rates']
