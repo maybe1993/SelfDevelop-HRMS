@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, Button, Input, Modal, Space, Spin, Table, Typography } from 'antd'
 import { ApiError, isWriteResultUnconfirmed } from '../api/client'
 import {
-  PAYROLL_REOPEN, isLockForTrial, payrollReopenApi, type PayrollReopenAmounts, type PayrollReopenLock,
+  PAYROLL_REOPEN, hasCompleteReopenAdjustments, isLockForTrial, matchesReopenAdjustmentChoices, payrollReopenApi,
+  type PayrollReopenAdjustmentChoices, type PayrollReopenAdjustmentDecision, type PayrollReopenAmounts, type PayrollReopenLock,
   type PayrollReopenSickLeaveReview, type PayrollReopenTarget, type PayrollReopenTrial,
   type PayrollReopenTrialKey, type SavedPayrollReopenTrial,
 } from '../api/payroll-reopen'
@@ -12,9 +13,12 @@ import { newRequestId } from '../utils/request-id'
 import { useRoleAccess } from './RoleAccess'
 import { SickLeavePayrollReview } from './SickLeavePayrollReview'
 import { SICK_LEAVE_ASSESS } from './SickLeavePaySettings'
+import { PayrollReopenAdjustmentReview } from './PayrollReopenAdjustmentReview'
 
 type Draft = { revisionId: number | null; text: string; requestKey?: string }
-type TrialSaveAttempt = { candidate: PayrollReopenTrial; requestKey: string; includesSickLeave: boolean }
+type TrialInputs = { candidate: PayrollReopenTrial; sickLeave?: PayrollReopenSickLeaveReview; adjustment?: PayrollReopenAdjustmentChoices }
+type TrialSaveAttempt = { candidate: PayrollReopenTrial; requestKey: string; includesSickLeave: boolean; adjustment?: PayrollReopenAdjustmentChoices }
+type AdjustmentDraft = { candidate: PayrollReopenTrial; decisions: Partial<Record<number, PayrollReopenAdjustmentDecision>> }
 type TrialLockAttempt = {
   key: PayrollReopenTrialKey
   candidate: SavedPayrollReopenTrial
@@ -61,6 +65,10 @@ function sameSavedTrial(a: SavedPayrollReopenTrial, b: SavedPayrollReopenTrial) 
     && a.employee_id === b.employee_id && a.period === b.period && a.saved_trial.id === b.saved_trial.id
     && a.calculation_ref === b.calculation_ref && a.original.net_pay === b.original.net_pay
     && a.proposed.net_pay === b.proposed.net_pay && a.net_difference === b.net_difference
+    && a.adjustment_review?.reference === b.adjustment_review?.reference
+    && a.adjustment_review?.complete === b.adjustment_review?.complete
+    && a.adjustment_review?.original_final_net === b.adjustment_review?.original_final_net
+    && a.adjustment_review?.proposed_final_net === b.adjustment_review?.proposed_final_net
 }
 
 function needsSickLeaveReview(error: unknown) {
@@ -69,23 +77,31 @@ function needsSickLeaveReview(error: unknown) {
   )
 }
 
-function TrialAmounts({ result }: { result: PayrollReopenTrial }) {
+function TrialAmounts({ result, adjustmentChanged }: { result: PayrollReopenTrial; adjustmentChanged: boolean }) {
+  const review = result.adjustment_review
+  const hasAdjustments = !!review || !!result.original_evidence?.adjustment_count
   const amounts = (Object.keys(amountLabels) as (keyof PayrollReopenAmounts)[]).map(key => ({
-    key, label: amountLabels[key], original: result.original[key], proposed: result.proposed[key],
+    key: String(key), label: key === 'net_pay' && hasAdjustments ? '实发（调整前）' : amountLabels[key],
+    original: result.original[key], proposed: result.proposed[key],
   }))
+  if (review) amounts.push({ key: 'final_net', label: '实发（含调整）', original: review.original_final_net,
+    proposed: adjustmentChanged ? '待重新试算' : review.proposed_final_net ?? '待核对原调整' })
   const evidence = result.original_evidence
   return <section aria-label="新版工资试算结果">
     <Typography.Title level={5}>新版工资试算结果</Typography.Title>
     <Alert type="info" showIcon
       message={result.saved_trial ? '修订草稿已保存，仍待重新锁定。' : '本次试算仅供核对，未保存、未发放。'}
-      description="实际付款和原工资调整由薪资专员另行核对。" />
+      description={hasAdjustments ? '薪资专员须另行核对实际付款。' : '实际付款和原工资调整由薪资专员另行核对。'} />
     {result.saved_trial && <p>保存人　{result.saved_trial.operator} · {time.format(new Date(result.saved_trial.created_at))}</p>}
     <Table size="small" pagination={false} dataSource={amounts} columns={[
       { title: '工资金额', dataIndex: 'label' },
       { title: '原工资（元）', dataIndex: 'original', align: 'right' },
       { title: '新版工资（元）', dataIndex: 'proposed', align: 'right' },
     ]} />
-    <p><strong>两版工资的实发差额</strong>　{result.net_difference} 元</p>
+    {adjustmentChanged ? <p>实发差额待重新试算。</p> : <p>
+      <strong>{hasCompleteReopenAdjustments(result) ? '两版工资的实发差额' : '两版工资调整前的实发差额'}</strong>
+      　{result.net_difference} 元
+    </p>}
     {evidence && <section aria-label="原工资办理记录">
       <Typography.Title level={5}>原工资办理记录</Typography.Title>
       <Space size={[16, 4]} wrap>
@@ -127,7 +143,8 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
   const [trialResult, setTrialResult] = useState<PayrollReopenTrial | null>(null)
   const [sickLeaveLoading, setSickLeaveLoading] = useState(false)
   const [sickLeaveQuote, setSickLeaveQuote] = useState<{ key: PayrollReopenTrialKey; draft: SickLeaveDraft } | null>(null)
-  const reviewedTrial = useRef<{ candidate: PayrollReopenTrial; review: PayrollReopenSickLeaveReview } | null>(null)
+  const reviewedTrial = useRef<TrialInputs | null>(null)
+  const [adjustmentDraft, setAdjustmentDraft] = useState<AdjustmentDraft | null>(null)
   const trialVersion = useRef(0)
   const [target, setTarget] = useState<PayrollReopenTarget | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -144,6 +161,7 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
   const hasLockAccess = hasTrialAccess && access.can('payroll:lock')
   const canTrial = !!active && target?.employee_id === employeeId && target.status === 'eligible' && hasTrialAccess
   const canReviewSickLeave = canTrial && access.can(SICK_LEAVE_ASSESS)
+  const canReviewAdjustments = canTrial && access.can('payroll:adjust')
   const trialKey = useCallback((revisionId: number, originalDetailId: number): PayrollReopenTrialKey => ({
     taskId, employeeId, detailId: originalDetailId, revisionId, period,
   }), [taskId, employeeId, period])
@@ -163,10 +181,21 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
 
   useEffect(() => {
     if (canReviewSickLeave) return
-    if (reviewedTrial.current) setTrialResult(null)
-    reviewedTrial.current = null
+    if (reviewedTrial.current?.sickLeave) {
+      setTrialResult(null)
+      reviewedTrial.current = null
+    }
     setSickLeaveQuote(null)
   }, [canReviewSickLeave])
+
+  useEffect(() => {
+    if (canReviewAdjustments) return
+    setAdjustmentDraft(null)
+    if (reviewedTrial.current?.adjustment) {
+      setTrialResult(null)
+      reviewedTrial.current = null
+    }
+  }, [canReviewAdjustments])
 
   useEffect(() => {
     if (hasTrialAccess) return
@@ -188,6 +217,7 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
     if (busy.current || !alive()) return
     busy.current = true
     reviewedTrial.current = null
+    setAdjustmentDraft(null)
     setSickLeaveQuote(null)
     setTarget(null)
     setTrialResult(null)
@@ -252,7 +282,8 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
         }
         if (attempted) {
           if (receipt) {
-            if (receipt.calculation_ref !== attempted.candidate.calculation_ref) {
+            if (receipt.calculation_ref !== attempted.candidate.calculation_ref
+              || (attempted.adjustment && !matchesReopenAdjustmentChoices(receipt, attempted.adjustment))) {
               throw new ApiError(200, { code: 'INCOMPLETE_RESPONSE', message: '本次保存的试算凭据未能核对。' })
             }
             const superseded = latest && latest.saved_trial.id > receipt.saved_trial.id
@@ -268,6 +299,7 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
               setTrialNotice('未读到本次保存的回执。请重新核对本次病假，再试算和保存。')
             } else {
               setTrialResult(attempted.candidate)
+              if (attempted.adjustment) reviewedTrial.current = { candidate: attempted.candidate, adjustment: attempted.adjustment }
               setTrialNotice('未读到本次保存的回执。请核对原试算后，再决定是否重试保存。')
             }
           }
@@ -323,6 +355,7 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
     setSickLeaveLoading(true)
     setSickLeaveQuote(null)
     if (trialResult && !trialResult.saved_trial) setTrialResult(null)
+    setAdjustmentDraft(null)
     reviewedTrial.current = null
     pendingTrialSave.current = null
     setTrialNotice('')
@@ -347,12 +380,18 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
     }
   }
 
-  async function trial(sickLeave?: PayrollReopenSickLeaveReview) {
+  async function trial(newSickLeave?: PayrollReopenSickLeaveReview, adjustment?: PayrollReopenAdjustmentChoices) {
     if (busy.current || !alive() || !canTrial || !active || savedTrialReadFailed || trialSaveUnconfirmed || lockReadRequired) return
-    if (sickLeave && (!showSickLeaveQuote || showSickLeaveQuote.draft.quote_ref !== sickLeave.quote_ref)) return
+    if (newSickLeave && (!showSickLeaveQuote || showSickLeaveQuote.draft.quote_ref !== newSickLeave.quote_ref)) return
+    if (adjustment && (!canReviewAdjustments || !shownTrial || shownTrial.saved_trial
+      || adjustment.reference !== shownTrial.adjustment_review?.reference)) return
+    const previous = reviewedTrial.current
+    const sickLeave = newSickLeave ?? (previous?.candidate === shownTrial ? previous?.sickLeave : undefined)
+    if (sickLeave && !canReviewSickLeave) return
     const version = ++trialVersion.current
     busy.current = true
     reviewedTrial.current = null
+    setAdjustmentDraft(null)
     setSickLeaveQuote(null)
     setTrialLoading(true)
     pendingTrialSave.current = null
@@ -360,17 +399,18 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
     setTrialResult(null)
     setError('')
     try {
-      const result = await payrollReopenApi.trial(trialKey(active.id, currentDetailId), sickLeave)
+      const result = await payrollReopenApi.trial(trialKey(active.id, currentDetailId), sickLeave, adjustment)
       if (!alive() || trialVersion.current !== version) return
       if (pendingTrialLock.current?.rejection) {
         pendingTrialLock.current = null
         setLockNotice('')
       }
       const saved = lastSavedTrial.current
-      if (saved?.revision_id === active.id && saved.calculation_ref === result.calculation_ref) {
+      if (saved?.revision_id === active.id && saved.calculation_ref === result.calculation_ref
+        && hasCompleteReopenAdjustments(saved) === hasCompleteReopenAdjustments(result)) {
         setTrialResult({ ...saved, original_evidence: result.original_evidence })
       } else {
-        if (sickLeave) reviewedTrial.current = { candidate: result, review: sickLeave }
+        if (sickLeave || adjustment) reviewedTrial.current = { candidate: result, sickLeave, adjustment }
         setTrialResult(result)
       }
     } catch (e) {
@@ -399,13 +439,16 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
     if (busy.current || !alive() || !canTrial || !active || !trialResult || trialResult.saved_trial
       || trialResult.employee_id !== employeeId || trialResult.original_detail_id !== currentDetailId
       || trialResult.revision_id !== active.id || trialResult.period !== period || trialSaveUnconfirmed || savedTrialReadFailed
-      || lockReadRequired || showSickLeaveQuote) return
+      || lockReadRequired || showSickLeaveQuote || !canSaveTrial) return
     const reviewed = reviewedTrial.current
-    const sickLeave = reviewed && reviewed.candidate === trialResult ? reviewed.review : undefined
+    const inputs = reviewed?.candidate === trialResult ? reviewed : null
+    const sickLeave = inputs?.sickLeave
+    const adjustment = inputs?.adjustment
     if (sickLeave && !canReviewSickLeave) return
+    if (adjustment && !canReviewAdjustments) return
     const pending = pendingTrialSave.current
     const attempt = pending?.candidate === trialResult ? pending : {
-      candidate: trialResult, requestKey: newRequestId(), includesSickLeave: !!sickLeave,
+      candidate: trialResult, requestKey: newRequestId(), includesSickLeave: !!sickLeave, adjustment,
     }
     const key = trialKey(active.id, currentDetailId)
     const version = ++trialVersion.current
@@ -415,7 +458,7 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
     setTrialNotice('')
     reviewedTrial.current = null
     try {
-      const receipt = await payrollReopenApi.saveTrial(key, attempt.candidate.calculation_ref, attempt.requestKey, sickLeave)
+      const receipt = await payrollReopenApi.saveTrial(key, attempt.candidate.calculation_ref, attempt.requestKey, sickLeave, adjustment)
       if (!alive() || trialVersion.current !== version) return
       let latest: SavedPayrollReopenTrial | null = null
       try {
@@ -469,6 +512,7 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
     const reason = attempt.text.trim()
     busy.current = true
     reviewedTrial.current = null
+    setAdjustmentDraft(null)
     setSickLeaveQuote(null)
     setSaving(true)
     setTrialNotice('')
@@ -515,9 +559,31 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
   const shownTrial = canTrial && trialResult?.employee_id === employeeId
     && trialResult.revision_id === active?.id && trialResult.period === period
     && trialResult?.original_detail_id === currentDetailId ? trialResult : null
+  const adjustmentReview = shownTrial?.adjustment_review
+  const decisions = adjustmentDraft && adjustmentDraft.candidate === shownTrial ? adjustmentDraft.decisions : undefined
+  const selectedChoices = adjustmentReview ? adjustmentReview.rows.flatMap(row => {
+    const decision = decisions?.[row.id] ?? (adjustmentReview.complete ? row.decision : null)
+    return decision ? [{ id: row.id, decision }] : []
+  }) : []
+  const selectedAdjustments: PayrollReopenAdjustmentChoices | undefined = adjustmentReview
+    && selectedChoices.length > 0 && selectedChoices.length === adjustmentReview.rows.length
+    ? { reference: adjustmentReview.reference, choices: selectedChoices } : undefined
+  const adjustmentChanged = !!(shownTrial && adjustmentReview?.complete && decisions
+    && (!selectedAdjustments || !matchesReopenAdjustmentChoices(shownTrial, selectedAdjustments)))
+  const inputs = reviewedTrial.current
+  const canSaveTrial = !!shownTrial && hasCompleteReopenAdjustments(shownTrial)
+    && (!adjustmentReview || (canReviewAdjustments && !adjustmentChanged && !!inputs?.adjustment && inputs.candidate === shownTrial))
   const lockable = hasLockAccess && !lockReadRequired && !trialSaveUnconfirmed && !savedTrialReadFailed
-    && !pendingTrialLock.current?.rejection && shownTrial?.saved_trial
+    && !pendingTrialLock.current?.rejection && shownTrial?.saved_trial && hasCompleteReopenAdjustments(shownTrial)
     ? { ...shownTrial, saved_trial: shownTrial.saved_trial } : null
+
+  function changeAdjustment(id: number, decision: PayrollReopenAdjustmentDecision) {
+    if (!shownTrial || shownTrial.saved_trial || !canReviewAdjustments || actionBusy) return
+    setAdjustmentDraft(previous => ({
+      candidate: shownTrial,
+      decisions: { ...(previous?.candidate === shownTrial ? previous.decisions : {}), [id]: decision },
+    }))
+  }
 
   async function lock() {
     if (busy.current || !alive() || !lockable || !lockConfirmation || !sameSavedTrial(lockConfirmation, lockable)) return
@@ -534,7 +600,7 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
     try {
       const latest = await payrollReopenApi.readSavedTrial(key)
       if (!alive()) return
-      if (!latest || !sameSavedTrial(candidate, latest)) {
+      if (!latest || !hasCompleteReopenAdjustments(latest) || !sameSavedTrial(candidate, latest)) {
         pendingTrialLock.current = null
         setTrialResult(null)
         lastSavedTrial.current = null
@@ -620,8 +686,15 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
           onClick={() => void trial()}>试算新版工资</Button>
       </Space>}
       {shownTrial && <>
-        <TrialAmounts result={shownTrial} />
-        {!shownTrial.saved_trial && <Button type="primary" loading={savingTrial} disabled={actionBusy}
+        <TrialAmounts result={shownTrial} adjustmentChanged={adjustmentChanged} />
+        {adjustmentReview ? <PayrollReopenAdjustmentReview review={adjustmentReview} decisions={decisions}
+          showRows={canReviewAdjustments} saved={!!shownTrial.saved_trial}
+          disabled={actionBusy || trialSaveUnconfirmed || savedTrialReadFailed || lockReadRequired}
+          ready={!!selectedAdjustments} change={changeAdjustment}
+          recalculate={() => { if (selectedAdjustments) void trial(undefined, selectedAdjustments) }} />
+          : !hasCompleteReopenAdjustments(shownTrial) && <Alert type="warning" showIcon
+            message="这份工资有原调整，当前试算缺少逐笔核对资料。请重新试算后由获授权的薪资专员核对。" />}
+        {!shownTrial.saved_trial && canSaveTrial && <Button type="primary" loading={savingTrial} disabled={actionBusy}
           onClick={() => void saveTrial()}>保存为修订草稿</Button>}
         {lockable && <Button type="primary" loading={lockingTrial} disabled={actionBusy}
           onClick={() => setLockConfirmation(lockable)}>重新锁定工资</Button>}
@@ -646,8 +719,10 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
       {lockConfirmation && <>
         <p>{title}</p>
         <dl>
-          <dt>原工资实发（元）</dt><dd>{lockConfirmation.original.net_pay}</dd>
-          <dt>新版工资实发（元）</dt><dd>{lockConfirmation.proposed.net_pay}</dd>
+          <dt>{lockConfirmation.adjustment_review ? '原工资实发含调整（元）' : '原工资实发（元）'}</dt>
+          <dd>{lockConfirmation.adjustment_review?.original_final_net ?? lockConfirmation.original.net_pay}</dd>
+          <dt>{lockConfirmation.adjustment_review ? '新版工资实发含调整（元）' : '新版工资实发（元）'}</dt>
+          <dd>{lockConfirmation.adjustment_review?.proposed_final_net ?? lockConfirmation.proposed.net_pay}</dd>
           <dt>两版工资的实发差额（元）</dt><dd>{lockConfirmation.net_difference}</dd>
         </dl>
         <p>确认后，这名员工的本月锁定工资将使用新版明细。</p>

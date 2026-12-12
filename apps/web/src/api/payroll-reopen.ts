@@ -79,6 +79,25 @@ export interface PayrollReopenSickLeaveReview {
   confirm_no_days: boolean
 }
 
+export type PayrollReopenAdjustmentDecision = 'carry' | 'included'
+export interface PayrollReopenAdjustmentChoices {
+  reference: string
+  choices: { id: number; decision: PayrollReopenAdjustmentDecision }[]
+}
+export interface PayrollReopenAdjustmentReview {
+  reference: string
+  complete: boolean
+  original_final_net: string
+  proposed_final_net: string | null
+  rows: {
+    id: number
+    adjust_type: 'supplement' | 'reversal' | 'correction'
+    amount: string
+    reason: string
+    decision: PayrollReopenAdjustmentDecision | null
+  }[]
+}
+
 interface PayrollReopenSickLeaveQuote {
   employee_id: number
   revision_id: number
@@ -103,6 +122,7 @@ export interface PayrollReopenTrial {
   original_detail_id: number
   original: PayrollReopenAmounts
   original_evidence?: PayrollReopenOriginalEvidence | null
+  adjustment_review?: PayrollReopenAdjustmentReview
   proposed: PayrollReopenAmounts
   net_difference: string
   later_tax_review_required: boolean
@@ -202,6 +222,45 @@ function validOriginalEvidence(value: PayrollReopenTrial['original_evidence']) {
   )
 }
 
+export function hasCompleteReopenAdjustments(trial: PayrollReopenTrial): boolean {
+  return trial.adjustment_review?.complete ?? !trial.original_evidence?.adjustment_count
+}
+
+export function matchesReopenAdjustmentChoices(
+  result: PayrollReopenTrial, requested: PayrollReopenAdjustmentChoices,
+): boolean {
+  const review = result.adjustment_review
+  if (!review?.complete || review.reference !== requested.reference || review.rows.length !== requested.choices.length
+      || !requested.choices.length) return false
+  const choices = new Map(requested.choices.map(choice => [choice.id, choice.decision]))
+  return choices.size === requested.choices.length && review.rows.every(row => choices.get(row.id) === row.decision)
+}
+
+function validAdjustmentReview(result: PayrollReopenTrial): boolean {
+  const review = result.adjustment_review
+  const original = amountUnits(result.original.net_pay)
+  const proposed = amountUnits(result.proposed.net_pay)
+  const difference = amountUnits(result.net_difference)
+  if (review === undefined) return proposed - original === difference
+  if (!review || !validCalculationRef(review.reference) || typeof review.complete !== 'boolean'
+    || !validAmount(review.original_final_net) || !Array.isArray(review.rows)
+    || review.rows.some(row => !row || !isRecordId(row.id) || !['supplement', 'reversal', 'correction'].includes(row.adjust_type)
+      || !validAmount(row.amount) || typeof row.reason !== 'string'
+      || (row.decision !== null && row.decision !== 'carry' && row.decision !== 'included'))
+    || new Set(review.rows.map(row => row.id)).size !== review.rows.length) return false
+  const count = result.original_evidence?.adjustment_count
+  if (count === 0 || (count !== undefined && review.rows.length && review.rows.length !== count)) return false
+  const originalFinal = amountUnits(review.original_final_net)
+  if (review.rows.length && original + review.rows.reduce((sum, row) => sum + amountUnits(row.amount), 0n) !== originalFinal) {
+    return false
+  }
+  if (!review.complete) return review.proposed_final_net === null && proposed - original === difference
+  if (!validAmount(review.proposed_final_net) || review.rows.some(row => row.decision === null)) return false
+  const proposedFinal = amountUnits(review.proposed_final_net)
+  const carried = review.rows.reduce((sum, row) => row.decision === 'carry' ? sum + amountUnits(row.amount) : sum, 0n)
+  return proposedFinal - originalFinal === difference && (!review.rows.length || proposed + carried === proposedFinal)
+}
+
 function reopenPath(taskId: number) {
   return `/v1/payroll/tasks/${taskId}/reopen`
 }
@@ -228,7 +287,7 @@ function validTrial(result: PayrollReopenTrial | null | undefined, key: PayrollR
     || result.employee_id !== key.employeeId || result.original_detail_id !== key.detailId || result.period !== key.period
     || !validAmounts(result.original) || !validOriginalEvidence(result.original_evidence)
     || !validAmounts(result.proposed) || !validAmount(result.net_difference)
-    || amountUnits(result.proposed.net_pay) - amountUnits(result.original.net_pay) !== amountUnits(result.net_difference)
+    || !validAdjustmentReview(result)
     || typeof result.later_tax_review_required !== 'boolean'
     || !validCalculationRef(result.calculation_ref) || !Array.isArray(result.items) || !result.items.length
     || result.items.some(item => !item || !hasText(item.name) || !validAmount(item.amount)
@@ -291,12 +350,15 @@ export const payrollReopenApi = {
     if (!validSickLeaveQuote(result.sick_leave)) throw incompleteResponse()
     return result.sick_leave
   },
-  async trial(key: PayrollReopenTrialKey, sickLeaveReview?: PayrollReopenSickLeaveReview) {
+  async trial(key: PayrollReopenTrialKey, sickLeaveReview?: PayrollReopenSickLeaveReview,
+    adjustmentReview?: PayrollReopenAdjustmentChoices) {
     const result = await api.post<PayrollReopenTrial>(trialPath(key), {
       employee_id: key.employeeId,
       ...(sickLeaveReview ? { sick_leave_review: sickLeaveReview } : {}),
+      ...(adjustmentReview ? { adjustment_review: adjustmentReview } : {}),
     })
-    if (!validTrial(result, key) || result.saved_trial !== null) throw incompleteResponse()
+    if (!validTrial(result, key) || result.saved_trial !== null
+      || (adjustmentReview && !matchesReopenAdjustmentChoices(result, adjustmentReview))) throw incompleteResponse()
     return result
   },
   async readSavedTrial(key: PayrollReopenTrialKey, requestKey?: string): Promise<SavedPayrollReopenTrial | null> {
@@ -308,12 +370,15 @@ export const payrollReopenApi = {
     return { ...result, saved_trial: result.saved_trial }
   },
   async saveTrial(key: PayrollReopenTrialKey, calculationRef: string, requestKey: string,
-    sickLeaveReview?: PayrollReopenSickLeaveReview): Promise<SavedPayrollReopenTrial> {
+    sickLeaveReview?: PayrollReopenSickLeaveReview, adjustmentReview?: PayrollReopenAdjustmentChoices): Promise<SavedPayrollReopenTrial> {
     const result = await api.post<PayrollReopenTrial>(`${trialPath(key)}/save`, {
       employee_id: key.employeeId, calculation_ref: calculationRef, request_key: requestKey,
       ...(sickLeaveReview ? { sick_leave_review: sickLeaveReview } : {}),
+      ...(adjustmentReview ? { adjustment_review: adjustmentReview } : {}),
     })
-    if (!validTrial(result, key) || !result.saved_trial || result.calculation_ref !== calculationRef) throw incompleteResponse()
+    if (!validTrial(result, key) || !result.saved_trial || result.calculation_ref !== calculationRef
+      || !hasCompleteReopenAdjustments(result)
+      || (adjustmentReview && !matchesReopenAdjustmentChoices(result, adjustmentReview))) throw incompleteResponse()
     return { ...result, saved_trial: result.saved_trial }
   },
   async readLock(key: PayrollReopenTrialKey): Promise<PayrollReopenLock | null> {
@@ -325,7 +390,7 @@ export const payrollReopenApi = {
     return result
   },
   async lockTrial(key: PayrollReopenTrialKey, draft: SavedPayrollReopenTrial, requestKey: string) {
-    if (!validTrial(draft, key) || !draft.saved_trial) throw incompleteResponse()
+    if (!validTrial(draft, key) || !draft.saved_trial || !hasCompleteReopenAdjustments(draft)) throw incompleteResponse()
     const result = await api.post<PayrollReopenLock>(`${trialPath(key)}/lock`, {
       employee_id: key.employeeId, saved_trial_id: draft.saved_trial.id,
       calculation_ref: draft.calculation_ref, request_key: requestKey,

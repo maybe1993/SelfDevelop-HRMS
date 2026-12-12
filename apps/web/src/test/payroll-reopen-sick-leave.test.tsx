@@ -3,7 +3,8 @@ import zhCN from 'antd/locale/zh_CN'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { api, ApiError, type CurrentUser } from '../api/client'
-import type { PayrollReopenSickLeaveReview, PayrollReopenTarget, PayrollReopenTrial } from '../api/payroll-reopen'
+import type { PayrollReopenAdjustmentChoices, PayrollReopenLock, PayrollReopenSickLeaveReview,
+  PayrollReopenTarget, PayrollReopenTrial } from '../api/payroll-reopen'
 import type { SickLeaveDraft } from '../api/sick-leave-pay'
 import { PayrollReopenReview } from '../components/PayrollReopenReview'
 import { RoleAccessProvider } from '../components/RoleAccess'
@@ -238,4 +239,180 @@ it('重新读取办理进度后丢弃未保存的核对与试算', async () => {
   expect(vi.mocked(api.post).mock.calls.filter(([url]) => url === trialPath).at(-1)).toEqual([
     trialPath, { employee_id: 42 },
   ])
+})
+
+const adjustmentReference = 'f5'.repeat(32)
+const adjustmentCalculationRef = 'a6'.repeat(32)
+const originalAdjustments = { adjustment_count: 2, payslip_issued: false,
+  payslip_acknowledged: false, bank_export_count: null, payment_status: 'unconfirmed' as const }
+const pendingAdjustments: PayrollReopenTrial = { ...trial, original_evidence: originalAdjustments, adjustment_review: {
+  reference: adjustmentReference, complete: false, original_final_net: '1005.00', proposed_final_net: null,
+  rows: [
+    { id: 81, adjust_type: 'supplement', amount: '20.00', reason: '原计件补发', decision: null },
+    { id: 82, adjust_type: 'reversal', amount: '-5.00', reason: '原冲销扣回', decision: null },
+  ],
+} }
+const adjustmentChoices: PayrollReopenAdjustmentChoices = {
+  reference: adjustmentReference, choices: [{ id: 81, decision: 'carry' }, { id: 82, decision: 'included' }],
+}
+const reviewedAdjustments: PayrollReopenTrial = { ...pendingAdjustments, calculation_ref: adjustmentCalculationRef,
+  net_difference: '20.00', adjustment_review: {
+    ...pendingAdjustments.adjustment_review!,
+    complete: true, proposed_final_net: '1025.00',
+    rows: pendingAdjustments.adjustment_review!.rows.map((row, index) => ({
+      ...row, decision: adjustmentChoices.choices[index].decision,
+    })),
+  },
+}
+const adjuster = { ...user, permissions: [...user.permissions, 'payroll:adjust'] }
+const locker = { ...user, permissions: [...user.permissions, 'payroll:lock'] }
+const adjustmentHeading = '原工资调整核对'
+const retestLabel = '按原调整确认结果重新试算'
+const savedMeta = { id: 16, operator: '保存操作人', created_at: '2026-12-12T10:04:00Z' }
+
+it('两笔原调整须逐笔确认再试算，保存沿用同一份病假核定和调整选择', async () => {
+  vi.mocked(api.post).mockImplementation(async (url, body) => {
+    if (url === `${reopenPath}/preview`) return { items: [target] } as never
+    if (url === quotePath) return envelope as never
+    if (url === trialPath) return ('adjustment_review' in (body as object) ? reviewedAdjustments : pendingAdjustments) as never
+    if (url === savePath) {
+      saved = { ...reviewedAdjustments, saved_trial: savedMeta }
+      return saved as never
+    }
+    throw new Error('出现未声明的办理请求。')
+  })
+  render(view(adjuster))
+  const main = await dialog(title)
+  confirmReview(await openQuote(main))
+  const pending = within(await main.findByRole('region', { name: adjustmentHeading }))
+  const first = within(pending.getByRole('group', { name: '原调整第 1 笔' }))
+  const second = within(pending.getByRole('group', { name: '原调整第 2 笔' }))
+  for (const choice of pending.getAllByRole('radio')) expect(choice).not.toBeChecked()
+  expect(main.getByText('两版工资调整前的实发差额')).toBeInTheDocument()
+  expect(main.getByText('待核对原调整')).toBeInTheDocument()
+  expect(main.queryByRole('button', { name: '保存为修订草稿' })).not.toBeInTheDocument()
+  fireEvent.click(first.getByRole('radio', { name: '沿用到新版' }))
+  expect(pending.getByRole('button', { name: retestLabel })).toBeDisabled()
+  fireEvent.click(second.getByRole('radio', { name: '已计入新版' }))
+  expect(main.queryByRole('button', { name: '保存为修订草稿' })).not.toBeInTheDocument()
+  fireEvent.click(pending.getByRole('button', { name: retestLabel }))
+  const comparison = within(await main.findByRole('row', { name: /实发（含调整）/ }))
+  expect(comparison.getByText('1005.00')).toBeInTheDocument()
+  expect(comparison.getByText('1025.00')).toBeInTheDocument()
+  expect(main.getByText('两版工资的实发差额')).toBeInTheDocument()
+  expect(vi.mocked(api.post).mock.calls.filter(([url]) => url === trialPath)).toEqual([
+    [trialPath, { employee_id: 42, sick_leave_review: reviewed }],
+    [trialPath, { employee_id: 42, sick_leave_review: reviewed, adjustment_review: adjustmentChoices }],
+  ])
+  const revised = within(await main.findByRole('group', { name: '原调整第 2 笔' }))
+  fireEvent.click(revised.getByRole('radio', { name: '沿用到新版' }))
+  expect(main.getByText('实发差额待重新试算。')).toBeInTheDocument()
+  expect(main.queryByRole('button', { name: '保存为修订草稿' })).not.toBeInTheDocument()
+  fireEvent.click(revised.getByRole('radio', { name: '已计入新版' }))
+  fireEvent.click(main.getByRole('button', { name: '保存为修订草稿' }))
+  await main.findByText('修订草稿已保存，仍待重新锁定。')
+  expect(api.post).toHaveBeenCalledWith(savePath, {
+    employee_id: 42, calculation_ref: adjustmentCalculationRef, request_key: expect.any(String),
+    sick_leave_review: reviewed, adjustment_review: adjustmentChoices,
+  })
+  fireEvent.click(main.getByRole('button', { name: '重新读取办理进度' }))
+  const savedReview = within(await main.findByRole('region', { name: adjustmentHeading }))
+  expect(savedReview.getByText('已计入新版')).toBeInTheDocument()
+  expect(savedReview.queryByRole('radio')).not.toBeInTheDocument()
+  expect(vi.mocked(api.post).mock.calls.filter(([url]) => url === quotePath)).toHaveLength(1)
+})
+
+it('没有调整权限时只展示金额合计，待确认的调整不能保存或重锁', async () => {
+  vi.mocked(api.post).mockImplementation(async url => {
+    if (url === `${reopenPath}/preview`) return { items: [target] } as never
+    if (url === trialPath) return { ...pendingAdjustments, adjustment_review: {
+      ...pendingAdjustments.adjustment_review, rows: [],
+    } } as never
+    throw new Error('出现未声明的办理请求。')
+  })
+  render(view(locker))
+  const main = await dialog(title)
+  fireEvent.click(await main.findByRole('button', { name: '试算新版工资' }))
+  const comparison = within(await main.findByRole('row', { name: /实发（含调整）/ }))
+  expect(comparison.getByText('1005.00')).toBeInTheDocument()
+  await main.findByText('请由有工资调整权限的薪资专员逐笔确认原调整。')
+  expect(main.queryByText('原计件补发')).not.toBeInTheDocument()
+  expect(main.queryByRole('radio')).not.toBeInTheDocument()
+  expect(main.queryByRole('button', { name: retestLabel })).not.toBeInTheDocument()
+  expect(main.queryByRole('button', { name: '保存为修订草稿' })).not.toBeInTheDocument()
+  expect(main.queryByRole('button', { name: '重新锁定工资' })).not.toBeInTheDocument()
+})
+
+it.each([
+  { label: '核对引用', change: { reference: 'b7'.repeat(32) } },
+  { label: '实发金额', change: { original_final_net: '1006.00' } },
+])('重新试算回执的$label不符时清除候选并禁止保存', async ({ change }) => {
+  vi.mocked(api.post).mockImplementation(async (url, body) => {
+    if (url === `${reopenPath}/preview`) return { items: [target] } as never
+    if (url === trialPath) return ('adjustment_review' in (body as object)
+      ? { ...reviewedAdjustments, adjustment_review: { ...reviewedAdjustments.adjustment_review, ...change } }
+      : pendingAdjustments) as never
+    throw new Error('出现未声明的办理请求。')
+  })
+  render(view(adjuster))
+  const main = await dialog(title)
+  fireEvent.click(await main.findByRole('button', { name: '试算新版工资' }))
+  const review = within(await main.findByRole('region', { name: adjustmentHeading }))
+  fireEvent.click(within(review.getByRole('group', { name: '原调整第 1 笔' })).getByRole('radio', { name: '沿用到新版' }))
+  fireEvent.click(within(review.getByRole('group', { name: '原调整第 2 笔' })).getByRole('radio', { name: '已计入新版' }))
+  fireEvent.click(review.getByRole('button', { name: retestLabel }))
+  await main.findByText('未收到可核对的完整试算结果，请重新读取办理进度。')
+  expect(main.queryByRole('region', { name: adjustmentHeading })).not.toBeInTheDocument()
+  expect(main.queryByRole('button', { name: '保存为修订草稿' })).not.toBeInTheDocument()
+  expect(api.post).not.toHaveBeenCalledWith(savePath, expect.anything())
+})
+
+it.each([
+  { label: '兼容未核对草稿', candidate: pendingAdjustments },
+  { label: '旧格式只提供原调整笔数', candidate: { ...pendingAdjustments, adjustment_review: undefined } },
+])('$label 可以回读而不能重锁', async ({ candidate }) => {
+  saved = { ...candidate, saved_trial: savedMeta }
+  render(view({ ...adjuster, permissions: [...adjuster.permissions, 'payroll:lock'] }))
+  const main = await dialog(title)
+  await main.findByText('两版工资调整前的实发差额')
+  expect(main.getByRole('button', { name: '试算新版工资' })).toBeEnabled()
+  expect(main.queryByRole('button', { name: '重新锁定工资' })).not.toBeInTheDocument()
+  expect(main.queryByRole('button', { name: '保存为修订草稿' })).not.toBeInTheDocument()
+})
+
+it('有锁定权限的薪资专员可锁定已完成草稿，不必读取逐笔原调整或重复确认', async () => {
+  saved = { ...reviewedAdjustments, saved_trial: savedMeta, adjustment_review: {
+    ...reviewedAdjustments.adjustment_review!, rows: [],
+  } }
+  const lockPath = `${trialPath}/lock`
+  const completedLock: PayrollReopenLock = {
+    status: 'locked', revision_id: 7, original_detail_id: 21, replacement_detail_id: 99, employee_id: 42, period,
+    saved_trial_id: savedMeta.id, calculation_ref: adjustmentCalculationRef, net_difference: '20.00',
+    payment_status: 'unconfirmed', locked_by: '锁定操作人', locked_at: '2026-12-12T10:10:00Z',
+  }
+  let locked = false
+  vi.mocked(api.post).mockImplementation(async url => {
+    if (url === `${reopenPath}/preview`) return { items: [locked
+      ? { ...target, detail_id: 99, can_register: true, revisions: [], previous_locks: [completedLock] } : target] } as never
+    if (url === lockPath) {
+      locked = true
+      return completedLock as never
+    }
+    throw new Error('出现未声明的办理请求。')
+  })
+  render(view(locker))
+  const main = await dialog(title)
+  expect(await main.findByText('1025.00')).toBeInTheDocument()
+  expect(main.queryByRole('radio')).not.toBeInTheDocument()
+  expect(main.queryByText('原计件补发')).not.toBeInTheDocument()
+  fireEvent.click(await main.findByRole('button', { name: '重新锁定工资' }))
+  const confirm = await dialog('确认重新锁定这名员工的工资？')
+  expect(confirm.getByText('原工资实发含调整（元）')).toBeInTheDocument()
+  expect(confirm.getByText('1025.00')).toBeInTheDocument()
+  expect(confirm.getByText(/单独办理新版工资条的发放和实际付款/)).toBeInTheDocument()
+  fireEvent.click(confirm.getByRole('button', { name: '确认重新锁定' }))
+  expect(await main.findByText('这名员工的本月工资已重新锁定。')).toBeInTheDocument()
+  expect(api.post).toHaveBeenCalledWith(lockPath, { employee_id: 42, saved_trial_id: savedMeta.id,
+    calculation_ref: adjustmentCalculationRef, request_key: expect.any(String) })
+  expect(api.post).not.toHaveBeenCalledWith(savePath, expect.anything())
 })
