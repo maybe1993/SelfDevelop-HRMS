@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Alert, App, Form, Input, InputNumber, Modal, Select, Spin } from 'antd'
 import { portalApi } from '../api/portal'
-import { ApiError } from '../api/client'
+import { ApiError, isWriteResultUnconfirmed } from '../api/client'
 import { ErrorState } from './States'
 
 export function OvertimeResubmitModal({ requestId, onClose, onSubmitted }: {
@@ -46,6 +46,9 @@ export function OvertimeResubmitModal({ requestId, onClose, onSubmitted }: {
     } catch (e) { if (!(e && typeof e === 'object' && 'errorFields' in e)) setError(e) }
     finally { setSaving(false) }
   }
+  const needsReadback = ready && (!(error instanceof ApiError) || isWriteResultUnconfirmed(error))
+  const errorTitle = !ready ? '暂时无法读取原申请'
+    : needsReadback ? '暂时无法确认是否已重新提交' : '加班申请未能重新提交'
   return <Modal title="修改加班时段后重提" open={requestId != null} onCancel={() => { if (!saving) onClose() }} onOk={() => void save()}
     okText="确认修改并重提" cancelText="返回" confirmLoading={saving} okButtonProps={{ disabled: !ready || loading }} closable={!saving} maskClosable={!saving} keyboard={!saving}>
     {loading ? <Spin /> : null}
@@ -60,6 +63,10 @@ export function OvertimeResubmitModal({ requestId, onClose, onSubmitted }: {
       <Form.Item name="end_time" label="重提结束时间" rules={[{ required: true }]}><Input type="time" /></Form.Item>
       <Form.Item name="hours" label="重提加班小时数" rules={[{ required: true }]}><InputNumber stringMode min="0.01" max="24" precision={2} style={{ width: '100%' }} /></Form.Item>
     </Form>
-    {error ? <ErrorState error={error} /> : null}
+    {error ? <ErrorState
+      title={errorTitle}
+      error={needsReadback ? null : error}
+      fallbackMessage={needsReadback ? '请到「我的申请」核对，确认未提交后再重试。' : '请关闭后重试。'}
+    /> : null}
   </Modal>
 }

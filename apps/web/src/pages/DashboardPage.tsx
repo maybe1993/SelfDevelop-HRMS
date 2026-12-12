@@ -159,7 +159,8 @@ function DashboardContent({ user }: { user: CurrentUser }) {
                         <Text strong>{requestTitle(t.business_type, t.form?.title)}</Text>
                         <Text type="secondary" style={{ fontSize: 12 }}>{t.node_name}</Text>
                         <Text type="secondary" style={{ fontSize: 12 }}>
-                          申请人：{typeof t.form?.applicant_name === "string" ? t.form.applicant_name : `#${t.applicant_id}`}
+                          申请人：{typeof t.form?.applicant_name === 'string' && t.form.applicant_name.trim()
+                            ? t.form.applicant_name : '姓名待核对'}
                         </Text>
                       </Space>
                       <ApprovalContent item={t}/>

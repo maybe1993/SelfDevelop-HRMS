@@ -27,6 +27,7 @@ import {
 } from '../api/scheduling'
 import { ErrorState, LoadingSkeleton, PageHeader } from '../components/States'
 import { VirtualizedTable } from '../components/VirtualizedTable'
+import { leaveLabel } from '../utils/leave-label'
 import { actualPunctualityText, attendanceDisplay, attendanceExceptionText, formatDuration, punchTimeText, punctualityAbnormalities } from '../utils/attendance'
 
 function selectionClock(minute: number) {
@@ -206,16 +207,19 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
         || new Set(res.items.map(r => r.id)).size !== res.items.length) {
         throw new Error('本页记录不完整或已变化，请刷新后重试')
       }
+      // 重新查询可能在调动后成功返回更小的范围。旧详情和先前发出的详情查询一并失效。
+      closeDetails()
       if (tab === 'daily') setRows((res.items as RecordRow[]).map(attendanceDisplay))
       else setSpecials(res.items as unknown as SpecialRecordRow[])
       setTotal(res.total)
       if (freshness) setPending(freshness)
       setLoadedKey(queryKey)
+      return res.items
     } catch (e) {
       if (!isCurrent()) return
       if (e instanceof ApiError && e.status === 401) expireSession()
       else {
-        if (e instanceof ApiError && e.status === 403) closeDetails()
+        if (e instanceof ApiError && (e.status === 403 || e.status === 404)) closeDetails()
         setError(e)
       }
     } finally {
@@ -269,8 +273,8 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
           const result = await schedulingApi.revokeMakeup(punch.id, reason.trim())
           if (!isCurrentPage() || sessionExpired.current) return
           message.success(result.message)
-          await openDetail(recordId)
-          await load()
+          const refreshed = await load()
+          if (refreshed?.some(row => row.id === recordId)) await openDetail(recordId)
         } catch (error) {
           if (!isCurrentPage() || sessionExpired.current) return
           if (error instanceof ApiError && error.status === 401) expireSession()
@@ -546,7 +550,8 @@ function AttendanceRecordsContent({ canReadLeave, canCalculate }: { canReadLeave
               locale={{ emptyText: '当天无请假' }}
               dataSource={detail.leaves}
               columns={[
-                { title: '假别', dataIndex: 'leave_type', width: 90 },
+                { title: '假别', dataIndex: 'leave_type', width: 120,
+                  render: (key: string, row) => leaveLabel(key, row.leave_type_label) },
                 { title: '起止时间', key: 't', width: 230,
                   render: (_, r) => `${r.start_date ?? ''} ${r.start_time} 至 ${r.end_date ?? ''} ${r.end_time}` },
                 { title: '状态', dataIndex: 'status', width: 80,

@@ -81,6 +81,8 @@ async def project_rows(db, principal, instances):
             view["step_fields_configured"] = True
         view.update(can_act=any(item["allowed_actions"] for item in pending_nodes), pending_nodes=pending_nodes)
         result.append(view)
+    from app.services.leave_labels import attach_approval_leave_labels
+    await attach_approval_leave_labels(db, result)
     return result
 
 

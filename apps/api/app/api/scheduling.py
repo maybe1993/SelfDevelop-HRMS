@@ -1074,6 +1074,8 @@ async def daily_record_detail(
         leaves = [lv for lv in leaves
                   if (lv.start_date-r.work_date).days*1440+lv.start_minute < detail_end
                   and (lv.end_date-r.work_date).days*1440+lv.end_minute > 0]
+    from app.services.leave_labels import visible_leave_names
+    leave_names = await visible_leave_names(db, {lv.leave_type for lv in leaves})
 
     specials = (await db.execute(
         select(AttendanceSpecial).where(
@@ -1144,6 +1146,7 @@ async def daily_record_detail(
         "leaves": [{
             "id": lv.id,
             "leave_type": lv.leave_type,
+            "leave_type_label": leave_names[lv.leave_type],
             "start_date": lv.start_date.isoformat(),
             "end_date": lv.end_date.isoformat(),
             "start_time": _fmt_minute(lv.start_minute),

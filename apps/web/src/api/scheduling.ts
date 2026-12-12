@@ -190,6 +190,7 @@ export interface RecordDetail {
   leaves: {
     id: number
     leave_type: string
+    leave_type_label?: string
     start_date?: string
     end_date?: string
     start_time: string
@@ -373,6 +374,7 @@ export interface MonthlyReportRow {
   absent_days: number
   missing_punch_days: number
   leave_days_by_type?: Record<string, number>
+  leave_type_labels?: Record<string, string>
 }
 
 export interface LeaveQuotaRow {

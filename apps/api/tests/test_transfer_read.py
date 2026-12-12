@@ -14,10 +14,13 @@ from tests.test_training_write_access import training_writer, wait_for_holder  #
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("which", ["none", "actor", "target"])
+@pytest.mark.parametrize("which", ["none", "actor", "target", "self"])
 async def test_daily_read_during_department_transfer(training_writer, which):
     s = training_writer
     actor, target = s.people[:2]
+    if which == 'self':
+        target = actor
+    visible = which in ('none', 'self')
     moving = target if which == 'target' else actor
     reason = '日报等待期间部门调动演示'
     async with s.factory.begin() as db:
@@ -34,7 +37,7 @@ async def test_daily_read_during_department_transfer(training_writer, which):
 
     try:
         before = await original()
-        reader = await login_reader(s, ['attendance:read'], 'dept')
+        reader = await login_reader(s, ['attendance:read'], 'self' if which == 'self' else 'dept')
         current = await reader.get(path)
         assert current.status_code == 200 and current.json()['record']['actual_minutes'] == 437
         cookie = reader.cookies['session_id']
@@ -57,14 +60,14 @@ async def test_daily_read_during_department_transfer(training_writer, which):
         assert reader.cookies['session_id'] == cookie
         assert (await reader.get('/api/v1/auth/me')).status_code == 200
         later = await reader.get(path)
-        assert later.status_code == (200 if which == 'none' else 404)
+        assert later.status_code == (200 if visible else 404)
         admin, login = await s.login(is_admin=True)
         assert login.status_code == 200
         checked = await admin.get(path)
         assert checked.status_code == 200 and checked.json()['record']['actual_minutes'] == 437
         assert before == await original()
         print('DEPARTMENT_RECHECK', which, current.status_code, result.status_code, later.status_code, checked.status_code)
-        if which == 'none':
+        if visible:
             assert result.status_code == 200 and result.json() == current.json()
         else:
             assert result.status_code == 404 and 'actual_minutes' not in result.text

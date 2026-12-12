@@ -840,6 +840,8 @@ async def my_todo(
         row = project_step_row(row, step, principal)
         row.update(step_proof_fields(row, principal, i.id, proofs))
         result.append(attach_notes(row, notes.get(i.id, []), principal, step))
+    from app.services.leave_labels import attach_approval_leave_labels
+    await attach_approval_leave_labels(db, result)
     return result
 
 

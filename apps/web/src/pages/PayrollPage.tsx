@@ -21,8 +21,8 @@ import { PAYROLL_REOPEN } from '../api/payroll-reopen'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import {
-  Alert, App, Card, Checkbox, DatePicker, Descriptions, Form, Input, InputNumber,
-  Select, Space, Steps, Table, Tag, Tooltip, Typography,
+  Alert, App, Button, Card, Checkbox, DatePicker, Descriptions, Form, Input, InputNumber,
+  Popover, Select, Space, Steps, Table, Tag, Tooltip, Typography,
 } from 'antd'
 import {
   CheckCircleOutlined, DeleteOutlined, EditOutlined,
@@ -75,6 +75,10 @@ function StatusTag({ status }: { status: string }) {
   return <Tag color={t.color}>{t.label}</Tag>
 }
 
+function formulaUsesVariables(formula: string | null | undefined) {
+  return /\b[A-Za-z_][A-Za-z0-9_]*\b/.test(formula ?? '')
+}
+
 /** 当前应处的流程步骤（用于顶部 Steps 高亮）。 */
 function currentStep(scheme: SalaryScheme | null, tasks: PayrollTask[]): number {
   if (!scheme) return 0
@@ -125,7 +129,8 @@ function PayrollContent() {
   const [calendarReload, setCalendarReload] = useState(0)
   const [itemModal, setItemModal] = useState(false)
   const [editingItem, setEditingItem] = useState<SalaryItem | null>(null)
-  const [variables, setVariables] = useState<VariableGroup[]>([])
+  const [variables, setVariables] = useState<VariableGroup[] | null>()
+  const [catalogReload, setCatalogReload] = useState(0)
   const [problems, setProblems] = useState<ValidateProblem[] | null>(null)
   const [period, setPeriod] = useState<string>(() => {
     const d = new Date()
@@ -206,13 +211,22 @@ function PayrollContent() {
 
   const step = useMemo(() => currentStep(selected, tasks), [selected, tasks])
 
-  // W15 反馈③：公式列显示中文名需要变量目录——首次进入页面静默加载
   useEffect(() => {
-    if (variables.length === 0) {
-      payrollApi.variableCatalog().then(setVariables).catch(() => { /* 展示降级为编码 */ })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    if (!amountsVisible) return
+    let current = true
+    payrollApi.variableCatalog().then((groups) => {
+      if (current && isCurrentPage()) setVariables(groups)
+    }).catch(() => {
+      if (current && isCurrentPage()) setVariables(null)
+    })
+    return () => { current = false }
+  }, [amountsVisible, catalogReload, isCurrentPage])
+
+  const reloadVariables = () => {
+    if (!amountsVisible || !isCurrentPage() || variables === undefined) return
+    setVariables(undefined)
+    setCatalogReload((reload) => reload + 1)
+  }
 
   const createScheme = async (values: SchemeFormValues) => {
     if (!isCurrentPage() || !canCreateScheme) return
@@ -345,34 +359,20 @@ function PayrollContent() {
     })
   }
 
-  const openVarCatalog = async () => {
-    if (variables.length === 0) {
-      try {
-        setVariables(await payrollApi.variableCatalog())
-      } catch {
-        // 目录加载失败不阻断，公式仍可手写
-      }
-    }
-  }
-
   const insertVariable = (code: string) => {
     const cur = String(itemForm.getFieldValue('formula') ?? '')
     itemForm.setFieldsValue({ formula: cur ? `${cur} ${code} ` : `${code} ` })
   }
 
-  /** W15 反馈③：公式里的变量编码 → 中文显示名（考勤_工作日加班分钟 等）。 */
   const codeToLabel = useMemo(() => {
-    const m: Record<string, string> = {}
-    variables.forEach((g) => g.items.forEach((it) => { m[it.code] = it.label }))
-    return m
+    return new Map(variables?.flatMap((group) => group.items.map((item) => [item.code, item.label] as const)))
   }, [variables])
 
-  const prettifyFormula = useCallback((formula: string | null | undefined): string => {
-    if (!formula) return ''
-    if (Object.keys(codeToLabel).length === 0) return formula
-    // 变量编码形如 [A-Za-z_][A-Za-z0-9_]*；数字/运算符/括号原样保留
-    return formula.replace(/[A-Za-z_][A-Za-z0-9_]*/g, (tok) => codeToLabel[tok] ?? tok)
-  }, [codeToLabel])
+  const showCatalogStatus = amountsVisible && codeToLabel.size === 0
+    && items.some((item) => formulaUsesVariables(item.formula))
+  const retryCatalogButton = (
+    <Button size="small" onClick={reloadVariables}>重新读取公式名称</Button>
+  )
 
   const doValidate = async () => {
     if (!selected) return
@@ -491,11 +491,20 @@ function PayrollContent() {
     { title: '名称', dataIndex: 'name', width: 140 },
     {
       title: '公式', dataIndex: 'formula',
-      render: (f: string) => (
-        <Tooltip title={f}>
-          <Text code copyable={{ text: f }}>{prettifyFormula(f) || f}</Text>
+      render: (formula: string | null) => {
+        if (!amountsVisible || formula === '***') return '***'
+        if (!formula) return null
+        const copyable = { text: formula, tooltips: ['复制原公式', '已复制原公式'] }
+        if (codeToLabel.size === 0 && formulaUsesVariables(formula)) {
+          return <Popover trigger="click" content={<Text code copyable={copyable}>{formula}</Text>}>
+            <Button type="link" size="small">查看原公式</Button>
+          </Popover>
+        }
+        const label = formula.replace(/\b[A-Za-z_][A-Za-z0-9_]*\b/g, (code) => codeToLabel.get(code) ?? code)
+        return <Tooltip title={formula}>
+          <Text code copyable={copyable}>{label}</Text>
         </Tooltip>
-      ),
+      },
     },
     {
       title: '类型', dataIndex: 'item_type', width: 90,
@@ -702,6 +711,15 @@ function PayrollContent() {
                 {selected.work_calendar_name || (selected.work_calendar_id ? `日历编号 ${selected.work_calendar_id}` : '请核对方案')}
               </Descriptions.Item>}
             </Descriptions>
+            {showCatalogStatus && <Alert
+              type={variables === undefined ? 'info' : 'warning'}
+              showIcon
+              message={variables === undefined ? '正在读取公式中的中文项目名称。'
+                : variables === null ? '暂时无法读取公式中的中文项目名称。' : '没有可用的公式中文项目名称。'}
+              description={variables === undefined ? undefined : '可查看原公式，也可以重新读取中文名称。'}
+              action={variables === undefined ? undefined : retryCatalogButton}
+              style={{ marginTop: 12 }}
+            />}
             <Table
               rowKey="id"
               size="small"
@@ -907,11 +925,14 @@ function PayrollContent() {
           </Form.Item>
           {/* W12 用户反馈①：变量目录内嵌编辑界面（左表右变量 + 搜索） */}
           {amountsVisible && <Alert type="warning" showIcon message={amountNotice} />}
-          <VariablePanel
-            variables={variables}
-            ensureLoaded={openVarCatalog}
-            onInsert={insertVariable}
-          />
+          {amountsVisible && (variables === undefined ? <Text>正在读取可填入公式的工资项目。</Text>
+            : variables === null ? <Alert
+                type="warning"
+                showIcon
+                message="暂时无法读取工资项目，可以手动填写公式。"
+                action={retryCatalogButton}
+              />
+              : <VariablePanel variables={variables} onInsert={insertVariable} />)}
           <Space size={12}>
             <Form.Item name="item_type" label="类型" initialValue="income">
               <Select
@@ -948,20 +969,12 @@ function PayrollContent() {
 
 /** 变量面板（左侧来源表 / 右侧变量列表 / 顶部搜索）—— 分组顺序由后端保证。 */
 
-function VariablePanel({
-  variables, ensureLoaded, onInsert,
-}: {
+function VariablePanel({ variables, onInsert }: {
   variables: VariableGroup[]
-  ensureLoaded: () => void | Promise<void>
   onInsert: (code: string) => void
 }) {
   const [selectedGroup, setSelectedGroup] = useState<string>('')
   const [search, setSearch] = useState('')
-
-  useEffect(() => {
-    void ensureLoaded()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   useEffect(() => {
     if (variables.length && !selectedGroup) setSelectedGroup(variables[0].group)

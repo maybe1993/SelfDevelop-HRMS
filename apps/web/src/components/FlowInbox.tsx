@@ -9,7 +9,7 @@ import { ApprovalFieldValue } from './ApprovalContent'
 type Kind = 'notice' | 'copy' | 'approval_due' | 'unknown'
 type Receipt = { id: number; kind: Kind; business_type: string; received_at: string; is_read: boolean }
 type Page = { rows: Receipt[]; next_before_id: number | null }
-type Detail = Receipt & { pending?: boolean; fields: { key: string; label: string; value: string | number | boolean }[] }
+type Detail = Receipt & { pending?: boolean; fields: { key: string; label: string; leave_type_label?: string; value: string | number | boolean }[] }
 const endpoint = '/v1/my/flow-inbox'
 const names = { notice: '办理提醒', copy: '抄送', approval_due: '审批超时提醒', unknown: '历史收件' }
 
@@ -73,7 +73,7 @@ export function FlowInbox() {
           ? '这项审批已超过办理时限。请到「待我审批」核对后办理。'
           : '这项待办已结束。请在「待我审批」查看当前需要办理的事项。') :
         detail.fields.length ? <Descriptions column={1} items={detail.fields.map(f => ({ key: f.key, label: f.label,
-          children: <ApprovalFieldValue field={f.key} value={f.value} /> }))} /> : '这条收件记录没有可供你查看的申请内容。'}
+          children: <ApprovalFieldValue field={f.key} value={f.value} leaveName={f.leave_type_label} /> }))} /> : '这条收件记录没有可供你查看的申请内容。'}
     </Modal>
   </Card>
 }

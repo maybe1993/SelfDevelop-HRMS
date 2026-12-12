@@ -2,7 +2,7 @@ import { App, ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { CurrentUser } from '../api/client'
+import { ApiError, type CurrentUser } from '../api/client'
 import { schedulingApi, type CreditHistory, type LeaveQuotaRow, type MonthlyReportRow, type RecordDetail, type RecordRow } from '../api/scheduling'
 import AttendanceRecordsPage from '../pages/AttendanceRecordsPage'
 import AttendanceReportPage from '../pages/AttendanceReportPage'
@@ -36,7 +36,7 @@ function dailyRow(id: number, name: string): RecordRow {
 function dailyDetail(record: RecordRow, label: string): RecordDetail {
   return {
     record: { ...record, shift_name: '合成白班' }, punches: [], specials: [],
-    leaves: [{ id: 21, leave_type: `${label}假别`, start_time: '15:00', end_time: '16:00', status: 'approved', reason: `${label}请假事由` }],
+    leaves: [{ id: 21, leave_type: 'family_care', leave_type_label: `${label}假别`, start_time: '15:00', end_time: '16:00', status: 'approved', reason: `${label}请假事由` }],
     specials_by_type: { overtime: [], business_trip: [], outing: [], compensatory: [
       { id: 22, start_date: date, end_date: date, hours: 1, reason: `${label}调休事由` },
     ] },
@@ -213,4 +213,49 @@ it('月报历史额度的确认弹窗收到 401 时清空旧请假和额度明�
   expect(fetch).toHaveBeenCalledOnce()
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   expect(screen.queryByText(/本年度涉及的旧请假记录|旧调休余额|合成旧请假核对说明/)).not.toBeInTheDocument()
+})
+
+it.each([404, 200])('人员范围改变后重新读取日报（%s），旧假别和事由清除', async status => {
+  const row = dailyRow(1, '原部门日报员工')
+  const list = vi.spyOn(schedulingApi, 'records').mockResolvedValueOnce({ total: 1, items: [row] })
+  if (status === 404) list.mockRejectedValueOnce(new ApiError(404, { code: 'NOT_FOUND', message: '请按新范围查询' }))
+  else list.mockResolvedValueOnce({ total: 0, items: [] })
+  vi.spyOn(schedulingApi, 'recalculationStatus').mockResolvedValue({ pending_count: 0, items: [] })
+  vi.spyOn(schedulingApi, 'recordDetail').mockResolvedValue(dailyDetail(row, '原部门'))
+  render(dailyPage())
+  const refresh = await screen.findByRole('button', { name: /刷\s*新/ })
+  await openDailyRecord(row.employee_name!)
+  expect(await screen.findByText('原部门假别')).toBeVisible()
+  expect(screen.queryByText('family_care')).not.toBeInTheDocument()
+  expect(screen.getByText('原部门请假事由')).toBeVisible()
+  fireEvent.click(refresh)
+  await waitFor(() => {
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText('原部门请假事由')).not.toBeInTheDocument()
+    expect(screen.queryByText('原部门假别')).not.toBeInTheDocument()
+    expect(screen.queryByText('原部门调休事由')).not.toBeInTheDocument()
+    expect(screen.queryByText('原部门日报员工')).not.toBeInTheDocument()
+  })
+})
+
+it.each([404, 200])('人员范围改变后刷新额度（%s），不再展示原转入记录', async status => {
+  vi.spyOn(schedulingApi, 'monthlyReport').mockResolvedValue({ period: '2026-11', items: [] })
+  const list = vi.spyOn(schedulingApi, 'leaveQuotas').mockResolvedValueOnce({ items: [quota(2, '原部门')] })
+  if (status === 404) list.mockRejectedValueOnce(new ApiError(404, { code: 'NOT_FOUND', message: '请按新范围查询' }))
+  else list.mockResolvedValueOnce({ items: [] })
+  vi.spyOn(schedulingApi, 'overtimeCredits').mockResolvedValue(credit('原部门转入规则'))
+  render(reportPage())
+  fireEvent.click(await screen.findByText('假期额度'))
+  const button = await screen.findByRole('button', { name: '查看转入记录' })
+  const refresh = screen.getByRole('button', { name: /刷\s*新/ })
+  fireEvent.click(button)
+  await waitFor(() => {
+    expect(within(screen.getByRole('dialog')).getByText('原部门转入规则')).toBeVisible()
+  }, { timeout: 20_000, interval: 150 })
+  fireEvent.click(refresh)
+  await waitFor(() => {
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(screen.queryByText(/原部门调休余额|原部门转入规则/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 })

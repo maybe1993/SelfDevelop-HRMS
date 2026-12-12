@@ -45,6 +45,53 @@ async function management(permissions = ['training:read', 'training:write']) {
   return (await screen.findByText('合成计划')).closest('tr')!
 }
 
+const paperQuestions = [
+  { id: 701, course_id: 7, question_type: 'single', stem: '从哪个入口查看合成工资条？', options: ['员工中心', '角色权限'], difficulty: 1 },
+  { id: 702, course_id: 7, question_type: 'true_false', stem: '合成培训签到后可以查看记录。', options: null, difficulty: 1 },
+]
+
+it('新建固定试卷按题型和题干选题，按选择顺序提交原题目编号', async () => {
+  vi.mocked(trainingApi.listQuestions).mockResolvedValue(paperQuestions)
+  const create = vi.spyOn(trainingApi, 'createPaperManual').mockResolvedValue({ paper_id: 90, question_count: 2, message: '已保存' })
+  await management()
+  fireEvent.click(screen.getByText('试卷', { selector: '.ant-segmented-item-label' }))
+  fireEvent.click(await screen.findByRole('button', { name: '新建固定试卷' }))
+  const form = within(await screen.findByRole('dialog', { name: '新建固定试卷（自选题目）' }))
+  fireEvent.mouseDown(form.getByRole('combobox', { name: '所属课程' }))
+  fireEvent.click(await screen.findByText('合成课程', { selector: '.ant-select-item-option-content' }))
+  fireEvent.change(form.getByRole('textbox', { name: '试卷标题' }), { target: { value: '合成固定试卷' } })
+  fireEvent.mouseDown(form.getByRole('combobox', { name: /选择题目/ }))
+  const judgment = await screen.findByText('判断题 · 合成培训签到后可以查看记录。', { selector: '.ant-select-item-option-content' })
+  expect(screen.queryByText(/#70[12]/)).not.toBeInTheDocument()
+  fireEvent.click(judgment)
+  fireEvent.click(await screen.findByText('单选题 · 从哪个入口查看合成工资条？', { selector: '.ant-select-item-option-content' }))
+  fireEvent.click(form.getByRole('button', { name: '创建试卷' }))
+  await waitFor(() => expect(create).toHaveBeenCalledWith({ course_id: 7, title: '合成固定试卷', question_ids: [702, 701] }))
+})
+
+it('编辑试卷按题型和题干回显原题，增选后保留原题顺序', async () => {
+  vi.mocked(trainingApi.listQuestions).mockResolvedValue(paperQuestions)
+  vi.mocked(trainingApi.listPapers).mockResolvedValue([{
+    id: 90, title: '合成已有试卷', course_id: 7, course_name: '合成课程',
+    question_count: 1, seed: 0, source: 'manual', created_at: null,
+  }])
+  vi.spyOn(trainingApi, 'getPaper').mockResolvedValue({
+    paper_id: 90, title: '合成已有试卷', seed: 0, question_count: 1, questions: [paperQuestions[0]!],
+  })
+  const update = vi.spyOn(trainingApi, 'updatePaper').mockResolvedValue({ paper_id: 90, question_count: 2, message: '已保存' })
+  await management()
+  fireEvent.click(screen.getByText('试卷', { selector: '.ant-segmented-item-label' }))
+  const paperRow = within(await screen.findByRole('row', { name: /合成已有试卷/ }))
+  fireEvent.click(paperRow.getByRole('button', { name: '编辑' }))
+  const form = within(await screen.findByRole('dialog', { name: '编辑试卷：合成已有试卷' }))
+  expect(form.getByText('单选题 · 从哪个入口查看合成工资条？')).toBeVisible()
+  expect(form.queryByText(/#701/)).not.toBeInTheDocument()
+  fireEvent.mouseDown(form.getByRole('combobox', { name: /试卷题目/ }))
+  fireEvent.click(await screen.findByText('判断题 · 合成培训签到后可以查看记录。', { selector: '.ant-select-item-option-content' }))
+  fireEvent.click(form.getByRole('button', { name: /^保\s*存$/ }))
+  await waitFor(() => expect(update).toHaveBeenCalledWith(90, { title: '合成已有试卷', question_ids: [701, 702] }))
+})
+
 it('HR新建计划默认直接报名，明确选择后才需要审批', async () => {
   await management(); fireEvent.click(screen.getByRole('button', { name: /排培训计划/ }))
   expect(await screen.findByRole('radio', { name: '直接报名' })).toBeChecked()

@@ -1,3 +1,4 @@
+import { leaveLabel } from '../utils/leave-label'
 import { LeaveProofDownload } from './LeaveProofFields'
 import { contractActions, contractCategories } from './ContractRequestFields'
 import { Alert, Descriptions, Space, Typography } from 'antd'
@@ -32,7 +33,6 @@ const labels: Record<string,string> = {
 const hiddenKeys = new Set(['proof', 'proof_id', 'require_proof', 'title','applicant_employee_id','applicant_id','applicant_name','employee_id','employee_no',
   'contract_id','expected_contract_version','expected_salary_version','user_id','request_type','business_type','business_id','status','action_count','template_version_id'])
 const choices: Record<string,Record<string,string>> = {
-  leave_type:{sick:'病假',personal:'事假',annual:'年假',marriage:'婚假',maternity:'产假',paternity:'陪产假',bereavement:'丧假',injury:'工伤假'},
   ot_kind:{workday:'工作日',restday:'休息日',holiday:'法定节假日'},punch_type:{punch_in:'上班卡',punch_out:'下班卡'},
   salary_kind:{monthly:'月薪',annual:'年薪'},contract_action:contractActions,contract_category:contractCategories,
   time_mode:{specified:'已填写起止时刻'},contract_type:{fixed_term:'固定期限',open_ended:'无固定期限'},
@@ -50,22 +50,23 @@ function fields(value: Record<string,unknown>) {
 }
 const own = (value:object,key:string) => Object.prototype.hasOwnProperty.call(value,key)
 export const approvalFieldLabel = (key:string,index:number) => own(labels,key) ? labels[key] : `其他填写内容${index+1}`
-function choice(field:string,value:string) {
+function choice(field:string,value:string,leaveName?:string) {
+  if (field === 'leave_type') return leaveLabel(value,leaveName)
   const options = own(choices,field) ? choices[field] : undefined
   return options && own(options,value) ? options[value] : value
 }
-export function ApprovalFieldValue({value,field}: {value:unknown;field:string}) {
+export function ApprovalFieldValue({value,field,leaveName}: {value:unknown;field:string;leaveName?:string}) {
   if (value === null || value === undefined || value === '') return <>未填写</>
   if (own(references,field) && value !== '***' && (typeof value === 'string' || typeof value === 'number')) return <>原单只记录了编号，请先由HR核对{references[field]}名称。</>
   if (typeof value === 'boolean') return <>{value?'是':'否'}</>
-  if (typeof value === 'string' || typeof value === 'number') return <>{choice(field,String(value))}</>
+  if (typeof value === 'string' || typeof value === 'number') return <>{choice(field,String(value),leaveName)}</>
   if (Array.isArray(value)) return <Space direction="vertical">{value.map((row,index) => <span key={index}>第{index+1}项：<ApprovalFieldValue value={row} field={field}/></span>)}</Space>
   if (typeof value === 'object') return <Space direction="vertical">{fields(value as Record<string,unknown>).map(([key,row],index) =>
     <span key={key}>{approvalFieldLabel(key,index)}：<ApprovalFieldValue value={row} field={key}/></span>)}</Space>
   return <>内容需核对</>
 }
 
-type VisibleApproval = Pick<TodoItem, 'business_type' | 'form' | 'proof' | 'step_notes' | 'can_act' | 'review_message' | 'content_hidden'>
+type VisibleApproval = Pick<TodoItem, 'business_type' | 'form' | 'leave_type_label' | 'proof' | 'step_notes' | 'can_act' | 'review_message' | 'content_hidden'>
 export function ApprovalContent<T extends VisibleApproval>({item}: {item:T}) {
   return <Space direction="vertical" size={4} style={{width:'100%'}}>
     {item.review_message ? <Alert type={item.can_act?'info':'warning'} showIcon message={item.review_message}/> :
@@ -76,7 +77,7 @@ export function ApprovalContent<T extends VisibleApproval>({item}: {item:T}) {
       {entry.node_name}补充说明：{entry.note}
     </Typography.Paragraph>)}
     <Descriptions size="small" column={1} items={fields(item.form ?? {}).map(([key,value],index) => ({
-      key,label:approvalFieldLabel(key,index),children:<ApprovalFieldValue value={value} field={key}/>,
+      key,label:approvalFieldLabel(key,index),children:<ApprovalFieldValue value={value} field={key} leaveName={item.leave_type_label}/>,
     }))}/>
   </Space>
 }

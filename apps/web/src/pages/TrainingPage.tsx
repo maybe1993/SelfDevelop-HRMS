@@ -49,6 +49,11 @@ const KINDS = [
   { value: 'true_false', label: '判断题', hasOptions: false },
 ]
 
+function questionOption(question: ExamQuestionItem) {
+  const kind = KINDS.find(({ value }) => value === question.question_type)?.label ?? '题型待核对'
+  return { value: question.id, label: `${kind} · ${question.stem}` }
+}
+
 export default function TrainingPage({ user }: { user?: CurrentUser | null }) {
   return <RoleAccessProvider user={user} permission="training:write" read="training:read"><TrainingContent /></RoleAccessProvider>
 }
@@ -529,7 +534,7 @@ function TrainingContent() {
       const d = await trainingApi.getPaper(p.id)
       setEditingPaperQuestions(d.questions)
       paperEditForm.setFieldsValue({
-        question_ids: d.questions.map((q) => ({ value: q.id, label: `#${q.id} ${q.stem.slice(0, 30)}` })),
+        question_ids: d.questions.map(questionOption),
       })
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '加载试卷失败')
@@ -1241,12 +1246,10 @@ function TrainingContent() {
           >
             <Select
               mode="multiple"
+              labelInValue
               placeholder="按顺序点选题目"
               optionFilterProp="label"
-              options={questions.map((q) => ({
-                value: q.id,
-                label: `#${q.id} [${q.question_type === 'single' ? '单选' : q.question_type === 'multi' ? '多选' : '判断'}] ${q.stem.slice(0, 40)}`,
-              }))}
+              options={questions.map(questionOption)}
             />
           </Form.Item>
         </Form>
@@ -1275,12 +1278,10 @@ function TrainingContent() {
           >
             <Select
               mode="multiple"
+              labelInValue
               placeholder="点选要保留/新增的题目"
               optionFilterProp="label"
-              options={questions.map((q) => ({
-                value: q.id,
-                label: `#${q.id} [${q.question_type === 'single' ? '单选' : q.question_type === 'multi' ? '多选' : '判断'}] ${q.stem.slice(0, 40)}`,
-              }))}
+              options={questions.map(questionOption)}
             />
           </Form.Item>
         </Form>

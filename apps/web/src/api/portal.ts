@@ -73,6 +73,7 @@ export interface MyRequest {
 export type TodoAction = 'approve' | 'reject' | 'reject_to_applicant'
 export type FieldChanges = Record<string, string | number | boolean | null>
 export interface TodoItemW16 {
+  leave_type_label?: string
   proof_submitted?: boolean
   field_access?: StepFieldAccess
   node_type?: string

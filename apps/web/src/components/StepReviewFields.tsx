@@ -2,7 +2,7 @@ import { Alert, Form, Input, Tag } from 'antd'
 import type { TodoItem } from '../api/portal'
 import { ApprovalFieldValue, approvalFieldLabel } from './ApprovalContent'
 
-type Fields = Pick<TodoItem, 'field_access' | 'form' | 'proof' | 'proof_submitted'>
+type Fields = Pick<TodoItem, 'field_access' | 'form' | 'leave_type_label' | 'proof' | 'proof_submitted'>
 
 export function missingStepField(item: Fields, note: string) {
   return Object.entries(item.field_access ?? {}).find(([key, rule]) => {
@@ -26,7 +26,7 @@ export function StepReviewFields({item, note, onNote}: {item: Fields; note: stri
       </div>
       return <Form.Item key={key} label={<>{approvalFieldLabel(key,index)} <Tag>只读</Tag></>} required={rule.required}>
         {key === 'proof_id' ? <span>{item.proof ? '已提交，可在申请详情查看原件' : item.proof_submitted ? '已提交' : '待核对证明'}</span> :
-          <ApprovalFieldValue field={key} value={item.form[key]}/>}
+          <ApprovalFieldValue field={key} value={item.form[key]} leaveName={item.leave_type_label}/>}
       </Form.Item>
     })}
     {missing && <Alert type="warning" showIcon message={missing === 'note' && item.field_access?.note?.mode === 'editable'

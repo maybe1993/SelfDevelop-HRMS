@@ -71,6 +71,36 @@ it('打卡方式告诉只读考勤管理员由公司打卡系统核对及导入�
  expect(api.post).not.toHaveBeenCalled()
 })
 
+it('排班分组按范围显示名称，缺少资料时用中文提示', async () => {
+ const get = vi.mocked(api.get)
+ const originalGet = get.getMockImplementation()!
+ vi.mocked(attendanceOptionsApi.load).mockResolvedValue({
+   departments: [{id: 9, name: '合成同号部门'}], positions: [{id: 9, name: '合成同号职位'}],
+ })
+ vi.mocked(loadEmployeeCandidates).mockResolvedValue([{id: 9, name: '合成分组员工'}])
+ get.mockImplementation(path => path === '/v1/attendance/settings/groups'
+   ? Promise.resolve([
+       {...row, name: '员工分组', scope_values: [9, 817], punch_method_ids: [1, 819], specialist_user_id: 823,
+         specialist_name: null, calendar_id: 828, default_shift_id: 829},
+       {...row, id: 2, name: '职位分组', scope_type: 'position', scope_values: [9], specialist_user_id: null},
+     ] as never)
+   : originalGet(path))
+ render(page('settings', readonly))
+ fireEvent.click(await screen.findByRole('tab', {name: '排班分组'}))
+ const employeeGroup = await screen.findByRole('row', {name: /员工分组.*合成分组员工/})
+ expect(employeeGroup).toHaveTextContent('指定员工：合成分组员工、名称待核对')
+ expect(employeeGroup).not.toHaveTextContent('合成同号部门')
+ expect(employeeGroup).toHaveTextContent('可读设置、打卡方案名称待核对')
+ expect(employeeGroup).toHaveTextContent('排班专员姓名待核对')
+ expect(employeeGroup).toHaveTextContent('工作日历名称待核对')
+ expect(employeeGroup).toHaveTextContent('班次名称待核对')
+ expect(employeeGroup).not.toHaveTextContent(/#(?:817|819|823)/)
+ const positionGroup = await screen.findByRole('row', {name: /职位分组.*合成同号职位/})
+ expect(positionGroup).toHaveTextContent('指定职位：合成同号职位')
+ expect(positionGroup).toHaveTextContent('未指定，由人事负责')
+ expect(api.put).not.toHaveBeenCalled()
+})
+
 it('有权考勤管理员改原打卡方案名称时保留网络资料和原有选项', async () => {
  const get = vi.mocked(api.get)
  const originalGet = get.getMockImplementation()!
@@ -211,6 +241,7 @@ it('只改分组名称保留原附加职位和条件关系',async()=>{
  fireEvent.click(screen.getByRole('tab',{name:'排班分组'}));fireEvent.click(screen.getByRole('button',{name:'编辑'}))
  const dialog=await screen.findByRole('dialog')
  expect(within(dialog).getByText('保留分组关联的方案资料，实际打卡按公司打卡系统办理。')).toBeInTheDocument()
+ expect(within(dialog).getByText('员工姓名待核对')).toBeVisible()
  expect(within(dialog).queryByText('留空 = 使用全部打卡方案')).not.toBeInTheDocument()
  fireEvent.change(within(dialog).getByRole('textbox',{name:'分组名称'}),{target:{value:'改名后的分组'}})
  fireEvent.click(within(dialog).getByRole('button',{name:/^保\s*存$/}))
