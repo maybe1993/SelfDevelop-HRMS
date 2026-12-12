@@ -4,7 +4,7 @@
 
 核心不变量（P3 锁定后只增不改）：
 - 锁定前可以反复试算，草稿可被覆盖
-- **锁定后不可覆盖任何金额**；修正只能追加调整单
+- 锁定后保留原工资。按人重开另存新版，补发和扣回另记调整单。
 - 重开 = 作废并重建，不是"解锁后随便改"（否则历史工资失去可信度）
 - 个税台账只在锁定时累加，重复锁定必须幂等跳过
 
@@ -52,7 +52,7 @@ TASK_TRANSITIONS: dict[str, frozenset[str]] = {
     TASK_DRAFT: frozenset({TASK_CALCULATED, TASK_VOID}),
     # 试算完成 → 可再次试算（覆盖草稿）或锁定
     TASK_CALCULATED: frozenset({TASK_CALCULATED, TASK_LOCKED, TASK_VOID}),
-    # **已锁定没有任何出边**——只能作废整个任务重新来
+    # 重开按员工另存新版，原批次不能回到试算状态。
     TASK_LOCKED: frozenset({TASK_VOID}),
     # 已作废是终态
     TASK_VOID: frozenset(),
@@ -69,11 +69,7 @@ def assert_task_transition(src: str, dst: str) -> None:
 
 
 def task_transition_error(src: str, dst: str) -> str:
-    """可读的迁移失败原因。
-
-    特别注意锁定态：要说清"不能改，要修正请走调整单"，
-    而不是笼统地说"非法操作"。
-    """
+    """说明工资目前的状态和下一步可以怎样办理。"""
     labels = {
         TASK_DRAFT: "草稿",
         TASK_CALCULATED: "试算完成",
@@ -85,8 +81,9 @@ def task_transition_error(src: str, dst: str) -> str:
 
     if src == TASK_LOCKED and dst == TASK_CALCULATED:
         return (
-            f"工资已锁定，不能重新试算覆盖。锁定后的金额不会被修改；"
-            f"如需修正请使用「调整单」追加补发或冲回。"
+            "工资已锁定，不能重新试算覆盖。请由薪资专员在工资明细中核对。"
+            "员工下月工资尚未开始试算时，可按人申请重开。"
+            "只需补发或扣回时，可登记调整单。原工资记录保留。"
         )
     if src == TASK_VOID:
         return f"任务已作废（终态），不能再变为「{to_label}」。请新建算薪任务。"
@@ -155,4 +152,4 @@ def validate_adjustment(
         # 调整单没有理由 = 无法审计，必须拒绝
         raise PayrollStateError("调整单必须填写原因，锁定后的每一笔变更都要可追溯。")
     if amount == 0:
-        raise PayrollStateError("调整金额不能为 0。如确需冲回请选择「冲回」类型。")
+        raise PayrollStateError("调整金额不能为 0，请核对要补发或扣回的金额。")

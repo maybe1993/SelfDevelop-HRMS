@@ -39,7 +39,7 @@ def test_capability_descriptions_match_attendance_workflows():
     assert '最终考勤结账功能暂未提供' not in notice('outing')
     assert '期间锁定' in notice('outing') and '普通锁定只保留现有结果' in notice('outing')
     period = notice('period')
-    assert '已锁定工资走调整单' in period
+    assert '按人重开' in period and '用调整单补发或扣回' in period
     assert '发送周期摘要' in period and '可确认或提出异议' in period
     assert '自动锁定、员工确认和锁定通知选项仅保存设置' in period
     alert = notice('alert')

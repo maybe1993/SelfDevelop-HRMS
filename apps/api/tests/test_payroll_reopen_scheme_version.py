@@ -89,3 +89,23 @@ async def test_revise_with_original_scheme_then_use_selected_new_version_once(re
     assert repeated['task_id'] == tid and repeated['reused_task']
     assert (await evidence(s, tid, row['id']))[1:] == current[1:]
     assert await evidence(s, original.task_id, original.id) == before
+
+
+@pytest.mark.asyncio
+async def test_locked_salary_explains_both_options_and_keeps_original(relock_case):
+    s, original, _ = relock_case
+    permissions = {r['code']: r['description'] for r in read(await s.a.get('/api/v1/rbac/permissions'))}
+    assert '办理工资重开' in permissions['payroll:lock'] and '不可逆' not in permissions['payroll:lock']
+    assert '逐笔确认' in permissions['payroll:adjust']
+    worker = await role_login(s, ['payroll:read', 'payroll:calculate'], VISIBLE)
+    before = await evidence(s, original.task_id, original.id)
+    response = await worker.post(ROOT + '/calculate', json={
+        'period': original.period, 'scheme_id': s.schemes[0], 'employee_ids': [s.eid]})
+    message = read(response, 404)['message']
+    assert all(label in message for label in ('下月工资', '按人', '重开', '调整单', '补发或扣回'))
+    reader, signed = await s.login()
+    assert signed.status_code == 200 and reader.cookies['session_id'] != worker.cookies['session_id']
+    [row] = read(await reader.get(f'{ROOT}/tasks/{original.task_id}/details'))['items']
+    assert row['id'] == original.id and row['status'] == 'locked'
+    assert Decimal(row['net_pay']) == original.net_pay
+    assert await evidence(s, original.task_id, original.id) == before
