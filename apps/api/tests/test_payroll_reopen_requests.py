@@ -1,13 +1,16 @@
 """用独立登录核对按人登记、重提和取消，不动原锁定工资。"""
 
+from decimal import Decimal
+
 import pytest
 from sqlalchemy import select
 
-from app.models.payroll import PayrollDetail, PayrollTask, TaxLedger
+from app.models.payroll import PayrollDetail, PayrollDetailItem, PayrollTask, TaxLedger
 from app.models.payroll_reopen import PayrollReopenRevision
 from app.services.payroll_month_start import record_payroll_month_starts
 from tests.rbac_client import patch_role
 from tests.test_insurance_piecework_visibility import role_login
+from tests.test_payroll_bank_exports import form, history, path
 from tests.test_payroll_reopen_revision import (
     accounts, bank, contract_directory_reads, original_batch, original_rows,
 )
@@ -17,10 +20,13 @@ VISIBLE = {'payroll:view_amount': {'payroll': 'visible'}}
 GRANTS = ['payroll:read', 'payroll:reopen']
 
 
-async def _tax_rows(sample):
+async def _protected_amounts(sample, detail_id):
     async with sample.factory() as db:
-        rows = await db.scalars(select(TaxLedger).where(TaxLedger.employee_id.in_(sample.cd_people)).order_by(TaxLedger.id))
-        return [tuple(getattr(row, column.key) for column in row.__table__.columns) for row in rows]
+        tax = await db.execute(select(TaxLedger.__table__).where(
+            TaxLedger.employee_id.in_(sample.cd_people)).order_by(TaxLedger.id))
+        items = await db.execute(select(PayrollDetailItem.__table__).where(
+            PayrollDetailItem.detail_id == detail_id).order_by(PayrollDetailItem.id))
+        return tax.all(), items.all()
 
 
 @pytest.mark.asyncio
@@ -30,6 +36,24 @@ async def test_regular_department_role_reopens_only_own_staff_and_can_cancel_and
     base = f'/api/v1/payroll/tasks/{sample.task_id}/reopen'
     selection = {'employee_ids': [own, outside]}
     request = {'employee_id': own, 'request_key': 'my-reopen', 'reason': '核对原工资'}
+    async with sample.factory.begin() as db:
+        detail_id = await db.scalar(select(PayrollDetail.id).where(
+            PayrollDetail.task_id == sample.task_id, PayrollDetail.employee_id == own))
+        db.add(PayrollDetailItem(detail_id=detail_id, item_code='BASE', item_name='基本工资',
+                                 amount=Decimal('530'), item_type='income'))
+        db.add(TaxLedger(employee_id=own, tax_year=2026, cumulative_income=Decimal('530'),
+                         cumulative_tax_paid=Decimal('16.75'), months_paid=11))
+    for employee, account in zip((own, outside), ('000000046503300', '000000046504400'), strict=True):
+        assert (await sample.a.put(path(employee), json=form(account))).status_code == 200
+    exported = await sample.a.post(history(sample))
+    assert exported.status_code == 200
+    assert (await sample.a.post(f'/api/v1/payroll/details/{detail_id}/payslip')).status_code == 201
+    portal = await role_login(sample, ['portal:access'], {})
+    payslip = f'/api/v1/payroll/my/payslips/{detail_id}'
+    assert (await portal.post(payslip + '/acknowledge')).status_code == 200
+    original_payslip = await portal.get(payslip)
+    assert original_payslip.status_code == 200 and original_payslip.json()['acknowledged'] is True
+
     assert (await patch_role(sample.a, sample.rid, {'data_scope_type': 'dept'})).status_code == 200
     no_reopen = await role_login(sample, ['payroll:read'], VISIBLE)
     assert (await no_reopen.post(base + '/preview', json=selection)).status_code == 403
@@ -39,7 +63,7 @@ async def test_regular_department_role_reopens_only_own_staff_and_can_cancel_and
     assert (await masked.post(base + '/revisions', json=request)).status_code == 403
 
     accounts_before = await original_rows(sample)
-    tax_before = await _tax_rows(sample)
+    amounts_before = await _protected_amounts(sample, detail_id)
     clerk = await role_login(sample, GRANTS, VISIBLE)
     identity = (await clerk.get('/api/v1/auth/me')).json()
     assert identity['is_super'] is False and set(identity['permissions']) == set(GRANTS)
@@ -82,7 +106,13 @@ async def test_regular_department_role_reopens_only_own_staff_and_can_cancel_and
     assert replacement.status_code == 201 and replacement.json()['id'] != first['id']
     [current] = (await new_login.post(base + '/preview', json=selection)).json()['items']
     assert not current['can_register'] and [r['status'] for r in current['revisions']] == ['pending_review', 'cancelled']
-    assert await original_rows(sample) == accounts_before and await _tax_rows(sample) == tax_before
+    assert await original_rows(sample) == accounts_before
+    assert await _protected_amounts(sample, detail_id) == amounts_before
+    assert all(len(rows) == 1 for rows in amounts_before) and len(accounts_before[-1]) == 2
+    employee_readback = await role_login(sample, ['portal:access'], {})
+    assert employee_readback.cookies['session_id'] != portal.cookies['session_id']
+    unchanged_payslip = await employee_readback.get(payslip)
+    assert unchanged_payslip.status_code == 200 and unchanged_payslip.json() == original_payslip.json()
 
 
 @pytest.mark.asyncio
@@ -110,7 +140,7 @@ async def test_batch_preview_distinguishes_each_eligible_person_and_keeps_origin
     accepted = await sample.a.post(base + '/revisions', json=request | {'employee_id': own})
     assert accepted.status_code == 201, accepted.text
     async with sample.factory() as db:
-        values = await db.execute(select(PayrollDetail.employee_id, PayrollReopenRevision.id).join(
+        values = await db.execute(select(PayrollDetail.employee_id, PayrollReopenRevision.id).select_from(PayrollDetail).join(
             PayrollReopenRevision, PayrollReopenRevision.original_detail_id == PayrollDetail.id,
         ).where(PayrollDetail.task_id == sample.task_id))
         assert values.all() == [(own, accepted.json()['id'])]

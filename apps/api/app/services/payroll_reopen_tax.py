@@ -239,6 +239,26 @@ async def _settlement(db: AsyncSession, detail: PayrollDetail, task_period: str)
     return _Settlement(snapshot['input_id'], before, after)
 
 
+async def _sealed_successors_match(db, rows, original, original_period, current):
+    """Follow each recorded successor and verify that no settlement was omitted or changed."""
+    successors = []
+    for detail, period, task_status in rows:
+        if period <= original_period or task_status != 'locked' or detail.status not in _LOCKED_DETAIL:
+            return False
+        entry = await _settlement(db, detail, period)
+        successors.append((period, entry))
+    if not successors:
+        return False
+
+    period, previous = original_period, original
+    for following_period, following in sorted(successors, key=lambda entry: (entry[0], entry[1].ledger_version)):
+        before = following.before
+        if before is None or before.id != current.id or not previous.matches(before, period):
+            return False
+        period, previous = following_period, following
+    return previous.matches(current, period)
+
+
 async def check_payroll_reopen_tax(db: AsyncSession, detail_id: int) -> PayrollReopenTaxCheck:
     """持有员工事务锁核对。调用方如需考勤来源或工资任务锁，应先取得。"""
     employee_id = await db.scalar(select(PayrollDetail.employee_id).where(PayrollDetail.id == detail_id))
@@ -293,20 +313,11 @@ async def check_payroll_reopen_tax(db: AsyncSession, detail_id: int) -> PayrollR
         current_period > period and current.version > settlement.ledger_version
         and (settlement.before is None or current.id == settlement.before.id)
     ):
-        matching_successors = 0
-        for successor, successor_period, task_status in other_rows:
-            if (
-                successor_period != current_period or task_status != 'locked'
-                or successor.status not in _LOCKED_DETAIL
-            ):
-                continue
-            try:
-                successor_settlement = await _settlement(db, successor, successor_period)
-                if successor_settlement.matches(current, successor_period):
-                    matching_successors += 1
-            except _INVALID_EVIDENCE:
-                continue
-        if matching_successors == 1:
+        try:
+            successors_match = await _sealed_successors_match(db, other_rows, settlement, period, current)
+        except _INVALID_EVIDENCE:
+            successors_match = False
+        if successors_match:
             return PayrollReopenTaxCheck(
                 'replay_required', '本税年已有后续锁定工资，须保留当前台账并核对后续月份。',
                 settlement.before, current,
