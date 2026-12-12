@@ -64,6 +64,10 @@ for attempt in $(seq 1 30); do
 done
 [ "$ready" = 1 ] || { echo '临时测试环境未就绪。' >&2; exit 3; }
 run_api() {
+  # 只在隔离测试中按需汇总，不记录工号、请求内容、账号或具体业务编号。
+  if [[ "$1" == pytest && "${HRMS_ROLE_SUMMARY:-0}" == 1 ]]; then
+    set -- python -m "$@" -p tests.normal_request_evidence --hrms-role-summary
+  fi
   docker run --rm --pull=never --name "$run_key-api" --label "io.hrms.check-run=$run_key" --network "$net" --read-only \
     --tmpfs /tmp:rw,noexec,nosuid,size=64m --cpus "${API_TEST_CPUS:-0.75}" --memory "${API_TEST_MEMORY:-512m}" --pids-limit 128 \
     --cap-drop ALL --security-opt no-new-privileges \
