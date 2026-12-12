@@ -16,7 +16,7 @@ from app.core.config import get_settings
 from app.core.login_access import current_login
 from app.models.payroll import PayrollDetail, PayrollTask
 from app.models.payroll_declaration import PayrollDeclarationExport as Export
-from app.models.system import Employee
+from app.models.system import Department, Employee
 from app.services.attendance_freshness import lock_employees
 from app.services.employee_access import employee_access
 from app.services.field_visibility import require_visible
@@ -90,24 +90,32 @@ def figures(row, kind, period):
 async def selection(db, principal, kind, period):
     authorize(principal, kind)
     access = await employee_access(db, principal)
-    scope = '全公司已锁定工资' if access.unrestricted else (
-        '本人负责范围内的已锁定工资（不含借调分段工资）' if access.departments else '本人已锁定工资（不含借调分段工资）')
+    scope = '全公司已锁定工资'
     d = PayrollDetail
     cols = ((d.tax, d.tax_snapshot.label('saved')) if kind == 'tax'
             else (d.si_employee, d.hf_employee, d.insurance_basis.label('saved')))
-    query = (select(d.id, d.employee_id, d.task_id, Employee.employee_no, Employee.name, *cols)
+    query = (select(d.id, d.employee_id, d.task_id, Employee.employee_no, Employee.name,
+                    Employee.department_id, Department.name.label('department_name'), *cols)
              .join(Employee, Employee.id == d.employee_id).join(PayrollTask, PayrollTask.id == d.task_id)
-             .where(access.predicate(), current_payroll_detail(), d.period == period, PayrollTask.period == period,
+             .outerjoin(Department, Department.id == Employee.department_id)
+             .where(current_payroll_detail(), d.period == period, PayrollTask.period == period,
                     PayrollTask.status == TASK_LOCKED, d.status.in_([DETAIL_LOCKED, DETAIL_ADJUSTED]))
              .order_by(d.employee_id, d.id))
     if not access.unrestricted:
-        query = query.where(~split_payroll_predicate())
+        # 员工可查看本人工资条，不代表本人属于其负责申报的部门。
+        query = query.where(Employee.department_id.in_(access.departments), ~split_payroll_predicate())
     rows = (await db.execute(query)).all()
+    if not access.unrestricted:
+        included = {r.department_id: r.department_name for r in rows}
+        names = '、'.join(included[key] for key in sorted(included))
+        label = names if 0 < len(names) <= 90 else f'负责范围内的 {len(included)} 个部门'
+        scope = f'{label}的已锁定工资（不含借调分段工资）' if included else '负责部门内的已锁定工资（不含借调分段工资）'
     if len({r.employee_id for r in rows}) != len(rows):
         raise ApiError('DECLARATION_DUPLICATE', '有员工在多批工资中同时锁定，请核对后再导出，避免重复申报。', 409)
-    values = [[period, scope, len(rows), r.employee_no, r.name, *figures(r, kind, period)] for r in rows]
+    values = [[period, scope, len(rows), r.employee_no, r.name, *figures(r, kind, period),
+               r.department_name or '未设置部门'] for r in rows]
     detail_ids = [r.id for r in rows]
-    source = json.dumps([kind, period, principal.user_id, scope, detail_ids, values],
+    source = json.dumps([kind, period, principal.user_id, scope, detail_ids, [r.department_id for r in rows], values],
                         ensure_ascii=False, default=str, separators=(',', ':')).encode()
     token = hmac.new(get_settings().SECRET_KEY.encode(), source, hashlib.sha256).hexdigest()
     return rows, values, scope, token
@@ -148,7 +156,7 @@ async def download(kind: Kind, period: Period, body: Confirm, request: Request, 
     confirm(body.token, token)
     if not rows:
         raise ApiError('DECLARATION_EMPTY', '这个月在您负责的范围内没有已锁定的工资。', 409)
-    headings = ['工资月份', '导出范围', '导出人数', '工号', '姓名', *COLUMNS[kind]]
+    headings = ['工资月份', '导出范围', '导出人数', '工号', '姓名', *COLUMNS[kind], '所在部门']
     content = await run_in_threadpool(make_text_workbook, TITLES[kind], headings, values)
     # 先生成文件，之后再按现有算薪顺序锁住员工、批次和账号，核对期间发生的重算和调动。
     ids = {r.employee_id for r in rows}

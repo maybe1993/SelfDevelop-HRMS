@@ -15,7 +15,7 @@ from app.models.secondment import EmployeeSecondment
 from app.models.system import Department, Employee
 from app.services.payroll_contribution_basis import snapshot
 from app.services.payroll_tax_settlement import BALANCES
-from tests.rbac_client import patch_role
+from tests.rbac_client import patch_role, patch_user
 from tests.test_hs02_sessions import accounts  # noqa: F401
 from tests.test_insurance_piecework_visibility import role_login
 from tests.test_payroll_transactions import payroll_transactions  # noqa: F401
@@ -164,6 +164,10 @@ def check_file(response, preview, title, amounts, expected):
         header, *body = list(book[title].rows)
         columns = [cell.value for cell in header]
         assert columns[:5] == ['工资月份', '导出范围', '导出人数', '工号', '姓名']
+        assert columns[-1] == '所在部门'
+        assert columns[5:-1] == (['本期收入', '本期免税收入', '本期专项扣除', '本期专项附加扣除', '本期其他扣除', '本期预扣个税']
+                                 if preview['kind'] == 'tax' else
+                                 ['社保申报基数', '个人社保', '单位社保', '公积金申报基数', '个人公积金', '单位公积金'])
         indices = [columns.index(name) for name in amounts]
         assert len(body) == preview['employee_count']
         actual = {}
@@ -207,6 +211,7 @@ async def test_declaration_export_uses_locked_current_wages_and_keeps_history_pr
     assert not identity['is_super'] and not identity['data_scope_unrestricted']
     preview = await read_preview(writer, path, kind, PERIOD, 1)
     assert preview['items'] == []
+    assert '申报演示第1部' in preview['scope'] and '申报演示第2部' not in preview['scope']
     before_export = await saved_state(sample)
     assert before_export[0] == []
 
@@ -310,3 +315,56 @@ async def test_declaration_export_uses_locked_current_wages_and_keeps_history_pr
     assert after_recheck[1:] == before_recheck[1:]
     assert after_recheck[0][:-1] == before_recheck[0]
     assert after_recheck[0][-1]['detail_ids'] == [revised_id]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('kind', ['tax', 'insurance'])
+async def test_personal_access_does_not_expand_declaration_scope_and_grants_are_rechecked(
+        declaration_case, kind, monkeypatch):
+    import app.api.payroll_declaration as service
+
+    sample = declaration_case
+    read, grant, fields, title = SETTINGS[kind]
+    own, other = sample.declaration_departments
+    path = f'{ROOT}/{kind}/{PERIOD}'
+    await restrict_to(sample, other)
+    assert (await patch_user(sample.a, sample.uid, {'employee_id': sample.eid})).status_code == 200
+    try:
+        writer = await role_login(sample, [read, grant], fields)
+        assert (await writer.get('/api/v1/auth/me')).json()['employee_id'] == sample.eid
+        initial = await read_preview(writer, path, kind, PERIOD, 1)
+        assert '申报演示第2部' in initial['scope'] and '申报演示第1部' not in initial['scope']
+        exported = await writer.post(path, json={'token': initial['token']})
+        assert exported.status_code == 200
+        with BytesIO(exported.content) as data:
+            book = load_workbook(data, read_only=True)
+            try:
+                _, values = list(book[title].values)
+                assert values[3] != sample.declaration_home and values[-1] == '申报演示第2部'
+                assert tuple(map(Decimal, map(str, values[5:-1]))) == tuple(map(Decimal, (
+                    ['17000', '0', '720', '0', '0', '820.35'] if kind == 'tax'
+                    else ['12000', '600', '1200', '12000', '120', '120'])))
+            finally:
+                book.close()
+        before = await saved_state(sample)
+        original = service.run_in_threadpool
+
+        async def revoke_after_generation(*args, **kwargs):
+            result = await original(*args, **kwargs)
+            change = await patch_role(sample.a, sample.rid, {'permission_codes': [read]})
+            assert change.status_code == 200, change.text
+            return result
+
+        monkeypatch.setattr(service, 'run_in_threadpool', revoke_after_generation)
+        rejected = await writer.post(path, json={'token': initial['token']})
+        assert rejected.status_code == 401 and 'spreadsheetml' not in rejected.headers['content-type']
+        reader, login = await sample.login()
+        assert login.status_code == 200 and reader.cookies['session_id'] != writer.cookies['session_id']
+        assert (await reader.get(path)).status_code == 403
+        assert await saved_state(sample) == before
+        restored = await role_login(sample, [read, grant], fields)
+        history = await read_preview(restored, path, kind, PERIOD, 1)
+        assert [r['id'] for r in history['items']] == [before[0][0]['id']]
+        assert await saved_state(sample) == before
+    finally:
+        assert (await patch_user(sample.a, sample.uid, {'clear_employee': True})).status_code == 200
