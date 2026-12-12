@@ -1058,9 +1058,10 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
         contribution_fields = payroll_amounts(contribution)
         fields.update(contribution_fields)
         annual_ctx=annual_contexts[emp.id]
-        from app.services.payroll_rate_segments import apply_segments, check_formula_rates, disputed_basis, salary_basis, used_overtime_rates
+        from app.services.payroll_rate_segments import apply_segments, check_formula_rates, disputed_basis, used_overtime_rates
+        from app.services.payroll_tenures import payroll_salary_basis
         try:
-            rate_basis = salary_basis(emp, histories[emp.id], att_map[emp.id], window.start, window.end,
+            rate_basis = await payroll_salary_basis(db, emp, histories[emp.id], att_map[emp.id], window.start, window.end,
                                       pay_month=payload.period if window.basis is not None else None,
                                       day_count_basis=day_count_basis)
             check_formula_rates(emp, used_overtime_rates(rate_basis), calc_items)

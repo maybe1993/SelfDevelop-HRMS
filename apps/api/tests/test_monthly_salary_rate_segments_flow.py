@@ -199,3 +199,67 @@ async def test_full_month_explicit_rest_with_two_rates_needs_hr_review(rates_cas
     rejected = await wage(s)
     assert rejected.status_code in (404,409)
     assert await statement(s) == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('last_pay,proportional,expected', [(20, False, '14500'), (15, True, '12250')])
+async def test_two_hires_one_slip_independent_salary_once_per_month(rates_case, last_pay, proportional, expected):
+    """离职后继续计薪的日期可与新任期重叠。两段加班归实际工作日。"""
+    from app.models.hr import LifecycleEvent
+    from app.models.payroll import PayslipIssue
+    from app.models.system import User
+    from sqlalchemy import update
+    from tests.test_insurance_piecework_visibility import role_login
+    from tests.rbac_client import patch_user
+
+    s = rates_case
+    async with s.factory.begin() as db:
+        db.add(LifecycleEvent(employee_id=s.eid, action='hire', status_after='active', effective_date=day(1)))
+        if proportional:
+            item = await db.scalar(select(SalaryItem).where(
+                SalaryItem.scheme_id == s.schemes[0], SalaryItem.code == 'BASE'))
+            item.formula = 'base_salary * attendance_factor'
+    path = f'{ROOT}/hr/employees/{s.eid}/lifecycle'
+    try:
+        leave = await s.a.post(path, json=dict(action='resign', effective_date=str(day(15)),
+            last_pay_date=str(day(last_pay)), reason='原任期结束'))
+        assert leave.status_code == 200, leave.text
+        returned = await s.a.post(path, json=dict(action='rehire', effective_date=str(day(16)), reason='同月返聘'))
+        assert returned.status_code == 200, returned.text
+        before = await statement(s)
+        refused = await wage(s)
+        assert refused.status_code == 409 and '返聘日' in refused.text
+        assert await statement(s) == before
+        await save_salary(s, 16, '17400')
+        trial = await wage(s)
+        assert trial.status_code == 200, trial.text
+        # 旧段 8700 × 20/30 或 15/30，新段 17400 × 15/30。
+        # 18 日请假一天，按出勤发放时只扣这一天的 17400 ÷ 21.75 = 800。
+        draft = await verify_pay(s, expected, '225')
+        assert draft['lines']['SIHF']['amount'] == Decimal('600')
+        terms = draft['detail']['salary_rate_basis']['employment_terms']
+        assert [r['gross_base'] for r in terms] == ['4350.00' if proportional else '5800.00', '8700.00']
+        assert [r['overtime_pay'] for r in terms] == ['75.00', '150.00']
+        assert [r['workdays'] for r in terms] == [2, 3]
+        assert terms[0]['end'] == str(day(last_pay)) and terms[1]['start'] == str(day(16))
+        locked = await lock(s)
+        assert locked.status_code == 200, locked.text
+        posted = await verify_pay(s, expected, '225')
+        assert len(posted['tax']) == 1
+        detail_id = posted['detail']['id']
+        review = await s.b.get(f'{ROOT}/payroll/details/{detail_id}')
+        assert review.json()['salary_rate_explanation']['employment_terms'] == terms
+        assert (await s.a.post(f'{ROOT}/payroll/tasks/{s.tids[0]}/issue-payslips',json={})).status_code == 200
+        assert (await patch_user(s.a,s.uid,dict(employee_id=s.eid))).status_code == 200
+        worker = await role_login(s, ['portal:access'], {})
+        own = await worker.get(f'{ROOT}/payroll/my/payslips/{detail_id}')
+        assert own.status_code == 200 and own.json()['salary_rate_explanation']['employment_terms'] == terms
+        assert (await worker.get(f'{ROOT}/payroll/details/{detail_id}')).status_code == 403
+        async with s.factory() as db:
+            issued = (await db.scalars(select(PayslipIssue).where(PayslipIssue.employee_id == s.eid))).all()
+            assert len(issued) == 1
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(update(User).where(User.id == s.uid, User.employee_id == s.eid).values(employee_id=None))
+            await db.execute(delete(PayslipIssue).where(PayslipIssue.employee_id == s.eid))
+            await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))

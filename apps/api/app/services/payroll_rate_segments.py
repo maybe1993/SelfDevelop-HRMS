@@ -155,7 +155,9 @@ def apply_segments(fields, basis, *, explicit_period=False, attendance_restorati
     if (len(segments) > 1 or explicit_period) and all(s['monthly'] is not None and (Decimal(s['monthly']) > 0 or not Decimal(s['annual'] or 0)) for s in segments):
         amounts = {Decimal(s['monthly']) for s in segments}
         days = sum(s['workdays'] for s in segments)
-        if days:
+        if basis.get('employment_terms'):
+            base = sum(Decimal(term['gross_base']) for term in basis['employment_terms'])
+        elif days:
             base = q2(sum(Decimal(s['monthly'])*s['workdays'] for s in segments)/days)
         elif len(amounts) == 1:
             base = amounts.pop()
@@ -210,6 +212,8 @@ def explanation(detail):
     notice = isinstance(plan,dict) and plan.get('policy') == DAY_SALARY_POLICY
     if notice:
         extra['attendance_proration'] = 'by_effective_date'
+    if basis.get('employment_terms'):
+        return {**extra, 'segments': [], 'employment_terms': basis['employment_terms']}
     if len(basis.get('segments', [])) < 2:
         return {**extra, 'segments': []} if extra else None
     segments = basis['segments']
@@ -233,6 +237,8 @@ def management_explanation(detail, *, include_overtime):
     """在薪资管理明细中回看工资留存的倍率与办理方式。"""
     result = explanation(detail)
     basis = detail.salary_rate_basis
+    if not include_overtime and isinstance(basis, dict) and basis.get('employment_terms'):
+        return None
     if not include_overtime or not isinstance(basis, dict):
         return result
     choices = basis.get('overtime_compensation')
@@ -288,7 +294,8 @@ async def rate_status(db, detail, start, end, *, scheme=None, calendar_cache=Non
         # 旧的固定方式草稿没有单独记录折算天数，复核时沿用原来的记录格式。
         if day_count_basis['mode'] == 'fixed_21_75' and 'day_count_basis' not in saved:
             day_count_basis = None
-        current = salary_basis(employee, profiles, rows, start, end,
+        from app.services.payroll_tenures import payroll_salary_basis
+        current = await payroll_salary_basis(db, employee, profiles, rows, start, end,
                                pay_month=detail.period if detail.attendance_period_basis is not None else None,
                                day_count_basis=day_count_basis)
         rates = used_overtime_rates(current)
