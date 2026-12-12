@@ -1,0 +1,101 @@
+{
+  "scope": "只核对整理脚本。未发现带角色汇总且整套通过的原件。整套格式通过样例只在内存中模拟。",
+  "targeted": [
+    {
+      "job": "compensatory-access-eda3f04e-api-r1",
+      "revision": "eda3f04e518c7d556bbd2665f336de264ef77d7c",
+      "source_manifest_sha256": "c17294d656970f4844f9c2765aa04294f91ff4433143c594afd64068adcb4997",
+      "scripts": {
+        "verify-role-results.py": "875a681180cd1308b01acea667ca519b37494f93d632f90c2734b8698cf87c0a",
+        "read-role-results.py": "b9f9e373d193d7aaa04eff283ae49115eae001e118949596be3f999d4c717fdc",
+        "compare-role-results.py": "1ae47cde43edec8b7ac13c56ddb87286b1c815b7fe433fdc5fa1a870f9966a31"
+      },
+      "targeted_summary": {
+        "total": 455,
+        "accepted": 11,
+        "forbidden": 2,
+        "both": 1,
+        "accepted_only": 10,
+        "forbidden_only": 1,
+        "missing_success": 444,
+        "missing_forbidden": 453,
+        "unobserved": 420,
+        "differing": 0
+      },
+      "tests_each_mode": [
+        26,
+        26
+      ],
+      "simulated_full_format_only": true,
+      "rejected": {
+        "api-audit.json": "整套后台报告指纹与终态记录不符",
+        "api-tests.json": "整套后台报告指纹与终态记录不符",
+        "api-full.log": "整套原日志指纹与终态记录不符",
+        "one_mode": "原日志缺少两种设置，或设置顺序不符",
+        "duplicate": "production 有重复的操作记录",
+        "failed": "development 缺少唯一的通过终态，或通过数量与原报告不同",
+        "no_roles": "development 缺少角色汇总，或操作数量与原记录不符",
+        "running": "整套检查未正常通过并完成清理"
+      }
+    },
+    {
+      "job": "final-read-auth-897b9a5b-api-r1",
+      "revision": "897b9a5b8dae59a407103e8ad98cc2a0c02eee52",
+      "source_manifest_sha256": "17b833b151a263a02ab7471b106502d60e7868a4e34133e40d2dc1a1fe7e0d30",
+      "scripts": {
+        "verify-role-results.py": "875a681180cd1308b01acea667ca519b37494f93d632f90c2734b8698cf87c0a",
+        "read-role-results.py": "b9f9e373d193d7aaa04eff283ae49115eae001e118949596be3f999d4c717fdc",
+        "compare-role-results.py": "1ae47cde43edec8b7ac13c56ddb87286b1c815b7fe433fdc5fa1a870f9966a31"
+      },
+      "targeted_summary": {
+        "total": 455,
+        "accepted": 5,
+        "forbidden": 3,
+        "both": 3,
+        "accepted_only": 2,
+        "forbidden_only": 0,
+        "missing_success": 450,
+        "missing_forbidden": 452,
+        "unobserved": 442,
+        "differing": 0
+      },
+      "tests_each_mode": [
+        16,
+        16
+      ],
+      "simulated_full_format_only": true,
+      "rejected": {
+        "api-audit.json": "整套后台报告指纹与终态记录不符",
+        "api-tests.json": "整套后台报告指纹与终态记录不符",
+        "api-full.log": "整套原日志指纹与终态记录不符",
+        "one_mode": "原日志缺少两种设置，或设置顺序不符",
+        "duplicate": "production 有重复的操作记录",
+        "failed": "development 缺少唯一的通过终态，或通过数量与原报告不同",
+        "no_roles": "development 缺少角色汇总，或操作数量与原记录不符",
+        "running": "整套检查未正常通过并完成清理"
+      }
+    }
+  ],
+  "refused": {
+    "read-wait-8dd3adcd-api-r1": {
+      "exit": 1,
+      "reason": "专项检查退出异常：runner.exit",
+      "manifest": "737756ee458ccb8dec9ce86e370909082f2fd78abdebf4fc0bd6ea10ed67326d"
+    },
+    "wage-read-wait-b6029e58-api-r1": {
+      "exit": 1,
+      "reason": "专项检查退出异常：runner.exit",
+      "manifest": "aa233a9f6669957894ff1822861dc53a58015b2e2ba10923b730e8a0ba935762"
+    },
+    "combined-f831c88a-r1": {
+      "exit": 1,
+      "reason": "整套检查未正常通过并完成清理",
+      "manifest": "edeb21e010f68901b299662bba524590059b510b00825c45cb320f59ed4f8c16"
+    },
+    "combined-46cd9d3c-r1": {
+      "exit": 1,
+      "reason": "整套检查未正常通过并完成清理",
+      "manifest": "027b9b4720274ca0c86f882c2af52404b557e95322773c0e682ad8f8a0a6b7c5"
+    }
+  }
+}
