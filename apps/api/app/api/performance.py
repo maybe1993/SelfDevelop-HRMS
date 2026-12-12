@@ -100,7 +100,11 @@ async def enter_scores(period_id: int, payload: ScoreBatch, request: Request, db
     if len(employees) != len(numbers):
         raise NotFound('工号不存在或超出负责范围，请核对后整批重新提交。')
     ids = sorted(employees.values())
-    await lock_employees(db, ids, no_key=True)
+    employee_locks = set(ids)
+    if not access.unrestricted and principal.employee_id is not None:
+        # 保存成绩时同时核对绩效负责人的部门，避免调动期间写入原部门成绩。
+        employee_locks.add(principal.employee_id)
+    await lock_employees(db, employee_locks, no_key=True)
     await current_login(request, db, lock=True)
     access = await employee_access(db, principal)
     refreshed = dict((await db.execute(select(Employee.employee_no, Employee.id).where(
