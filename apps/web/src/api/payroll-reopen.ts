@@ -1,4 +1,5 @@
 import { api, ApiError } from './client'
+import type { SickLeaveDraft, SickLeaveReviewDay } from './sick-leave-pay'
 
 export const PAYROLL_REOPEN = 'payroll:reopen'
 
@@ -70,6 +71,20 @@ export interface PayrollReopenTrialKey {
   detailId: number
   revisionId: number
   period: string
+}
+
+export interface PayrollReopenSickLeaveReview {
+  quote_ref: string
+  days: SickLeaveReviewDay[]
+  confirm_no_days: boolean
+}
+
+interface PayrollReopenSickLeaveQuote {
+  employee_id: number
+  revision_id: number
+  original_detail_id: number
+  period: string
+  sick_leave: SickLeaveDraft | null
 }
 
 interface PayrollReopenOriginalEvidence {
@@ -195,6 +210,19 @@ function trialPath(key: PayrollReopenTrialKey) {
   return `${reopenPath(key.taskId)}/revisions/${key.revisionId}/trial`
 }
 
+function validSickLeaveQuote(draft: SickLeaveDraft | undefined): draft is SickLeaveDraft {
+  return !!draft && draft.status === 'pending' && draft.review === null && draft.result === null
+    && validCalculationRef(draft.quote_ref) && (draft.reason === null || typeof draft.reason === 'string')
+    && (draft.can_review === undefined || typeof draft.can_review === 'boolean')
+    && Array.isArray(draft.days) && draft.days.every(day => day && hasDate(day.date)
+      && validCalculationRef(day.attendance_ref) && Number.isSafeInteger(day.scheduled_minutes)
+      && day.scheduled_minutes >= 0 && Number.isSafeInteger(day.sick_minutes) && day.sick_minutes >= 0
+      && (day.duration_mode === null || ['continuous', 'calendar_year', 'none'].includes(day.duration_mode)))
+    && new Set(draft.days.map(day => day.date)).size === draft.days.length
+    && Array.isArray(draft.items) && draft.items.every(item => item && hasText(item.code)
+      && hasText(item.name) && validAmount(item.amount) && typeof item.type === 'string')
+}
+
 function validTrial(result: PayrollReopenTrial | null | undefined, key: PayrollReopenTrialKey): result is PayrollReopenTrial {
   if (!result || result.status !== 'trial_review' || result.revision_id !== key.revisionId
     || result.employee_id !== key.employeeId || result.original_detail_id !== key.detailId || result.period !== key.period
@@ -255,8 +283,19 @@ export const payrollReopenApi = {
     if (!validRevision(row, detailId) || row.reason !== reason) throw incompleteResponse()
     return row
   },
-  async trial(key: PayrollReopenTrialKey) {
-    const result = await api.post<PayrollReopenTrial>(trialPath(key), { employee_id: key.employeeId })
+  async quoteSickLeave(key: PayrollReopenTrialKey): Promise<SickLeaveDraft | null> {
+    const result = await api.post<PayrollReopenSickLeaveQuote>(`${trialPath(key)}/sick-leave`, { employee_id: key.employeeId })
+    if (!result || result.employee_id !== key.employeeId || result.revision_id !== key.revisionId
+      || result.original_detail_id !== key.detailId || result.period !== key.period) throw incompleteResponse()
+    if (result.sick_leave === null) return null
+    if (!validSickLeaveQuote(result.sick_leave)) throw incompleteResponse()
+    return result.sick_leave
+  },
+  async trial(key: PayrollReopenTrialKey, sickLeaveReview?: PayrollReopenSickLeaveReview) {
+    const result = await api.post<PayrollReopenTrial>(trialPath(key), {
+      employee_id: key.employeeId,
+      ...(sickLeaveReview ? { sick_leave_review: sickLeaveReview } : {}),
+    })
     if (!validTrial(result, key) || result.saved_trial !== null) throw incompleteResponse()
     return result
   },
@@ -268,9 +307,11 @@ export const payrollReopenApi = {
     if (!validTrial(result, key) || !result.saved_trial) throw incompleteResponse()
     return { ...result, saved_trial: result.saved_trial }
   },
-  async saveTrial(key: PayrollReopenTrialKey, calculationRef: string, requestKey: string): Promise<SavedPayrollReopenTrial> {
+  async saveTrial(key: PayrollReopenTrialKey, calculationRef: string, requestKey: string,
+    sickLeaveReview?: PayrollReopenSickLeaveReview): Promise<SavedPayrollReopenTrial> {
     const result = await api.post<PayrollReopenTrial>(`${trialPath(key)}/save`, {
       employee_id: key.employeeId, calculation_ref: calculationRef, request_key: requestKey,
+      ...(sickLeaveReview ? { sick_leave_review: sickLeaveReview } : {}),
     })
     if (!validTrial(result, key) || !result.saved_trial || result.calculation_ref !== calculationRef) throw incompleteResponse()
     return { ...result, saved_trial: result.saved_trial }

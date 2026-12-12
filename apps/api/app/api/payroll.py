@@ -762,7 +762,7 @@ async def calculate(
     return await _calculate_payroll(payload, request, db, principal)
 
 
-async def _calculate_payroll(payload, request, db, principal, *, reopen_original=None):
+async def _calculate_payroll(payload, request, db, principal, *, reopen_original=None, sick_context=None):
     if not principal.has_permission("payroll:calculate"):
         raise Forbidden("payroll:calculate")
     require_visible(principal, 'payroll:view_amount', 'payroll')
@@ -1114,14 +1114,24 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
             raise NotFound(str(exc)) from exc
 
         sick_basis = None
+        assessed = None
         try:
             sick_attendance = await load_unsettled_attendance(db, employee_id=emp.id,
-                start=window.start, end=window.end, source=leave_sources)
+                start=window.start, end=window.end, source=leave_sources,
+                replacing_id=reopen_original.id if reopen_original is not None else None)
             if sick_attendance.basis.get('covered_by_locked_payroll'):
                 sick_leave_already_accounted_count += 1
-            if sick_attendance.days:
-                if reopen_original is not None:
-                    raise SickLeavePayConfigError('本期有病假工资需要核对，暂不能试算新版。')
+            if reopen_original is not None:
+                from app.services.payroll_reopen_sick_leave import assess
+                if sick_context is None or annual_ctx is not None and sick_context.quote_only:
+                    raise SickLeavePayConfigError('请核对重开记录和年度款后再办理。')
+                assessed = await assess(db, sick_context, reopen_original, sick_attendance,
+                                        scheme.id, day_count_basis, calc_items, fields)
+                if sick_context.quote_only:
+                    return assessed
+                if assessed:
+                    fields['sick_leave_adjustment'] = difference(assessed['basis'])
+            elif sick_attendance.days:
                 before = run_payroll(calc_items, fields, tax=None, allow_intermediate_negative_net=annual_ctx is not None)
                 sick_basis = await prepare_basis(db, employee_id=emp.id, scheme_id=scheme.id, period=payload.period,
                     detail_id=existing_details.get(emp.id), attendance=sick_attendance, day_count=day_count_basis,
@@ -1155,7 +1165,7 @@ async def _calculate_payroll(payload, request, db, principal, *, reopen_original
                         employee_id=emp.id, period=payload.period, items=calc_items, fields=fields,
                         attendance_snapshot=attendance_snapshots[emp.id], restored_fields=restored_fields,
                         annual_context=annual_ctx, approved_piecework=piecework_basis,
-                        confirmed_hours=comprehensive_hours_basis)
+                        confirmed_hours=comprehensive_hours_basis, sick_review=assessed)
                 except RegularTrialError as exc:
                     from app.api.auth import ApiError
                     raise ApiError('PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW', str(exc), 409) from None

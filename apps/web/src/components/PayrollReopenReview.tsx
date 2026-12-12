@@ -3,15 +3,18 @@ import { Alert, Button, Input, Modal, Space, Spin, Table, Typography } from 'ant
 import { ApiError, isWriteResultUnconfirmed } from '../api/client'
 import {
   PAYROLL_REOPEN, isLockForTrial, payrollReopenApi, type PayrollReopenAmounts, type PayrollReopenLock,
-  type PayrollReopenTarget, type PayrollReopenTrial,
+  type PayrollReopenSickLeaveReview, type PayrollReopenTarget, type PayrollReopenTrial,
   type PayrollReopenTrialKey, type SavedPayrollReopenTrial,
 } from '../api/payroll-reopen'
+import type { SickLeaveDraft } from '../api/sick-leave-pay'
 import { useCurrentPage } from '../utils/use-current-page'
 import { newRequestId } from '../utils/request-id'
 import { useRoleAccess } from './RoleAccess'
+import { SickLeavePayrollReview } from './SickLeavePayrollReview'
+import { SICK_LEAVE_ASSESS } from './SickLeavePaySettings'
 
 type Draft = { revisionId: number | null; text: string; requestKey?: string }
-type TrialSaveAttempt = { candidate: PayrollReopenTrial; requestKey: string }
+type TrialSaveAttempt = { candidate: PayrollReopenTrial; requestKey: string; includesSickLeave: boolean }
 type TrialLockAttempt = {
   key: PayrollReopenTrialKey
   candidate: SavedPayrollReopenTrial
@@ -32,6 +35,8 @@ const lockChanged = '工资重开记录或修订草稿已有变化，请重新�
 const lockUnconfirmed = '暂时无法确认工资是否重新锁定。请先重新读取办理进度。'
 const lockedMessage = '这名员工的本月工资已重新锁定。'
 const paymentReminder = '原工资条保留。薪资专员须另行核对原付款，并单独办理新版工资条的发放和实际付款。'
+const sickLeaveNeedsReview = '请先核对本次病假，再试算新版工资。'
+const sickLeaveNeedsAssessor = '本次工资需要由有病假核定权限的薪资专员核对后再试算。'
 const blockedText: Record<Exclude<PayrollReopenTarget['status'], 'eligible'>, string> = {
   next_month_started: '该员工下月工资已经试算，本期不能重开。',
   period_needs_review: '原工资月份需要核对，本期暂不能重开。',
@@ -56,6 +61,12 @@ function sameSavedTrial(a: SavedPayrollReopenTrial, b: SavedPayrollReopenTrial) 
     && a.employee_id === b.employee_id && a.period === b.period && a.saved_trial.id === b.saved_trial.id
     && a.calculation_ref === b.calculation_ref && a.original.net_pay === b.original.net_pay
     && a.proposed.net_pay === b.proposed.net_pay && a.net_difference === b.net_difference
+}
+
+function needsSickLeaveReview(error: unknown) {
+  return error instanceof ApiError && (
+    error.code === 'PAYROLL_SICK_LEAVE_REVIEW_REQUIRED' || error.code === 'PAYROLL_SICK_LEAVE_REVIEW_CHANGED'
+  )
 }
 
 function TrialAmounts({ result }: { result: PayrollReopenTrial }) {
@@ -114,6 +125,9 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
   const lastSavedTrial = useRef<SavedPayrollReopenTrial | null>(null)
   const [trialNotice, setTrialNotice] = useState('')
   const [trialResult, setTrialResult] = useState<PayrollReopenTrial | null>(null)
+  const [sickLeaveLoading, setSickLeaveLoading] = useState(false)
+  const [sickLeaveQuote, setSickLeaveQuote] = useState<{ key: PayrollReopenTrialKey; draft: SickLeaveDraft } | null>(null)
+  const reviewedTrial = useRef<{ candidate: PayrollReopenTrial; review: PayrollReopenSickLeaveReview } | null>(null)
   const trialVersion = useRef(0)
   const [target, setTarget] = useState<PayrollReopenTarget | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -128,11 +142,15 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
   const hasTrialAccess = access.canView('payroll:view_amount', 'payroll') && access.can('payroll:read')
     && access.can(PAYROLL_REOPEN) && access.can('payroll:calculate')
   const hasLockAccess = hasTrialAccess && access.can('payroll:lock')
-  const canTrial = !!active && target?.status === 'eligible' && hasTrialAccess
+  const canTrial = !!active && target?.employee_id === employeeId && target.status === 'eligible' && hasTrialAccess
+  const canReviewSickLeave = canTrial && access.can(SICK_LEAVE_ASSESS)
   const trialKey = useCallback((revisionId: number, originalDetailId: number): PayrollReopenTrialKey => ({
     taskId, employeeId, detailId: originalDetailId, revisionId, period,
   }), [taskId, employeeId, period])
-  const actionBusy = saving || savingTrial || trialLoading || lockingTrial
+  const showSickLeaveQuote = canReviewSickLeave && sickLeaveQuote && sickLeaveQuote.key.taskId === taskId
+    && sickLeaveQuote.key.employeeId === employeeId && sickLeaveQuote.key.detailId === currentDetailId
+    && sickLeaveQuote.key.period === period && sickLeaveQuote.key.revisionId === active?.id ? sickLeaveQuote : null
+  const actionBusy = saving || savingTrial || trialLoading || lockingTrial || sickLeaveLoading || !!showSickLeaveQuote
   const revisionId = active?.id ?? null
   const currentDraft = draft?.revisionId === revisionId ? draft : null
 
@@ -142,6 +160,13 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
       setTrialResult(null)
     }
   }, [canTrial])
+
+  useEffect(() => {
+    if (canReviewSickLeave) return
+    if (reviewedTrial.current) setTrialResult(null)
+    reviewedTrial.current = null
+    setSickLeaveQuote(null)
+  }, [canReviewSickLeave])
 
   useEffect(() => {
     if (hasTrialAccess) return
@@ -162,6 +187,8 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
   const read = useCallback(async () => {
     if (busy.current || !alive()) return
     busy.current = true
+    reviewedTrial.current = null
+    setSickLeaveQuote(null)
     setTarget(null)
     setTrialResult(null)
     lastSavedTrial.current = null
@@ -235,8 +262,14 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
             if (superseded) setTrialNotice(newerSavedTrial)
           } else {
             lastSavedTrial.current = latest
-            setTrialResult(attempted.candidate)
-            setTrialNotice('未读到本次保存的回执。请核对原试算后，再决定是否重试保存。')
+            if (attempted.includesSickLeave) {
+              pendingTrialSave.current = null
+              setTrialResult(latest)
+              setTrialNotice('未读到本次保存的回执。请重新核对本次病假，再试算和保存。')
+            } else {
+              setTrialResult(attempted.candidate)
+              setTrialNotice('未读到本次保存的回执。请核对原试算后，再决定是否重试保存。')
+            }
           }
         } else {
           lastSavedTrial.current = latest
@@ -281,25 +314,65 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
 
   useEffect(() => { void read() }, [read])
 
-  async function trial() {
-    if (busy.current || !alive() || !canTrial || !active || savedTrialReadFailed || trialSaveUnconfirmed || lockReadRequired) return
+  async function readSickLeave() {
+    if (busy.current || !alive() || !canReviewSickLeave || !active
+      || savedTrialReadFailed || trialSaveUnconfirmed || lockReadRequired) return
+    const key = trialKey(active.id, currentDetailId)
     const version = ++trialVersion.current
     busy.current = true
+    setSickLeaveLoading(true)
+    setSickLeaveQuote(null)
+    if (trialResult && !trialResult.saved_trial) setTrialResult(null)
+    reviewedTrial.current = null
+    pendingTrialSave.current = null
+    setTrialNotice('')
+    setError('')
+    try {
+      const quote = await payrollReopenApi.quoteSickLeave(key)
+      if (!alive() || trialVersion.current !== version) return
+      if (quote === null) setTrialNotice('本次无须核对病假，可以直接试算新版工资。')
+      else setSickLeaveQuote({ key, draft: quote })
+    } catch (e) {
+      if (!alive() || trialVersion.current !== version) return
+      if (e instanceof ApiError && [401, 403, 404].includes(e.status)) {
+        setTarget(null)
+        setTrialResult(null)
+        setError(noTarget)
+      } else {
+        setError('暂时无法核对本次病假，请重新读取病假资料。')
+      }
+    } finally {
+      busy.current = false
+      if (alive()) setSickLeaveLoading(false)
+    }
+  }
+
+  async function trial(sickLeave?: PayrollReopenSickLeaveReview) {
+    if (busy.current || !alive() || !canTrial || !active || savedTrialReadFailed || trialSaveUnconfirmed || lockReadRequired) return
+    if (sickLeave && (!showSickLeaveQuote || showSickLeaveQuote.draft.quote_ref !== sickLeave.quote_ref)) return
+    const version = ++trialVersion.current
+    busy.current = true
+    reviewedTrial.current = null
+    setSickLeaveQuote(null)
     setTrialLoading(true)
     pendingTrialSave.current = null
     setTrialNotice('')
     setTrialResult(null)
     setError('')
     try {
-      const result = await payrollReopenApi.trial(trialKey(active.id, currentDetailId))
+      const result = await payrollReopenApi.trial(trialKey(active.id, currentDetailId), sickLeave)
       if (!alive() || trialVersion.current !== version) return
       if (pendingTrialLock.current?.rejection) {
         pendingTrialLock.current = null
         setLockNotice('')
       }
       const saved = lastSavedTrial.current
-      setTrialResult(saved?.revision_id === active.id && saved.calculation_ref === result.calculation_ref
-        ? { ...saved, original_evidence: result.original_evidence } : result)
+      if (saved?.revision_id === active.id && saved.calculation_ref === result.calculation_ref) {
+        setTrialResult({ ...saved, original_evidence: result.original_evidence })
+      } else {
+        if (sickLeave) reviewedTrial.current = { candidate: result, review: sickLeave }
+        setTrialResult(result)
+      }
     } catch (e) {
       if (!alive() || trialVersion.current !== version) return
       if (e instanceof ApiError && [401, 403, 404].includes(e.status)) {
@@ -308,6 +381,8 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
         setDraft(null)
         setUnknownResult(false)
         setError(noTarget)
+      } else if (needsSickLeaveReview(e)) {
+        setError(canReviewSickLeave ? sickLeaveNeedsReview : sickLeaveNeedsAssessor)
       } else if (e instanceof ApiError && (e.status === 409 || e.code === 'INCOMPLETE_RESPONSE')) {
         setTarget(null)
         setError(e.code === 'INCOMPLETE_RESPONSE' ? '未收到可核对的完整试算结果，请重新读取办理进度。' : e.message)
@@ -322,18 +397,25 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
 
   async function saveTrial() {
     if (busy.current || !alive() || !canTrial || !active || !trialResult || trialResult.saved_trial
+      || trialResult.employee_id !== employeeId || trialResult.original_detail_id !== currentDetailId
       || trialResult.revision_id !== active.id || trialResult.period !== period || trialSaveUnconfirmed || savedTrialReadFailed
-      || lockReadRequired) return
+      || lockReadRequired || showSickLeaveQuote) return
+    const reviewed = reviewedTrial.current
+    const sickLeave = reviewed && reviewed.candidate === trialResult ? reviewed.review : undefined
+    if (sickLeave && !canReviewSickLeave) return
     const pending = pendingTrialSave.current
-    const attempt = pending?.candidate === trialResult ? pending : { candidate: trialResult, requestKey: newRequestId() }
+    const attempt = pending?.candidate === trialResult ? pending : {
+      candidate: trialResult, requestKey: newRequestId(), includesSickLeave: !!sickLeave,
+    }
     const key = trialKey(active.id, currentDetailId)
     const version = ++trialVersion.current
     busy.current = true
     setSavingTrial(true)
     setError('')
     setTrialNotice('')
+    reviewedTrial.current = null
     try {
-      const receipt = await payrollReopenApi.saveTrial(key, attempt.candidate.calculation_ref, attempt.requestKey)
+      const receipt = await payrollReopenApi.saveTrial(key, attempt.candidate.calculation_ref, attempt.requestKey, sickLeave)
       if (!alive() || trialVersion.current !== version) return
       let latest: SavedPayrollReopenTrial | null = null
       try {
@@ -366,6 +448,8 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
         pendingTrialSave.current = attempt
         setTrialSaveUnconfirmed(true)
         setError('暂时无法确认修订草稿是否保存。请先重新读取办理进度。')
+      } else if (needsSickLeaveReview(e)) {
+        setError(canReviewSickLeave ? sickLeaveNeedsReview : sickLeaveNeedsAssessor)
       } else if (e.status === 409) {
         setError(e.code === 'PAYROLL_REOPEN_TRIAL_CHANGED'
           ? '工资依据已变化，请重新试算并核对结果后再保存。'
@@ -384,6 +468,8 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
     const attempt = { ...currentDraft, requestKey: currentDraft.requestKey ?? newRequestId() }
     const reason = attempt.text.trim()
     busy.current = true
+    reviewedTrial.current = null
+    setSickLeaveQuote(null)
     setSaving(true)
     setTrialNotice('')
     pendingTrialSave.current = null
@@ -426,7 +512,8 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
   const shownDraft = target ? currentDraft : draft
   const reasonLabel = (target ? revisionId : shownDraft?.revisionId) != null ? '取消原因' : '重开原因'
 
-  const shownTrial = canTrial && trialResult?.revision_id === active?.id && trialResult?.period === period
+  const shownTrial = canTrial && trialResult?.employee_id === employeeId
+    && trialResult.revision_id === active?.id && trialResult.period === period
     && trialResult?.original_detail_id === currentDetailId ? trialResult : null
   const lockable = hasLockAccess && !lockReadRequired && !trialSaveUnconfirmed && !savedTrialReadFailed
     && !pendingTrialLock.current?.rejection && shownTrial?.saved_trial
@@ -526,6 +613,9 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
         </>}
       </section>)}
       {canTrial && <Space>
+        {canReviewSickLeave && <Button loading={sickLeaveLoading}
+          disabled={actionBusy || trialSaveUnconfirmed || savedTrialReadFailed || lockReadRequired}
+          onClick={() => void readSickLeave()}>核对本次病假</Button>}
         <Button loading={trialLoading} disabled={actionBusy || trialSaveUnconfirmed || savedTrialReadFailed || lockReadRequired}
           onClick={() => void trial()}>试算新版工资</Button>
       </Space>}
@@ -547,6 +637,8 @@ export function PayrollReopenReview({ taskId, employeeId, detailId, period, titl
       </>}
     </Space>
   </Modal>
+    {showSickLeaveQuote && <SickLeavePayrollReview mode="reopen" employee={title} draft={showSickLeaveQuote.draft}
+      close={() => setSickLeaveQuote(null)} confirmReview={review => { void trial(review) }} />}
     <Modal title="确认重新锁定这名员工的工资？" open={!!lockConfirmation && !!lockable} okText="确认重新锁定"
       cancelText="返回核对" onOk={() => void lock()} onCancel={() => setLockConfirmation(null)}
       confirmLoading={lockingTrial} cancelButtonProps={{ disabled: lockingTrial }}
