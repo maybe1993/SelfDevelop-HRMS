@@ -1,0 +1,330 @@
+"""服务器隔离库的年度工资重开、次月接续及既有收退款专项。"""
+
+from contextlib import asynccontextmanager
+from datetime import datetime
+from decimal import Decimal as D
+
+import pytest
+from sqlalchemy import delete, select
+
+from app.models.annual_payment import AnnualBalanceEvent, AnnualPayrollRecord
+from app.models.annual_recovery import AnnualRecoveryEvent, AnnualRecoveryRegistration
+from app.models.insurance import EmployeeInsurance, SiPolicy, SiPolicyRate
+from app.models.payroll import PayrollDetail
+from app.models.payroll_reopen import PayrollReopenRevision
+from app.models.payroll_reopen_trial import PayrollReopenTrial
+from app.models.system import Employee
+from app.services.annual_payment_ledger import history
+from tests.test_annual_payroll_api import annual_api, december, trial
+from tests.test_annual_recheck_payroll import reviewed
+from tests.test_annual_recovery_payroll import original_november, recoverable
+from tests.test_insurance_piecework_visibility import role_login
+from tests.test_payroll_reopen_relock import (
+    TRIAL_GRANTS,
+    VISIBLE,
+    lock_request,
+    read_receipt,
+    register,
+    relock_storage,
+    remove_synthetic_history,
+    save_trial,
+)
+from tests.test_payroll_reopen_tax import _lock
+from tests.test_payroll_reopen_tax_projection import protected_rows
+from tests.test_payroll_transactions import accounts, payroll_transactions
+
+
+@asynccontextmanager
+async def clean_reopen(sample):
+    try:
+        yield
+    finally:
+        async with sample.factory.begin() as db:
+            await remove_synthetic_history(db, sample.eid)
+            revisions = select(PayrollReopenRevision.id).join(
+                PayrollDetail, PayrollDetail.id == PayrollReopenRevision.original_detail_id,
+            ).where(PayrollDetail.employee_id == sample.eid)
+            await db.execute(delete(PayrollReopenTrial).where(PayrollReopenTrial.revision_id.in_(revisions)))
+            await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.id.in_(revisions)))
+
+
+async def read_annual(sample):
+    async with sample.factory() as db:
+        originals = {}
+        for model in (AnnualPayrollRecord, AnnualBalanceEvent, AnnualRecoveryRegistration, AnnualRecoveryEvent):
+            statement = select(model.__table__).where(model.employee_id == sample.eid).order_by(model.id)
+            originals[model] = (await db.execute(statement)).all()
+        state = await history(db, sample.eid, 2026)
+        adopted = {
+            row.period: dict(id=row.id, detail_id=row.detail_id, basis=row.basis, carry=row.carry_balance)
+            for row in state['rows']
+        }
+        return originals, adopted, {key: state[key] for key in ('previous', 'paid', 'carry')}
+
+
+async def pension_rate(sample, rate):
+    """修改该演示员工独占的缴费政策，费率差 1 个百分点对应 100 元。"""
+    async with sample.factory.begin() as db:
+        statement = select(SiPolicyRate).join(SiPolicy).join(
+            EmployeeInsurance, EmployeeInsurance.policy_id == SiPolicy.id,
+        ).join(Employee, Employee.id == EmployeeInsurance.employee_id).where(
+            Employee.id == sample.eid, Employee.employee_no == SiPolicy.code,
+            Employee.employee_no.startswith('PT-'), Employee.name == '工资事务合成员工',
+            SiPolicyRate.kind == 'pension',
+        )
+        change = (await db.execute(statement)).scalar_one()
+        change.employee_rate = D(rate)
+
+
+async def initial_lock(sample, period='2026-11'):
+    response = await trial(sample, period=period)
+    assert response.status_code == 200, response.text
+    return await _lock(sample, response.json()['task_id'])
+
+
+async def detail_view(client, detail_id):
+    response = await client.get(f'/api/v1/payroll/details/{detail_id}')
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def fresh_admin(sample, writer):
+    reader, logged = await sample.login(is_admin=True)
+    assert logged.status_code == 200, logged.text
+    assert reader.cookies['session_id'] != writer.cookies['session_id']
+    return reader
+
+
+async def reopen(sample, original):
+    writer = await role_login(sample, [*TRIAL_GRANTS, 'payroll:lock'], VISIBLE)
+    identity = (await writer.get('/api/v1/auth/me')).json()
+    assert identity['is_super'] is False and identity['user_id'] == sample.uid
+    reader = await fresh_admin(sample, writer)
+    old_view = await detail_view(reader, original.id)
+    before = await protected_rows(sample)
+    annual_before = await read_annual(sample)
+    base = f'/api/v1/payroll/tasks/{original.task_id}/reopen'
+    entry = await register(writer, base, sample.eid, f'annual-reopen-{original.period}')
+    assert entry['original_detail_id'] == original.id
+    trial_url = f'{base}/revisions/{entry["id"]}/trial'
+    lock_url = trial_url + '/lock'
+    saved = await save_trial(writer, trial_url, sample.eid, f'annual-save-{original.period}')
+    assert await read_receipt(reader, lock_url, sample.eid) is None
+    assert await protected_rows(sample) == before
+    assert await read_annual(sample) == annual_before
+    saved_storage = await relock_storage(sample, original.task_id)
+
+    payload = lock_request(saved, f'annual-relock-{original.period}')
+    locked = await writer.post(lock_url, json=payload)
+    assert locked.status_code == 200, locked.text
+    receipt = locked.json()
+    new_id = receipt['replacement_detail_id']
+    assert receipt['status'] == 'locked'
+    assert receipt['original_detail_id'] == original.id and new_id != original.id
+
+    reader = await fresh_admin(sample, writer)
+    assert await read_receipt(reader, lock_url, sample.eid) == receipt
+    assert await detail_view(reader, original.id) == old_view
+    current = await reader.get(f'/api/v1/payroll/tasks/{original.task_id}/details')
+    assert current.status_code == 200, current.text
+    [shown] = current.json()['items']
+    assert (shown['id'], shown['employee_id'], shown['status']) == (new_id, sample.eid, 'locked')
+
+    after = await protected_rows(sample)
+    assert after[0] == before[0]
+    assert [row for row in after[1] if row.id != new_id] == before[1]
+    assert [row for row in after[2] if row.detail_id != new_id] == before[2]
+    [replacement] = [row for row in after[1] if row.id == new_id]
+    assert replacement.original_detail_id == original.id
+    assert replacement.revision_no == original.revision_no + 1
+    assert replacement.locked_at == datetime.fromisoformat(receipt['locked_at'])
+    assert D(receipt['net_difference']) == replacement.net_pay - original.net_pay
+    assert D(shown['net_pay']) == replacement.net_pay and D(shown['tax']) == replacement.tax
+
+    [before_tax], [after_tax] = before[3], after[3]
+    assert after_tax.id == before_tax.id and after_tax.version == before_tax.version + 1
+    assert after_tax.months_paid == before_tax.months_paid
+    assert after_tax.cumulative_tax_paid == before_tax.cumulative_tax_paid + replacement.tax - original.tax
+    old_contribution = original.si_employee + original.hf_employee
+    new_contribution = replacement.si_employee + replacement.hf_employee
+    assert after_tax.cumulative_special_deduction == before_tax.cumulative_special_deduction + new_contribution - old_contribution
+    posted = await relock_storage(sample, original.task_id)
+    assert posted['current'] == [
+        (new_id if detail_id == original.id else detail_id,) for detail_id, in saved_storage['current']
+    ]
+    assert posted['generations'][:-1] == saved_storage['generations']
+    generation = posted['generations'][-1]
+    assert generation.cause_revision_id == entry['id'] and generation.ledger_version == after_tax.version
+    effective = {row['period']: row['effective_detail_id'] for row in generation.snapshot['entries']}
+    assert effective[original.period] == new_id
+    [closed] = posted['revisions']
+    assert (closed.review_status, closed.replacement_detail_id) == ('locked', new_id)
+
+    annual_after = await read_annual(sample)
+    old_records, old_adopted, _ = annual_before
+    new_records, new_adopted, _ = annual_after
+    assert old_records == new_records
+    assert old_adopted.keys() == new_adopted.keys()
+    assert old_adopted[original.period]['id'] == new_adopted[original.period]['id']
+    assert old_adopted[original.period]['detail_id'] == original.id
+    assert new_adopted[original.period]['detail_id'] == new_id
+    assert new_adopted[original.period]['basis'] == replacement.annual_payroll_basis
+    assert new_adopted[original.period]['carry'] == D(annual_deductions(replacement)['carry_total'])
+    assert {
+        key: value for key, value in old_adopted.items() if key != original.period
+    } == {
+        key: value for key, value in new_adopted.items() if key != original.period
+    }
+
+    retry = await writer.post(lock_url, json=payload)
+    assert retry.status_code == 200 and retry.json() == receipt
+    assert await protected_rows(sample) == after
+    assert await relock_storage(sample, original.task_id) == posted
+    assert await read_annual(sample) == annual_after
+    return replacement, reader
+
+
+def annual_deductions(detail):
+    return detail.annual_payroll_basis['sources']['allocation']
+
+
+async def assert_pay_lines(reader, detail, expected):
+    view = await detail_view(reader, detail.id)
+    amounts = {item['code']: D(item['amount']) for item in view['items']}
+    assert {code: amounts[code] for code in expected} == expected
+    return view['annual_explanation']
+
+
+@pytest.mark.asyncio
+async def test_reopen_unpaid_annual_month_changes_carry_and_december_adopts_effective_month_once(annual_api):
+    sample = annual_api
+    async with clean_reopen(sample):
+        november = await initial_lock(sample)
+        assert (november.gross_pay, november.tax, november.net_pay) == (0, 0, 0)
+        assert D(annual_deductions(november)['carry_total']) == 600
+
+        await pension_rate(sample, '.02')
+        current, reader = await reopen(sample, november)
+        assert (current.gross_pay, current.tax, current.net_pay) == (0, 0, 0)
+        assert current.annual_payroll_basis['concentrated_amount'] == '0.00'
+        assert D(annual_deductions(current)['carry_total']) == 700
+        assert (await detail_view(reader, current.id))['annual_explanation']['carry_total'] == '700.00'
+        originals, adopted, annual = await read_annual(sample)
+        assert annual['paid'] == 0 and annual['carry'] == 700
+        assert originals[AnnualPayrollRecord][0].carry_balance == 600
+
+        await pension_rate(sample, '.01')
+        await december(sample)
+        payment = await initial_lock(sample, '2026-12')
+        assert (payment.gross_pay, payment.tax, payment.net_pay) == (20000, 261, 18439)
+        allocation = annual_deductions(payment)
+        assert D(payment.annual_payroll_basis['prior_carry']) == 700
+        assert D(allocation['applied_total']) == 1300 and D(allocation['carry_total']) == 0
+        assert sum(D(row['applied']) for row in allocation['applied'] if row['source']['period'] == '2026-11') == 700
+        assert payment.annual_payroll_basis['previous'] == annual['previous']
+        [reference] = annual['previous']
+        assert reference['id'] == adopted['2026-11']['id']
+        assert reference['digest'] == current.annual_payroll_basis['digest']
+        reader = await fresh_admin(sample, reader)
+        await assert_pay_lines(reader, payment, {'ANN': D(20000), 'PRIOR': D(700), 'SIHF': D(600)})
+
+        final_originals, final_adopted, final_annual = await read_annual(sample)
+        assert final_originals[AnnualPayrollRecord][:-1] == originals[AnnualPayrollRecord]
+        assert final_adopted['2026-11'] == adopted['2026-11']
+        assert final_adopted['2026-12']['detail_id'] == payment.id
+        assert list(final_adopted) == ['2026-11', '2026-12']
+        assert (final_annual['paid'], final_annual['carry']) == (20000, 0)
+        [tax] = (await protected_rows(sample))[3]
+        assert (tax.cumulative_income, tax.cumulative_special_deduction, tax.cumulative_tax_paid) == (20000, 1300, 261)
+
+        base = f'/api/v1/payroll/tasks/{november.task_id}/reopen'
+        before = await protected_rows(sample)
+        storage = await relock_storage(sample, november.task_id)
+        denied = await sample.a.post(base + '/revisions', json={
+            'employee_id': sample.eid, 'reason': '检查已有较晚年度采用月', 'request_key': 'reject-earlier-annual',
+        })
+        assert denied.status_code == 409, denied.text
+        reader = await fresh_admin(sample, sample.a)
+        preview = await reader.post(base + '/preview', json={'employee_ids': [sample.eid]})
+        assert preview.status_code == 200, preview.text
+        [target] = preview.json()['items']
+        assert (target['detail_id'], target['can_register']) == (current.id, False)
+        assert await protected_rows(sample) == before
+        assert await relock_storage(sample, november.task_id) == storage
+        assert await read_annual(sample) == (final_originals, final_adopted, final_annual)
+
+
+@pytest.mark.asyncio
+async def test_reopen_annual_payment_month_deducts_prior_balance_and_counts_payment_once(annual_api):
+    sample = annual_api
+    async with clean_reopen(sample):
+        november = await initial_lock(sample)
+        assert D(annual_deductions(november)['carry_total']) == 600
+        await december(sample)
+        december_original = await initial_lock(sample, '2026-12')
+        assert (december_original.gross_pay, december_original.tax, december_original.net_pay) == (20000, 264, 18536)
+
+        await pension_rate(sample, '.02')
+        current, reader = await reopen(sample, december_original)
+        assert (current.gross_pay, current.tax, current.net_pay) == (20000, 261, 18439)
+        proof = current.annual_payroll_basis
+        assert proof['previous'] == december_original.annual_payroll_basis['previous']
+        assert D(proof['prior_carry']) == 600 and D(proof['incurred_deductions']) == 700
+        original_applied = annual_deductions(december_original)['applied']
+        revised_applied = annual_deductions(current)['applied']
+        assert [row for row in revised_applied if row['source']['period'] == '2026-11'] == [
+            row for row in original_applied if row['source']['period'] == '2026-11'
+        ]
+        assert sum(D(row['applied']) for row in revised_applied if row['source']['period'] == '2026-11') == 600
+        statement = await assert_pay_lines(reader, current, {'ANN': D(20000), 'PRIOR': D(600), 'SIHF': D(700)})
+        assert D(statement['applied_total']) == 1300 and D(statement['carry_total']) == 0
+        _, adopted, annual = await read_annual(sample)
+        assert [row['detail_id'] for row in adopted.values()] == [november.id, current.id]
+        assert (annual['paid'], annual['carry']) == (20000, 0)
+
+
+async def recovery_state(sample, client):
+    response = await client.get(sample.recovery_path, params={'year': 2026})
+    assert response.status_code == 200, response.text
+    [book] = response.json()['books']
+    return book['state']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('action', ['payroll_refund', 'payroll_repayment'])
+async def test_reopen_annual_recovery_month_reuses_the_existing_wage_event(recoverable, action):
+    sample = recoverable
+    async with clean_reopen(sample):
+        if action == 'payroll_refund':
+            await reviewed(sample)
+            original_net, expected_net, rate, code, amount, carry = 1020, 920, '.02', 'REFUND', -20, 0
+            explanation_key, total_key = 'annual_refund_total', 'annual_refund_total'
+        else:
+            original_net, expected_net, rate, code, amount, carry = 0, 0, '0', 'RECOVERY', 50, 500
+            explanation_key, total_key = 'recovery_total', 'annual_recovery_total'
+        original = await initial_lock(sample, '2026-12')
+        assert original.tax == 0 and original.net_pay == original_net
+        debt_before = await recovery_state(sample, sample.a)
+        assert [event['action'] for event in debt_before['events']].count(action) == 1
+        balance = debt_before['balance']
+        if action == 'payroll_refund':
+            assert (balance['received'], balance['payroll_refunded'], balance['refund_due']) == ('60.00', '20.00', '0.00')
+        else:
+            assert (balance['payroll_collected'], balance['remaining']) == ('50.00', '20.00')
+
+        await pension_rate(sample, rate)
+        current, reader = await reopen(sample, original)
+        assert current.tax == 0 and current.net_pay == expected_net
+        assert D(annual_deductions(current)['carry_total']) == carry
+        original_recovery = original.annual_payroll_basis['sources']['recovery']
+        current_recovery = current.annual_payroll_basis['sources']['retained_recovery']
+        assert D(current_recovery[total_key]) == D(original_recovery[total_key]) == abs(amount)
+        statement = await assert_pay_lines(reader, current, {code: D(amount)})
+        assert D(statement[explanation_key]) == abs(amount)
+        assert await recovery_state(sample, reader) == debt_before
+        assert await original_november(sample) == sample.original_november
+        raw, adopted, annual = await read_annual(sample)
+        events = [row.event for row in raw[AnnualRecoveryEvent] if row.event['action'] == action]
+        assert len(events) == 1 and events[0]['reference'] == f'payroll-detail:{original.id}'
+        assert list(adopted) == ['2026-11', '2026-12']
+        assert (annual['paid'], annual['carry']) == (200, carry)

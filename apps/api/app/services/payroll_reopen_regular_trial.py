@@ -60,6 +60,7 @@ async def trial_regular_payroll_reopen(
     items: list[SalaryItem], fields: dict, attendance_snapshot: dict,
     restored_fields: dict | None, annual_context: dict | None,
     approved_piecework: dict | None = None, confirmed_hours: dict | None = None, sick_review: dict | None = None,
+    annual_normal: dict | None = None,
 ) -> RegularReopenTrial:
     """调用方承担授权、来源锁及来源准备。本函数只返回未加入会话的修订结果。"""
     with db.no_autoflush:
@@ -85,8 +86,9 @@ async def trial_regular_payroll_reopen(
             raise RegularTrialError('病假工资与核定的差额不一致，请重新核对。')
         special_fields = ('annual_payment', 'annual_prior_repayment', 'annual_overpayment_repayment',
                           'annual_recovery_refund', 'annual_monthly_basis')
-        if (annual_context is not None or original.annual_payroll_basis is not None
-                or any(Decimal(str(fields.get(key, 0))) != 0 for key in special_fields)):
+        has_annual = original.annual_payroll_basis is not None
+        if (has_annual != (annual_context is not None) or has_annual != (annual_normal is not None)
+                or (not has_annual and any(Decimal(str(fields.get(key, 0))) != 0 for key in special_fields))):
             raise RegularTrialError('本次工资需单独核对年度款或病假来源。')
         try:
             from app.services.comprehensive_hours_payroll import REOPEN_REVIEW, verify_amount
@@ -97,7 +99,16 @@ async def trial_regular_payroll_reopen(
             ):
                 raise RegularTrialError(REOPEN_REVIEW)
             await _keep_piecework(db, original, items, fields, restored_fields, approved_piecework)
-            result = await _calculate(db, original, items, fields, attendance_snapshot, restored_fields)
+            if has_annual:
+                from app.services.payroll_reopen_annual import project_annual
+                from app.services.annual_payment_projection import AnnualPaymentError
+                try:
+                    result = await project_annual(db, original, items, fields, restored_fields,
+                                                  attendance_snapshot, annual_normal, annual_context)
+                except AnnualPaymentError as exc:
+                    raise RegularTrialError(str(exc)) from None
+            else:
+                result = await _calculate(db, original, items, fields, attendance_snapshot, restored_fields)
             if sick_review is not None:
                 basis = sick_review['basis']
                 if basis is not None:
