@@ -39,7 +39,7 @@ export function ScopedPayrollReopen({ taskId, period }: { taskId: number; period
     <Button type="link" size="small" onClick={() => load(true, 1)}>按人办理工资重开</Button>
     {open && (selected
       ? <PayrollReopenReview key={selected.detail_id} taskId={taskId} employeeId={selected.employee_id}
-        detailId={selected.detail_id} title={`${period} ${selected.employee_name}（${selected.employee_no}）工资重开`}
+        detailId={selected.detail_id} period={period} title={`${period} ${selected.employee_name}（${selected.employee_no}）工资重开`}
         close={() => load(true, page)} />
       : <Modal title={`${period} 选择办理员工`} open onCancel={() => load(false, 1)} footer={null} width={520}>
         {!result && !error && <Spin aria-label="正在读取可办理员工" />}

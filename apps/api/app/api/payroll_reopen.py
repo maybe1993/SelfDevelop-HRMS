@@ -36,6 +36,12 @@ class ReopenRequest(ReopenReason):
     request_key: str = Field(min_length=1, max_length=160)
 
 
+class ReopenTrialRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
+    employee_id: EmployeeId
+
+
 def _revision_view(row):
     return dict(id=row.id, original_detail_id=row.original_detail_id, status=row.review_status,
         reason=row.reason, operator=row.actor_login, created_at=row.created_at,
@@ -88,3 +94,18 @@ async def cancel(task_id: int, revision_id: int, payload: ReopenReason, request:
     result = _revision_view(row)
     await db.commit()
     return result
+
+
+@router.post('/{task_id}/reopen/revisions/{revision_id}/trial')
+async def trial(task_id: int, revision_id: int, payload: ReopenTrialRequest, request: Request,
+                db: DbSession, principal: CurrentPrincipal):
+    from app.api.payroll import CalculateRequest, _calculate_payroll
+    from app.services.payroll_reopen import locked_reopen_trial_target
+
+    principal, task, original = await locked_reopen_trial_target(db, request, principal,
+        task_id=task_id, employee_id=payload.employee_id, revision_id=revision_id)
+    result = await _calculate_payroll(
+        CalculateRequest(period=task.period, scheme_id=task.scheme_id, employee_ids=[original.employee_id]),
+        request, db, principal, reopen_original=original,
+    )
+    return {'revision_id': revision_id, **result}

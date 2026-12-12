@@ -145,7 +145,7 @@ export default function TaskSalaryReview({ task }: { task: { id: number; period:
           void load(page, true)
         }} />}
     {open && mayReopen && reopening && <PayrollReopenReview key={`${task.id}-${reopening.id}`}
-      taskId={task.id} employeeId={reopening.employee_id} detailId={reopening.id}
+      taskId={task.id} employeeId={reopening.employee_id} detailId={reopening.id} period={task.period}
       title={`${task.period} ${reopening.employee_name}（${reopening.employee_no}）工资重开`}
       close={() => setReopening(null)} />}
     {open && mayAdjust && adjusting && <PayrollAdjustmentDialog key={adjusting.id} detailId={adjusting.id}

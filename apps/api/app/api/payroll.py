@@ -757,6 +757,10 @@ async def calculate(
     试算**不写个税台账**——台账只在锁定时累加（P3/P4）。
     重复执行会覆盖草稿工资单，但金额稳定不变。
     """
+    return await _calculate_payroll(payload, request, db, principal)
+
+
+async def _calculate_payroll(payload, request, db, principal, *, reopen_original=None):
     if not principal.has_permission("payroll:calculate"):
         raise Forbidden("payroll:calculate")
     require_visible(principal, 'payroll:view_amount', 'payroll')
@@ -880,63 +884,66 @@ async def calculate(
             409,
         )
 
-    task = await db.scalar(select(PayrollTask).where(PayrollTask.idempotency_key == key))
-    existing_details = await _trial_detail_ids(db, task)
-    task_key = key
-    if existing_details.keys() != employee_ids:
-        stable_scope = ','.join(str(employee_id) for employee_id in sorted(employee_ids))
-        separate_key = f'{key}:reopen={sha256(stable_scope.encode()).hexdigest()}'
-        separate_task = await db.scalar(select(PayrollTask).where(PayrollTask.idempotency_key == separate_key))
-        if separate_task is not None:
-            task, task_key = separate_task, separate_key
-            existing_details = await _trial_detail_ids(db, task)
-        elif existing_details and employee_ids == await employees_with_previous_payroll_reopen(
-            db, start, employee_ids, review_status='cancelled',
-        ):
-            task, task_key, existing_details = None, separate_key, {}
+    if reopen_original is None:
+        task = await db.scalar(select(PayrollTask).where(PayrollTask.idempotency_key == key))
+        existing_details = await _trial_detail_ids(db, task)
+        task_key = key
+        if existing_details.keys() != employee_ids:
+            stable_scope = ','.join(str(employee_id) for employee_id in sorted(employee_ids))
+            separate_key = f'{key}:reopen={sha256(stable_scope.encode()).hexdigest()}'
+            separate_task = await db.scalar(select(PayrollTask).where(PayrollTask.idempotency_key == separate_key))
+            if separate_task is not None:
+                task, task_key = separate_task, separate_key
+                existing_details = await _trial_detail_ids(db, task)
+            elif existing_details and employee_ids == await employees_with_previous_payroll_reopen(
+                db, start, employee_ids, review_status='cancelled',
+            ):
+                task, task_key, existing_details = None, separate_key, {}
 
-    if task is not None:
-        await _accessible_task(db, principal, access, task.id)
-        if task.status == TASK_LOCKED:
-            raise NotFound(
-                f"{payload.period} 的工资已锁定，不能重新试算覆盖。"
-                f"如需修正请使用调整单追加补发或冲回。"
+        if task is not None:
+            await _accessible_task(db, principal, access, task.id)
+            if task.status == TASK_LOCKED:
+                raise NotFound(
+                    f"{payload.period} 的工资已锁定，不能重新试算覆盖。"
+                    f"如需修正请使用调整单追加补发或冲回。"
+                )
+            if task.status not in (TASK_DRAFT, TASK_CALCULATED):
+                raise NotFound('该任务已作废，不能重新试算')
+            if existing_details and existing_details.keys() != employee_ids:
+                raise NotFound('该任务已有不同的员工范围，请按原范围重新试算，本次未覆盖工资')
+
+        if task_key != key or not existing_details:
+            overlap = select(PayrollDetail.id).join(PayrollTask, PayrollTask.id == PayrollDetail.task_id).where(
+                PayrollTask.scheme_id == scheme.id,
+                PayrollTask.period == payload.period,
+                PayrollTask.status.in_((TASK_DRAFT, TASK_CALCULATED, TASK_LOCKED)),
+                PayrollDetail.employee_id.in_(employee_ids),
             )
-        if task.status not in (TASK_DRAFT, TASK_CALCULATED):
-            raise NotFound('该任务已作废，不能重新试算')
-        if existing_details and existing_details.keys() != employee_ids:
-            raise NotFound('该任务已有不同的员工范围，请按原范围重新试算，本次未覆盖工资')
+            if task_key == key:
+                # 主批首次创建时，也须避开仍存在的同方案补算明细。
+                overlap = overlap.where(PayrollTask.idempotency_key.startswith(f'{key}:reopen='))
+            elif task is not None:
+                overlap = overlap.where(PayrollTask.id != task.id)
+            if await db.scalar(overlap.limit(1)) is not None:
+                from app.api.auth import ApiError
 
-    if task_key != key or not existing_details:
-        overlap = select(PayrollDetail.id).join(PayrollTask, PayrollTask.id == PayrollDetail.task_id).where(
-            PayrollTask.scheme_id == scheme.id,
-            PayrollTask.period == payload.period,
-            PayrollTask.status.in_((TASK_DRAFT, TASK_CALCULATED, TASK_LOCKED)),
-            PayrollDetail.employee_id.in_(employee_ids),
-        )
-        if task_key == key:
-            # 主批首次创建时，也须避开仍存在的同方案补算明细。
-            overlap = overlap.where(PayrollTask.idempotency_key.startswith(f'{key}:reopen='))
-        elif task is not None:
-            overlap = overlap.where(PayrollTask.id != task.id)
-        if await db.scalar(overlap.limit(1)) is not None:
-            from app.api.auth import ApiError
+                raise ApiError(
+                    'PAYROLL_TRIAL_SCOPE_OVERLAP',
+                    '所选员工中有人已在本方案本月的其他批次试算。请按原范围重试，或缩小员工范围。'
+                    '本次试算未保存。',
+                    409,
+                )
 
-            raise ApiError(
-                'PAYROLL_TRIAL_SCOPE_OVERLAP',
-                '所选员工中有人已在本方案本月的其他批次试算。请按原范围重试，或缩小员工范围。'
-                '本次试算未保存。',
-                409,
+        reused = task is not None
+        if task is None:
+            task = PayrollTask(
+                period=payload.period, scheme_id=scheme.id, status=TASK_DRAFT,
+                rule_version="v1", idempotency_key=task_key, created_by=principal.employee_id,
             )
-
-    reused = task is not None
-    if task is None:
-        task = PayrollTask(
-            period=payload.period, scheme_id=scheme.id, status=TASK_DRAFT,
-            rule_version="v1", idempotency_key=task_key, created_by=principal.employee_id,
-        )
-        db.add(task)
-        await db.flush()
+            db.add(task)
+            await db.flush()
+    else:
+        existing_details = {}
     # 取薪资档案（年薪逐人配置）
     profiles = (
         await db.execute(
@@ -1100,6 +1107,8 @@ async def calculate(
             if sick_attendance.basis.get('covered_by_locked_payroll'):
                 sick_leave_already_accounted_count += 1
             if sick_attendance.days:
+                if reopen_original is not None:
+                    raise SickLeavePayConfigError('本期有病假工资需要核对，暂不能试算新版。')
                 before = run_payroll(calc_items, fields, tax=None, allow_intermediate_negative_net=annual_ctx is not None)
                 sick_basis = await prepare_basis(db, employee_id=emp.id, scheme_id=scheme.id, period=payload.period,
                     detail_id=existing_details.get(emp.id), attendance=sick_attendance, day_count=day_count_basis,
@@ -1126,6 +1135,17 @@ async def calculate(
             restored_fields['comprehensive_overtime_minutes'] = fields['comprehensive_overtime_minutes']
             restored_fields['sick_leave_adjustment'] = fields['sick_leave_adjustment']
             restored_fields=apply_segments(fields_for(restored_fields,annual_ctx), rate_basis, explicit_period=window.basis is not None, attendance_restoration='absence')
+            if reopen_original is not None:
+                from app.services.payroll_reopen_regular_trial import RegularTrialError, trial_regular_payroll_reopen
+                try:
+                    result = await trial_regular_payroll_reopen(db, original_detail_id=reopen_original.id,
+                        employee_id=emp.id, period=payload.period, items=calc_items, fields=fields,
+                        attendance_snapshot=attendance_snapshots[emp.id], restored_fields=restored_fields,
+                        annual_context=annual_ctx)
+                except RegularTrialError as exc:
+                    from app.api.auth import ApiError
+                    raise ApiError('PAYROLL_REOPEN_TRIAL_NEEDS_REVIEW', str(exc), 409) from None
+                return _reopen_trial_view(reopen_original, result)
             annual_basis=None
             if annual_ctx is not None:
                 extra=max(0,agg.absent_minutes+agg.leave_minutes+agg.late_minutes+agg.early_leave_minutes)
@@ -2133,6 +2153,18 @@ async def _trial_detail_ids(db, task):
     rows = await db.execute(select(PayrollDetail.employee_id, PayrollDetail.id)
                             .where(PayrollDetail.task_id == task.id))
     return dict(rows.all())
+
+
+def _reopen_trial_view(original, result):
+    def amounts(row):
+        return {key: str(getattr(row, key)) for key in ('gross_pay', 'tax', 'net_pay', 'si_employee', 'hf_employee')}
+
+    return dict(status='trial_review', employee_id=original.employee_id, period=original.period,
+        original_detail_id=original.id, original=amounts(original), proposed=amounts(result.summary),
+        net_difference=str(result.net_difference),
+        later_tax_review_required=len(result.tax_projection.months) > 1,
+        items=[dict(name=item.name, amount=str(item.amount), item_type=item.item_type)
+               for item in result.summary.items])
 
 
 async def _accessible_task(db, principal, access, task_id):

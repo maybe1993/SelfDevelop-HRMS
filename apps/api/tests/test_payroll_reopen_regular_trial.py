@@ -1,0 +1,191 @@
+"""用隔离服务器已锁工资验证普通修订的公式项目、个税、实发差额和原账保护。"""
+from copy import deepcopy
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import delete, inspect, select
+
+from app.models.hr import SalaryProfile
+from app.models.payroll import PayrollDetail, TaxLedger
+from app.models.payroll_reopen import PayrollReopenRevision
+from app.services.payroll_calc import SalaryItem
+from app.services.payroll_reopen_regular_trial import RegularTrialError, trial_regular_payroll_reopen
+from tests.rbac_client import patch_role
+from tests.test_absence_payroll_api import basis, expanded, final_lock, good, locks, sample, wage_closed
+from tests.test_absence_payroll_api import configure as configure_absence
+from tests.test_insurance_piecework_visibility import role_login
+from tests.test_payroll_reopen_tax import _lock, _trial_period
+from tests.test_payroll_reopen_tax_projection import protected_rows
+from tests.test_payroll_transactions import accounts, payroll_transactions
+
+
+def basic_sources(original):
+    return dict(original_detail_id=original.id, employee_id=original.employee_id, period=original.period,
+        items=[SalaryItem('BASE', '基本工资', 'base_salary'),
+               SalaryItem('SIHF', '个人社保公积金', 'si_employee + hf_employee', item_type='deduction')],
+        fields={'base_salary': Decimal('110000'), 'si_employee': Decimal('300'), 'hf_employee': Decimal('100')},
+        attendance_snapshot=deepcopy(original.attendance_snapshot), restored_fields=None, annual_context=None)
+
+
+@pytest.mark.asyncio
+async def test_actual_regular_formulas_make_revised_items_tax_and_net_but_do_not_save(payroll_transactions):
+    s = payroll_transactions
+    original = await _lock(s, s.tids[0])
+    protected = await protected_rows(s)
+    async with s.factory.begin() as db:
+        result = await trial_regular_payroll_reopen(db, **basic_sources(original))
+        assert not db.new and not db.dirty and not db.deleted and inspect(result.draft).transient
+
+    # 本合成档次累计减除 5000 元、税率 10%、速算扣除 2520 元。
+    old_contribution = original.si_employee + original.hf_employee
+    old_tax = (Decimal('100000') - old_contribution - 5000) * Decimal('.1') - 2520
+    assert original.gross_pay == 100000 and original.tax == old_tax
+    assert result.original_net_pay == 100000 - old_contribution - old_tax
+    assert result.draft.original_detail_id == original.id and result.draft.status == 'draft'
+    assert result.summary.gross_pay == result.summary.taxable_income == 110000
+    assert {item.code: (item.amount, item.item_type) for item in result.summary.items} == {
+        'BASE': (110000, 'income'), 'SIHF': (400, 'deduction'),
+    }
+    assert result.summary.tax == result.draft.tax == 7940
+    assert result.summary.net_pay == result.draft.net_pay == 101660
+    assert result.net_difference == Decimal('101660') - (100000 - old_contribution - old_tax)
+    assert result.draft.tax_snapshot['after']['cumulative_income'] == '110000'
+    assert result.draft.tax_snapshot['explanation']['month_tax'] == '7940'
+    assert result.tax_projection.months[0].difference == 7940 - old_tax
+    assert result.calculation_basis['fields']['base_salary'] == '110000'
+    smaller = basic_sources(original)
+    smaller['fields']['base_salary'] = Decimal('90000')
+    async with s.factory.begin() as db:
+        lower = await trial_regular_payroll_reopen(db, **smaller)
+    assert lower.summary.tax == 5940 and lower.summary.net_pay == 83660
+    assert lower.net_difference == Decimal('83660') - result.original_net_pay < 0
+    assert await protected_rows(s) == protected
+
+
+@pytest.mark.asyncio
+async def test_reject_other_employee_wrong_period_and_unproven_annual_inputs(payroll_transactions):
+    s = payroll_transactions
+    original = await _lock(s, s.tids[0])
+    protected = await protected_rows(s)
+    sources = basic_sources(original)
+    for replacement in (
+        {'employee_id': original.employee_id + 1}, {'period': '2026-12'}, {'annual_context': {}},
+        {'fields': sources['fields'] | {'annual_recovery_refund': Decimal('50')}},
+        {'attendance_snapshot': {}},
+    ):
+        async with s.factory.begin() as db:
+            with pytest.raises(RegularTrialError) as error:
+                await trial_regular_payroll_reopen(db, **(sources | replacement))
+            assert error.value.status == 'manual_review'
+            assert not db.new and not db.dirty and not db.deleted
+    assert await protected_rows(s) == protected
+
+
+@pytest.mark.asyncio
+async def test_replay_confirmed_absence_deduction_exactly_once(wage_closed):
+    s = wage_closed
+    await configure_absence(s, 'deduction')
+    task_id = good(await s.calc())['task_id']
+    good(await s.client.post(f'/api/v1/payroll/tasks/{task_id}/lock'))
+    row = await s.db.scalar(select(PayrollDetail).where(PayrollDetail.task_id == task_id)
+                            .execution_options(populate_existing=True))
+    proof = row.absence_payroll_basis
+    original = deepcopy({col.key: getattr(row, col.key) for col in row.__table__.columns})
+    ledger_query = select(TaxLedger.__table__).where(TaxLedger.employee_id == s.eid)
+    ledger_before = (await s.db.execute(ledger_query)).all()
+    assert ledger_before
+    arguments = dict(original_detail_id=row.id, employee_id=s.eid, period=row.period,
+        items=[SalaryItem(**item) for item in proof['items']],
+        fields={key: Decimal(value) for key, value in proof['fields'].items()},
+        restored_fields={key: Decimal(value) for key, value in proof['restored_fields'].items()},
+        attendance_snapshot=row.attendance_snapshot, annual_context=None)
+    with pytest.raises(RegularTrialError):
+        await trial_regular_payroll_reopen(s.db, **(arguments | {'restored_fields': None}))
+    result = await trial_regular_payroll_reopen(s.db, **arguments)
+    assert result.draft.absence_payroll_basis == proof
+    assert result.draft.tax_snapshot == row.tax_snapshot
+    assert result.summary.gross_pay == Decimal('21750')
+    assert result.summary.taxable_income == Decimal('20750') and result.summary.tax == Decimal('472.50')
+    assert result.summary.net_pay == Decimal('20277.50') and result.net_difference == 0
+    assert inspect(result.draft).transient and not s.db.new and not s.db.dirty
+    await s.db.commit()
+    await s.db.refresh(row)
+    assert {col.key: getattr(row, col.key) for col in row.__table__.columns} == original
+    assert (await s.db.execute(ledger_query)).all() == ledger_before
+
+
+@pytest.mark.asyncio
+async def test_reopen_trial_endpoint_reads_current_salary_and_leaves_original_payroll_unchanged(payroll_transactions):
+    s = payroll_transactions
+    original = await _lock(s, s.tids[0])
+    base = f'/api/v1/payroll/tasks/{s.tids[0]}/reopen/revisions'
+    selected = {'employee_id': s.eid}
+    try:
+        registered = await s.a.post(base, json={**selected, 'request_key': 'regular-revision', 'reason': '核对月薪标准'})
+        assert registered.status_code == 201, registered.text
+        revision_id = registered.json()['id']
+        async with s.factory.begin() as db:
+            salary = await db.scalar(select(SalaryProfile).where(SalaryProfile.employee_id == s.eid))
+            salary.monthly_salary = Decimal('110000')
+
+        protected = await protected_rows(s)
+        trial_url = f'{base}/{revision_id}/trial'
+        assert (await s.a.post(trial_url, json={**selected, 'gross_pay': '1'})).status_code == 422
+        assert (await s.a.post(trial_url, json={'employee_id': s.eid + 1})).status_code == 404
+        visible = {'payroll:view_amount': {'payroll': 'visible'}}
+        assert (await patch_role(s.a, s.rid, {'data_scope_type': 'company'})).status_code == 200
+        clerk = await role_login(s, ['payroll:read', 'payroll:reopen'], visible)
+        assert (await clerk.post(trial_url, json=selected)).status_code == 403
+        grants = ['payroll:read', 'payroll:reopen', 'payroll:calculate']
+        hidden = await role_login(s, grants, {})
+        assert (await hidden.post(trial_url, json=selected)).status_code == 403
+        trial_user = await role_login(s, grants, visible)
+        assert (await trial_user.get('/api/v1/auth/me')).json()['is_super'] is False
+        response = await trial_user.post(trial_url, json=selected)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert (result['status'], result['revision_id'], result['employee_id'], result['period']) == (
+            'trial_review', revision_id, s.eid, '2026-11',
+        )
+        assert result['original_detail_id'] == original.id
+        assert Decimal(result['original']['net_pay']) == original.net_pay
+        assert Decimal(result['proposed']['gross_pay']) == 110000
+        assert Decimal(result['proposed']['tax']) == original.tax + 1000
+        assert Decimal(result['net_difference']) == 9000
+        assert result['later_tax_review_required'] is False
+        assert dict((item['name'], Decimal(item['amount'])) for item in result['items']) == {
+            '核对应发工资': Decimal('110000'), '个人社保公积金': Decimal('600'),
+        }
+        again = await s.b.post(trial_url, json=selected)
+        assert again.status_code == 200 and again.json() == result
+        assert await protected_rows(s) == protected
+        assert (await s.retrial(0)).status_code == 404
+
+        reopened = await s.a.post(f'{base}/{revision_id}/cancel', json={**selected, 'reason': '本次只核对差额'})
+        assert reopened.status_code == 200 and reopened.json()['status'] == 'cancelled'
+        assert (await s.b.post(trial_url, json=selected)).status_code == 404
+        assert await protected_rows(s) == protected
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.original_detail_id == original.id))
+
+
+@pytest.mark.asyncio
+async def test_trial_reports_later_locked_month_even_if_amounts_match(payroll_transactions):
+    s = payroll_transactions
+    january_task = await _trial_period(s, '2027-01')
+    january = await _lock(s, january_task)
+    await _lock(s, await _trial_period(s, '2027-03'))
+    base = f'/api/v1/payroll/tasks/{january_task}/reopen/revisions'
+    selected = {'employee_id': s.eid}
+    try:
+        registered = await s.a.post(base, json={**selected, 'request_key': 'later-month', 'reason': '核对后续个税'})
+        assert registered.status_code == 201, registered.text
+        response = await s.b.post(f'{base}/{registered.json()["id"]}/trial', json=selected)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result['later_tax_review_required'] is True
+        assert Decimal(result['net_difference']) == 0
+    finally:
+        async with s.factory.begin() as db:
+            await db.execute(delete(PayrollReopenRevision).where(PayrollReopenRevision.original_detail_id == january.id))
