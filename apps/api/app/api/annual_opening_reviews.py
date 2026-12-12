@@ -205,6 +205,9 @@ async def read_reviews(employee_id: int, request: Request, db: DbSession, princi
         value = await _state(db, employee_id, year)
         latest = list(reversed(value['reviews']))
         items = [await _history_view(db, row, value) for row in latest[(page - 1) * page_size:page * page_size]]
+        current = bool(latest and latest[0].sources.get('adoption')
+            and latest[0].opening_digest == value['opening_digest']
+            and (await store.source_status(db, latest[0]))['sources_current'])
         fresh = await _final_access(request, db, principal, employee_id)
         can_save = fresh.has_permission('salary:write') and value['status'] == 'REVIEW_REQUIRED'
         return dict(employee_id=employee_id, year=year, plan_id=value['plan'].id if value['plan'] else None,
@@ -215,9 +218,7 @@ async def read_reviews(employee_id: int, request: Request, db: DbSession, princi
             status=value['status'], can_save=can_save, total=len(latest), items=items,
             external_documents_pending=value['status'] == 'PENDING_EXTERNAL_DOCUMENTS',
             external_months=value.get('external_months', []) if can_save else [],
-            adoption_available=can_save, payroll_integration=bool(latest and latest[0].sources.get('adoption')
-                and latest[0].opening_digest == value['opening_digest']
-                and (await store.source_status(db, latest[0]))['sources_current']), message=value['message'])
+            adoption_available=can_save, payroll_integration=current, message=value['message'])
     except DOMAIN_ERRORS as exc:
         # 登录在业务等待中失效时，优先按真实登录失效处理，不伪装成资料错误。
         await current_login(request, db)

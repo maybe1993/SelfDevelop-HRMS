@@ -32,6 +32,8 @@ async def test_confirmed_annual_wage_deducted_once_and_stale_confirmation_stops_
             employee = await db.get(Employee, s.eid)
             employee.hire_date = datetime(2026, 9, 1, tzinfo=timezone.utc)
         await plan(s, opening=dict(through_period='2026-09', paid_annual='150', pending_deductions=[]))
+        # 不得只根据手填的已发合计计算。
+        assert (await trial(s)).status_code == 409
         source, document, positions, _, _ = await setup(s)
         await attach(s, source, document, positions)
         assert (await trial(s)).status_code == 409
@@ -61,7 +63,7 @@ async def test_confirmed_annual_wage_deducted_once_and_stale_confirmation_stops_
         locked = await lock(s, november)
         assert locked.status_code == 200, locked.text
         prior = await get_detail(s, november)
-        assert prior.gross_pay == 0 and prior.annual_payroll_basis['sources']['context']['opening_review']['id'] == second['id']
+        assert prior.gross_pay == 0 and prior.annual_payroll_basis['sources']['context']['opening_review']['review_id'] == second['id']
         await december(s)
         result = await trial(s, period='2026-12')
         assert result.status_code == 200, result.text

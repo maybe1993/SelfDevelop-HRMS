@@ -60,9 +60,7 @@ async def payroll_review(db, plan, opening):
         rows = await store.review_history(db, plan.employee_id, plan.year)
         adopted = [row for row in rows if row.sources.get('adoption')]
         if not adopted:
-            if rows or await legacy.external_source_references(db, plan.employee_id, plan.year, opening['through_period']):
-                raise AnnualPaymentError('请薪资专员先逐月核对历史工资，确认后再试算。')
-            return None
+            raise AnnualPaymentError('请薪资专员先逐月核对历史工资，确认后再试算。')
         row = rows[-1]
         if (row.id != adopted[-1].id or row.sources['normalized']['opening_anchor'] != opening
                 or not (await store.source_status(db, row))['sources_current']):
