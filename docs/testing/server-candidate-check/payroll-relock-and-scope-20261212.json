@@ -165,6 +165,16 @@
         "at": "2026-12-12T09:00:43Z",
         "first_mode_progress_percent": 60,
         "status": "RUNNING"
+      },
+      {
+        "at": "2026-12-12T09:24:16Z",
+        "first_mode_progress_percent": 71,
+        "status": "RUNNING"
+      },
+      {
+        "at": "2026-12-12T09:38:20Z",
+        "first_mode_progress_percent": 79,
+        "status": "RUNNING"
       }
     ]
   },
@@ -650,7 +660,13 @@
     "source_fingerprints_checked_before_and_after": true,
     "temporary_resources_cleaned": true,
     "not_full_regression": true,
-    "log_sha256": "c4084514deb748529fa2412b6efb0b91cb5d03280393b56d5d1ffe94357cec9e"
+    "log_sha256": "c4084514deb748529fa2412b6efb0b91cb5d03280393b56d5d1ffe94357cec9e",
+    "independent_review": "PASS / LIMITED-SCOPE",
+    "review_limits": [
+      "只核对了携带末笔编号的重复提交",
+      "调整等待期间收权后使用独立数据库连接核对，重新登录另验",
+      "实际付款未办理"
+    ]
   },
   "adjustment_web": {
     "status": "PASS",
@@ -679,7 +695,12 @@
     "builder_image": "sha256:054e55374387cf9a2536ce48d0432007e4fff33c243695f123ae91e4cf9cb3a7",
     "runtime_image": "sha256:27f1be6ccdf2e9b48331e5c9085799236217c761df8abe708f483ec444be428d",
     "five_artifacts_equal": true,
-    "source_fingerprints_checked_before_and_after": true
+    "source_fingerprints_checked_before_and_after": true,
+    "independent_review": "PASS / LIMITED-SCOPE",
+    "review_limits": [
+      "模拟回执，实际断网另验",
+      "结果不明后主动读取不会同步更新外层合计，另版修复"
+    ]
   },
   "period_rehearsal": {
     "revision": "776b5f1aa49d696d2d7c52fe6ed894c8cdb493e0",
@@ -706,7 +727,9 @@
     "source_fingerprints_checked_before_and_after": true,
     "temporary_resources_cleaned": true,
     "not_full_regression": true,
-    "log_sha256": "b468f6aa5eea67ec57c6b1045f739aa94af1e132b720af8f536fc2ecbfa3b59b"
+    "log_sha256": "b468f6aa5eea67ec57c6b1045f739aa94af1e132b720af8f536fc2ecbfa3b59b",
+    "independent_review": "PASS / LIMITED-SCOPE",
+    "clock": "模拟截止日，不作为实际跨日证明"
   },
   "updated_routes": {
     "source_revision": "1d125375f0a5e6b1fce68a438fdfdcf34f8314e0",
@@ -746,6 +769,133 @@
     "web": "verified-history-2ef04f26-web-r1",
     "status_at_0925_utc": "QUEUED",
     "not_full_regression": true,
-    "automatic_activation": false
+    "automatic_activation": false,
+    "observed_at_utc": "2026-12-12T09:38:20Z",
+    "observed_status": "RUNNING"
+  },
+  "sick_initial": {
+    "job": "verified-history-23708b22-api-r1",
+    "revision": "23708b22",
+    "source_files": 1215,
+    "source_manifest_sha256": "d03920880fa0ef03c437969a92100ce8fb7bc5a5ab4a49fa4caa370fac31e8e7",
+    "runner_exit": 1,
+    "api_targeted_exit": 1,
+    "log_sha256": "fbefe5ef33987069ed7b62529a5a63379914f2e01f18d92c4bf80aab35921580",
+    "modes": [
+      {
+        "passed": 4,
+        "failed": 1
+      },
+      null
+    ],
+    "failure": "独立登录时错误要求不同角色看到相同的银行导出次数。改为分别检查管理员的 0 与未授权薪资专员的 null，保留其余字段核对。"
+  },
+  "period_midnight": {
+    "job": "period-02-midnight-776b5f1a-r1",
+    "revision": "776b5f1aa49d696d2d7c52fe6ed894c8cdb493e0",
+    "source_manifest_sha256": "6109932797cf8803116fcc8550559c16df0672bd2e729fe8b4bc232f896ab19e",
+    "preflight": "PASS",
+    "status": "WAITING",
+    "script_sha256": "93f289b3561082d425548978e273a7b946edcc23ba5323e16822f503e3a99ea9",
+    "runner_sha256": "de9e2565ce2d1d3c10e0b417d69b4dac21a9d70951b8e5817209be9f9257c52b",
+    "image": "sha256:e4433bbdc00826c1516b7f49fb446165d5df06243d65a4f3a191c23e0e2ecf66",
+    "test_at": "2026-12-12T23:55:01+08:00",
+    "run_once": true,
+    "runner_exit": null
+  },
+  "sick_reopen_web": {
+    "status": "PASS",
+    "job": "verified-history-c48252fb-web-r1",
+    "revision": "c48252fb8de5649ff803bd4fe513ffe96727b42a",
+    "runner_exit": 0,
+    "web_build_exit": 0,
+    "web_specific_exit": 0,
+    "source_manifest_sha256": "590dc859b70e64ddd84b3b71d261ca6018ee70b59f4f711bde9915f9ce5af37a",
+    "web_audit_sha256": "8b4566d4bb64e78f30d22de27d57041b90c47beb57cb199a8657186e96b699b8",
+    "web_tests_sha256": "341f418c1c27e17bc84b6f91ebeaf6f7662c0122915660a16ee70b106cc3e660",
+    "web_specific_sha256": "c21a93bc5770dc7ec2c9b60c45f4778c78a5875c3036d60eda4510e20a8288c2",
+    "not_full_regression": true,
+    "source_files": 1216,
+    "completed_files": {
+      "src/test/payroll-reopen-trial.test.tsx": 26,
+      "src/test/payroll-reopen-sick-leave.test.tsx": 9,
+      "src/test/payroll-reopen-review.test.tsx": 11,
+      "src/test/payroll-reopen-scoped.test.tsx": 10,
+      "src/test/sick-leave-payroll-review.test.tsx": 8
+    },
+    "total_tests": 64,
+    "builder_image": "sha256:31a24a6b59389b63392fa261c48c0f3722b0ff1fd889b98cc96685093763a08c",
+    "runtime_image": "sha256:db75ac1cd272b2d06d2cb2194a855316c443477d52d377873fec8eaf00ea56a5",
+    "five_artifacts_equal": true,
+    "source_fingerprints_checked_before_and_after": true,
+    "independent_review": "PASS / LIMITED-SCOPE"
+  },
+  "sick_repeat": {
+    "revision": "bfd25634a3dbef0008ed10f55706863918c66371",
+    "job": "verified-history-bfd25634-api-r1",
+    "source_manifest_sha256": "47cad73578f45f390b37f8f5bcc959b967aa9af4097e34fdd9daac740e63e28a",
+    "audit_sha256": "98ee7eda7b37e160e2454d85f29041a0bd7909dd5ca1d3337b5c8731a331d4d9",
+    "report_sha256": "b7773f2004cee37b3982953268dda54987a29a3cea19a22f090afafd01343a74",
+    "runner_exit": 0,
+    "api_files_checked": 470,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      22,
+      22
+    ],
+    "files": [
+      "test_payroll_reopen_sick_leave.py",
+      "test_sick_leave_payroll_flow.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1218,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "70ddbf225dc6221674a7b659fe9fc0502818a8b71dc9d56f20ec51c20d749245",
+    "independent_review": "PASS / LIMITED-SCOPE",
+    "observed_adjustments": [
+      "15.00",
+      "0.00",
+      "15.00"
+    ]
+  },
+  "sick_reopen": {
+    "revision": "1d125375f0a5e6b1fce68a438fdfdcf34f8314e0",
+    "job": "verified-history-1d125375-api-r1",
+    "source_manifest_sha256": "3e97a61e7e4cef6781e81525493a33daf9904832699f90edfa32a4445fd125d5",
+    "audit_sha256": "2c7a0e2963bdfacf73aae40ef14eba8e19186d562d59e959938788002abeed25",
+    "report_sha256": "1f73400a76578dc05190626d9c022ff185ea75a497afbf9bc4d98bcb7b6c9d35",
+    "runner_exit": 0,
+    "api_files_checked": 470,
+    "modes": [
+      "development",
+      "production"
+    ],
+    "tests_each_mode": [
+      53,
+      53
+    ],
+    "files": [
+      "test_payroll_reopen_sick_leave.py",
+      "test_sick_leave_payroll_flow.py",
+      "test_payroll_reopen_regular_trial.py",
+      "test_payroll_reopen_relock.py",
+      "test_sick_leave_payroll_role_scope.py"
+    ],
+    "empty_database_upgrade_0114_to_0115_and_back_then_head": true,
+    "source_files": 1216,
+    "source_fingerprints_checked_before_and_after": true,
+    "temporary_resources_cleaned": true,
+    "not_full_regression": true,
+    "log_sha256": "65967f369da984cee226b13391b7a1475580da0a46129614337293b9391e4dab",
+    "independent_review": "PASS / LIMITED-SCOPE",
+    "limits": [
+      "病假采用已批准的演示记录，另验申请至审批",
+      "读回和核定权限分开核对，分角色待办另验"
+    ]
   }
 }
