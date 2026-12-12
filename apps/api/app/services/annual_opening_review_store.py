@@ -109,12 +109,47 @@ def _check_normalized(value):
         _error()
 
 
+def awaiting_uploaders(row):
+    adoption = row.sources.get('adoption') or {}
+    return bool(adoption.get('owners') and
+        set(adoption['confirmed']) != {entry['user_id'] for entry in adoption['owners']})
+
+
+def carried_confirmations(previous, plan_digest, revision, choice):
+    """仅承接尚未齐签且依据完全相同的上一轮。已齐签后再确认，另起一轮。"""
+    if not previous or not awaiting_uploaders(previous):
+        return set()
+    before = previous.sources['adoption']
+    if (previous.plan_digest != plan_digest or previous.sources['native_read_revision'] != revision
+            or before['links'] != choice['links'] or before['owners'] != choice['owners']):
+        return set()
+    return set(before['confirmed'])
+
+
+def _check_signatures(value, prior):
+    # 每条原表必须关联到确切上传人。每次只能在原有确认人中增加当前操作人。
+    approval = value.get('adoption') or {}
+    if 'owners' not in approval:
+        return
+    owners = {_id(x['user_id']) for x in approval['owners']}
+    actor = value['actor_id']
+    before = carried_confirmations(prior, value['plan_digest'], value['native_read_revision'], approval)
+    if (len(owners) < 2 or actor not in owners or actor in before
+            or [_id(x['version_id']) for x in approval['owners']] != [x['version_id'] for x in approval['links']]
+            or approval['confirmed'] != sorted(before | {actor})):
+        _error()
+
+
+def _used_months(months):
+    return [m for m in months if m['source'] == 'external']
+
+
 def _check_packet(value):
     try:
         if not isinstance(value, dict) or set(value) not in (_PACKET, _PACKET | {'adoption'}) or value['policy'] != POLICY:
             _error()
         if 'adoption' in value and (not isinstance(value['adoption'], dict)
-                or set(value['adoption']) != {'links', 'months'}):
+                or set(value['adoption']) not in ({'links', 'months'}, {'links', 'months', 'owners', 'confirmed'})):
             _error()
         normalized = value['normalized']
         _check_normalized(normalized)
@@ -217,7 +252,7 @@ async def prepare_review_sources(db, *, plan_id, actor_id, expected_native_revis
         choice = await choose(db, {w['snapshot']['detail']['period'] for w in native['native_snapshots']}, refs, external)
         if choice['pending']:
             _error('请先核对缺少系统工资月份的原件。')
-        if choice['uploaders'] - {actor_id}:
+        if choice['uploaders'] and actor_id not in choice['uploaders']:
             _error('只有上传本次所用原表的薪资专员才能确认。请核对原表的上传人。')
         external = choice['bundle']
         if not native['system_wages'] and not external['historical_wages']:
@@ -233,6 +268,13 @@ async def prepare_review_sources(db, *, plan_id, actor_id, expected_native_revis
         external_source_references=refs)
     if adopt_for_payroll:
         value['adoption'] = dict(links=choice['links'], months=choice['months'])
+        if len(choice['uploaders']) > 1:
+            rows = await review_history(db, original.employee_id, original.year)
+            previous = rows[-1] if rows else None
+            signed_by = carried_confirmations(previous, original.digest, expected_native_revision, choice)
+            if actor_id in signed_by:
+                _error('你已确认本人上传的原表，请等待其他上传人确认。')
+            value['adoption'].update(owners=choice['owners'], confirmed=sorted(signed_by | {actor_id}))
     _check_packet(value)
     return PreparedOpeningReview(_KEY, _encoded(value), db.sync_session, db.sync_session.get_transaction(),
                                  db.sync_session.get_nested_transaction())
@@ -257,9 +299,12 @@ async def review_history(db, employee_id, year):
         AnnualOpeningReview.employee_id == employee_id, AnnualOpeningReview.year == year)
         .order_by(AnnualOpeningReview.id).execution_options(populate_existing=True))).all())
     chains, requests = {}, set()
+    latest = None
     for row in rows:
         try:
             _check_packet(row.sources)
+            _check_signatures(row.sources, latest)
+            latest = row
             value = row.sources
             normalized = value['normalized']
             original = plans[row.plan_id]
@@ -300,10 +345,25 @@ async def source_status(db, row):
     if not {item['detail_id'] for item in value['native_snapshots']} <= {item['detail_id'] for item in native['wages']}:
         _error('已保存核对所引用的系统原工资缺失或关联已变，请保留历史并联系HR检查')
     native_current = (native['revision'] == value['native_read_revision'])
-    if current and native_current and value.get('adoption'):
-        from app.services.annual_opening_adoption import choose
-        choice = await choose(db, {w['period'] for w in native['wages']}, value['external_source_references'], external)
-        current = not choice['pending'] and not (choice['uploaders'] - {row.created_by}) and value['adoption'] == dict(links=choice['links'], months=choice['months'])
+    if native_current and value.get('adoption'):
+        from app.services.annual_opening_adoption import choose, selection
+        from app.services.legacy_payroll_sources import external_source_references, LegacyPayrollSourceChanged
+        approval = value['adoption']
+        # 已保存的所有原引用仍逐条校验。仅系统已覆盖月份的原表换版，不改变实际算薪依据。
+        if current:
+            choice = await choose(db, {w['period'] for w in native['wages']}, value['external_source_references'], external)
+        else:
+            try:
+                refs = await external_source_references(db, row.employee_id, row.year, through)
+                choice = await selection(db, native, refs)
+            except LegacyPayrollSourceChanged:
+                choice = None
+        current = bool(choice and not choice['pending'] and approval['links'] == choice['links']
+            and _used_months(approval['months']) == _used_months(choice['months'])
+            and (approval['owners'] == choice['owners'] if 'owners' in approval
+                 else not (choice['uploaders'] - {actual.created_by})))
+        if awaiting_uploaders(actual):
+            current = False
     return dict(history_valid=True, sources_current=current is True and native_current,
         native_current=native_current, external_current=current is True,
         status='CURRENT' if current is True and native_current else 'NEEDS_REVIEW')
@@ -348,6 +408,7 @@ async def append_review(db, *, prepared, plan_id, actor_id, request_key, reason,
         return retry, True
     chain = [row for row in history if row.opening_digest == value['normalized']['opening_digest']]
     previous = chain[-1] if chain else None
+    _check_signatures(value, history[-1] if history else None)
     if expected_previous_digest != (previous.digest if previous else None):
         _error('逐月来源已由其他办理人更新，请重新读取后再核对')
     row = AnnualOpeningReview(employee_id=value['employee_id'], year=value['year'], plan_id=plan_id,
