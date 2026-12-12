@@ -153,7 +153,10 @@ async def previous_annual_parts(db, employee, start, end, profiles, plans, state
         opening = checked_opening(plan.opening_balance, start.year) if plan else None
         if opening and hire.action == 'rehire' and opening['through_period'] < str(person.hire_date)[:7]:
             opening = None
+        review = None
         if opening:
+            from app.services.annual_opening_adoption import payroll_review
+            review = await payroll_review(db, plan, opening)
             paid += Decimal(opening['paid_annual'])
         # 若原任期仍在续薪，前月已在合并工资中发出的部分也只计一次。
         records = [*state['rows'], *(row for term in state['prior_terms'] for row in term['rows'])]
@@ -180,7 +183,8 @@ async def previous_annual_parts(db, employee, start, end, profiles, plans, state
                                           if person.last_pay_date.year == start.year else None)
         parts.append(dict(start=str(max(start, person.hire_date)), end=str(min(end, person.last_pay_date)),
                           entry_id=hire.id, next_entry_id=following.id, plan_id=plan.id if plan else None,
-                          projection=canonical(projection), paid=format(paid, '.2f'), amount=format(amount, '.2f')))
+                          projection=canonical(projection), paid=format(paid, '.2f'), amount=format(amount, '.2f'),
+                          **({'opening_review': review} if review else {})))
     return parts
 
 
@@ -290,6 +294,8 @@ async def context(db,employee,period,items,*,reopening=None):
         from app.services.annual_opening_adoption import payroll_review
         review = await payroll_review(db, plan, opening)
         if review:
+            if state['rehire_date'] and any(m['period'] < state['rehire_date'][:7] for m in review['months']):
+                raise AnnualPaymentError('本次核对含返聘前的工资，请按任职日期分开核对。')
             reopen_refs['opening_review'] = review
     if state['rows']:
         last=state['rows'][-1].basis.get('sources',{})

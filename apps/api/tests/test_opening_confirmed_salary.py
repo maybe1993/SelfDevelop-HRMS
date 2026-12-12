@@ -12,6 +12,9 @@ from app.models.legacy_payroll import (
 from app.models.legacy_payroll_document import LegacyPayrollDocumentCell, LegacyPayrollDocumentLink
 from app.models.payroll_source_document import PayrollSourceBlob, PayrollSourceDocument
 from app.models.system import Employee
+from app.models.payroll import SalaryItem
+from app.models.annual_recovery import AnnualRecoveryEvent, AnnualRecoveryRegistration
+from tests.test_annual_recoveries_api import salary
 from tests.test_annual_opening_reviews_api import form
 from tests.test_hs02_sessions import accounts
 from tests.test_payroll_transactions import payroll_transactions
@@ -21,7 +24,8 @@ from tests.test_insurance_piecework_visibility import role_login
 
 
 @pytest.mark.asyncio
-async def test_confirmed_annual_wage_deducted_once_and_stale_confirmation_stops_lock(annual_api):
+@pytest.mark.parametrize('overpaid', [False, True])
+async def test_confirmed_annual_wage_deducted_once_and_stale_confirmation_stops_lock(annual_api, overpaid):
     s = annual_api
     s.lp_prefix = 'History-' + uuid4().hex[:12]
     s.link_documents = []
@@ -31,6 +35,13 @@ async def test_confirmed_annual_wage_deducted_once_and_stale_confirmation_stops_
         async with s.factory.begin() as db:
             employee = await db.get(Employee, s.eid)
             employee.hire_date = datetime(2026, 9, 1, tzinfo=timezone.utc)
+        if overpaid:
+            await salary(s, '300')
+            async with s.factory.begin() as db:
+                db.add_all([SalaryItem(scheme_id=s.schemes[0], code='EXTRA', name='当月其他收入',
+                                        formula='2000', item_type='income', calc_order=5),
+                            SalaryItem(scheme_id=s.schemes[0], code='RECOVERY', name='年度多发款本期扣回',
+                                       formula='annual_overpayment_repayment', item_type='deduction', calc_order=30)])
         await plan(s, opening=dict(through_period='2026-09', paid_annual='150', pending_deductions=[]))
         # 不得只根据手填的已发合计计算。
         assert (await trial(s)).status_code == 409
@@ -46,6 +57,9 @@ async def test_confirmed_annual_wage_deducted_once_and_stale_confirmation_stops_
             return response.json()['review']
 
         first = await confirm()
+        if overpaid:
+            await recover_original(s)
+            return
         response = await trial(s)
         assert response.status_code == 200, response.text
         old_task = response.json()['task_id']
@@ -79,6 +93,8 @@ async def test_confirmed_annual_wage_deducted_once_and_stale_confirmation_stops_
         assert (await get_detail(s, task)).gross_pay == 39850
     finally:
         async with s.factory.begin() as db:
+            await db.execute(delete(AnnualRecoveryEvent).where(AnnualRecoveryEvent.employee_id == s.eid))
+            await db.execute(delete(AnnualRecoveryRegistration).where(AnnualRecoveryRegistration.employee_id == s.eid))
             for ident in (await db.scalars(select(AnnualOpeningReview.id).where(
                     AnnualOpeningReview.employee_id == s.eid).order_by(AnnualOpeningReview.id.desc()))).all():
                 await db.execute(delete(AnnualOpeningReview).where(AnnualOpeningReview.id == ident))
@@ -95,3 +111,35 @@ async def test_confirmed_annual_wage_deducted_once_and_stale_confirmation_stops_
             await db.execute(delete(PayrollSourceDocument).where(docs))
             await db.execute(delete(PayrollSourceBlob).where(PayrollSourceBlob.digest.in_(digests),
                 ~PayrollSourceBlob.digest.in_(select(PayrollSourceDocument.blob_digest))))
+
+
+async def recover_original(s):
+    # 当期实际应发 100 元，9 月原工资已发 150。另行核定只收回 40。
+    assert (await trial(s)).status_code == 409
+    url = f'/api/v1/payroll/annual-recoveries/{s.eid}?year=2026'
+    specialist = await role_login(s, ['payroll:read', 'payroll:adjust'], {'payroll:view_amount': {'payroll':'visible'}})
+    result = await specialist.get(url)
+    assert result.status_code == 200, result.text
+    [choice] = result.json()['candidates']
+    assert choice['original_period'] == '2026-09' and choice['source_overpayment'] == '50.00'
+    assert choice['annual_entitlement'] == '100.00' and choice['annual_paid'] == '150.00'
+    data = dict(expected_configuration_token=result.json()['configuration_token'], request_key=uuid4().hex,
+                source_id=choice['source_id'], receivable_amount='40.00', effective_period='2026-11',
+                reason='核对原工资多发', verification_basis='税款及个人缴费分别核对后收回四十元')
+    response = await specialist.post(url, json=data)
+    assert response.status_code == 201, response.text
+    assert (await specialist.post(url, json=data)).json()['idempotent']
+    result = await trial(s)
+    assert result.status_code == 200, result.text
+    task = result.json()['task_id']
+    current = await get_detail(s, task)
+    assert current.gross_pay == 2000 and current.net_pay == 1360
+    assert current.annual_payroll_basis['sources']['recovery']['annual_recovery_total'] == '40.00'
+    result = await lock(s, task)
+    assert result.status_code == 200, result.text
+    assert (await lock(s, task)).json()['idempotent']
+    after = await s.b.get(url)
+    assert after.status_code == 200, after.text
+    [book] = after.json()['books']
+    assert book['state']['status'] == 'settled' and not book['source_changed']
+    assert len(book['state']['events']) == 1

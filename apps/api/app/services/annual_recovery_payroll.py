@@ -37,6 +37,10 @@ def current_books(records, ledger):
         return records
     sources = {f'annual-record:{r.id}' for r in ledger['rows']}
     prior = {f'annual-record:{r.id}' for old in ledger['prior_terms'] for r in old['rows']}
+    for row in rows:
+        if row.source_id.startswith('opening:'):
+            owner = sources if row.source_id.startswith(f"opening:{ledger['rehire_event_id']}:") else prior
+            owner.add(row.source_id)
     if any(r.source_id not in sources | prior for r in rows):
         raise AnnualPaymentError('年度收退款的原工资无法核对，请先核对登记记录。')
     current = [r for r in rows if r.source_id in sources]

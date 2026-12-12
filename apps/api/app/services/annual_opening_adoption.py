@@ -65,7 +65,9 @@ async def payroll_review(db, plan, opening):
         if (row.id != adopted[-1].id or row.sources['normalized']['opening_anchor'] != opening
                 or not (await store.source_status(db, row))['sources_current']):
             raise AnnualPaymentError('原工资、原表或接续金额已变化，请薪资专员重新逐月确认。')
-        return dict(review_id=row.id, digest=row.digest, paid_annual=row.sources['normalized']['paid_annual'])
+        summary = row.sources['normalized']
+        return dict(review_id=row.id, digest=row.digest, paid_annual=summary['paid_annual'],
+                    months=[dict(period=m['period'], amount=m['amount']) for m in summary['months']])
     except (store.OpeningReviewStoreError, NativeOpeningSourceError, OpeningSourceReviewError,
             legacy.LegacyPayrollSourceError) as exc:
         raise AnnualPaymentError('无法核对历史工资，请薪资专员检查原表和逐月确认记录。') from exc
