@@ -777,7 +777,7 @@ function PortalContent({ user }: { user?: CurrentUser | null }) {
       <MyAttendanceLockNotice periods={att?.locked_periods} />
       {!!att?.pending_recalculation_days && <Alert type="warning" showIcon style={{ marginBottom: 16 }}
         message={`本月有${att.pending_recalculation_days}天考勤需要更新，以下统计仍为重算前资料。`}
-        description="请联系HR重新计算考勤，再查看更新后的结果。" />}
+        description="请联系考勤管理员核对并重新计算。完成后，点击「刷新」查看结果。" />}
       <Tabs
         activeKey={tab}
         onChange={setTab}

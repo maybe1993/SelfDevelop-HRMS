@@ -317,7 +317,11 @@ function AttendanceImportPageContent({ userId }: { userId?: number }) {
         <Upload.Dragger
           accept=".csv,text/csv"
           beforeUpload={(f) => {
-            void handleFile(f).catch(e => { if (active.current) toast.error(e instanceof Error ? e.message : '读取文件失败，请重新选择') })
+            void handleFile(f).catch(e => {
+              if (!active.current) return
+              const detail = e instanceof Error ? e.message : ''
+              toast.error(/[\u4e00-\u9fff]/.test(detail) ? detail : '无法读取此文件。请将文件保存到本机，再重新选择 CSV 文件。')
+            })
             return false
           }}
           showUploadList={false}

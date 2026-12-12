@@ -51,6 +51,7 @@ async function openFilledSchemeForm() {
 it('金额不可见时保留工资页面和状态，关闭全部金额维护入口及选人', async () => {
   render(page(user));await screen.findByText('方案：显示权限核对', {}, {timeout:90000})
   expect(screen.getAllByText('¥ ***')).toHaveLength(2)
+  expect(screen.queryByText(/按 0 元带入公式/)).not.toBeInTheDocument()
   expect(screen.queryAllByRole('button', {name:/新建方案|新增薪资项|取消发布|试算|锁定|发放工资条/})).toHaveLength(0)
   expect(screen.queryByRole('textbox', { name: '方案版本' })).not.toBeInTheDocument()
   expect(screen.queryByRole('combobox', {name:'选择试算员工'})).not.toBeInTheDocument()
@@ -60,6 +61,14 @@ it('金额不可见时保留工资页面和状态，关闭全部金额维护入�
   expect(screen.queryByRole('button', {name:'另存个税参数'})).not.toBeInTheDocument()
   expect(screen.queryByRole('button', {name:'核对员工个税'})).not.toBeInTheDocument()
   expect(api.post).not.toHaveBeenCalled()
+})
+
+it('选中的方案没有薪资项目时提示联系薪资专员', async () => {
+  const get = vi.mocked(api.get)
+  const originalGet = get.getMockImplementation()!
+  get.mockImplementation(path => path === '/v1/payroll/schemes/1/items' ? Promise.resolve([] as never) : originalGet(path))
+  render(page(visible))
+  expect(await screen.findByText('该方案还没有薪资项目，请联系薪资专员核对。', {}, uiWait)).toBeInTheDocument()
 })
 
 it('只收回金额显示许可时销毁旧工资发放确认，恢复后不自动重开', async () => {
@@ -186,3 +195,17 @@ it.each([
   expect(versionInput).toHaveAttribute('aria-invalid', 'true')
   expect(api.post).not.toHaveBeenCalled()
 }, 120000)
+
+
+it.each(['position_salary', 'meal_allowance', 'performance_bonus'])('已发布方案引用 %s 时提醒核对档案金额', async (code) => {
+  amountsHidden = false
+  const get = vi.mocked(api.get)
+  const originalGet = get.getMockImplementation()!
+  get.mockImplementation(path => path === '/v1/payroll/schemes/1/items'
+    ? Promise.resolve([{ id: 2, code: 'BASE', name: '示例工资', formula: 'base_salary + ' + code,
+        item_type: 'income', calc_order: 1, taxable: true }] as never)
+    : originalGet(path))
+  render(page(visible))
+  expect(await screen.findByText(/按 0 元带入公式/, {}, uiWait)).toBeVisible()
+  expect(api.post).not.toHaveBeenCalled()
+})
