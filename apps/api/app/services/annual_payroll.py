@@ -198,11 +198,25 @@ async def context(db,employee,period,items,*,reopening=None):
     recovery=await recovery_context(db,employee,period,ledger=state)
     reopen_refs = {}
     if reopening is not None and reopening.annual_payroll_basis is not None:
-        if not state['rows'] or state['rows'][-1].detail_id != reopening.id:
+        owner = state
+        if not state['rows'] and state['rehire_date'] and state['rehire_date'][:7] == period and state['prior_terms']:
+            owner = state['prior_terms'][-1]
+        if not owner['rows'] or owner['rows'][-1].detail_id != reopening.id or reopening.period != period:
             raise AnnualPaymentError('年度工资记录和当前明细不一致，请先核对最近一次年度发放。')
-        anchor = state['rows'][-1]
-        reopen_refs = dict(reopen_anchor=anchor.id, reopen_activity=signed(dict(
-            recovery=recovery, review_events=state['review_events'])))
+        anchor = owner['rows'][-1]
+        if owner is not state:
+            from app.models.annual_payment import AnnualBalanceEvent
+            from app.models.annual_recovery import AnnualRecoveryRegistration
+            # 不能把原任期尚未核清的债务或收款记录改挂到返聘后的工资。
+            if (anchor.carry_balance or Decimal(anchor.basis['prior_carry'])
+                    or await db.scalar(select(AnnualBalanceEvent.id).where(AnnualBalanceEvent.anchor_id == anchor.id))
+                    or await db.scalar(select(AnnualRecoveryRegistration.id).where(
+                        AnnualRecoveryRegistration.employee_id == employee.id,
+                        AnnualRecoveryRegistration.source_id == f'annual-record:{anchor.id}'))):
+                raise AnnualPaymentError('本月原工资涉及待扣款或年度收款，请薪资专员单独核对原任期款项，再办理工资调整。')
+            reopen_refs['previous_term_event'] = owner['start_event']
+        reopen_refs.update(reopen_anchor=anchor.id, reopen_activity=signed(dict(
+            recovery=recovery, review_events=owner['review_events'])))
         state = await history(db, employee.id, year, before_detail=reopening)
         # 核对当时已发生的收付项目。不能把后续收退款再计入本次工资。
         from app.services.payroll_reopen_annual import retained
@@ -220,6 +234,9 @@ async def context(db,employee,period,items,*,reopening=None):
     old=list((await db.scalars(select(PayrollDetail.period).where(PayrollDetail.employee_id==employee.id,
         PayrollDetail.period.startswith(f'{year}-'),PayrollDetail.status.in_(['locked','adjusted']),PayrollDetail.annual_payroll_basis.is_(None)))).all())
     prior = await previous_annual_parts(db, employee, start, end, profiles, plans, state, old)
+    if 'previous_term_event' in reopen_refs and not any(
+            row['next_entry_id'] == owner['end_event'] for row in prior):
+        raise AnnualPaymentError('找不到原工资对应的任职日期，请先核对离职和返聘记录。')
     prior_due = sum((Decimal(row['amount']) for row in prior), Decimal(0))
     if not relevant and recovery is None and not prior_due:return None
     if projection['concentrated_total']>0 or prior_due or any('annual_payment' in collect_references(i.formula) for i in items):

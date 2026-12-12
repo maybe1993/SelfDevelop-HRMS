@@ -146,9 +146,10 @@ async def history(db, employee_id, year, *, before_detail=None):
     results = {}
     for term, group in terms.items():
         scoped = [e for e in events if owners[e.anchor_id] == term]
-        if before_detail is not None and term == current:
-            if not group or group[-1][1].id != before_detail.id:
+        if before_detail is not None and term == owners[rows[-1][0].id]:
+            if term != current and (not current or before_detail.period != starts[current][:7]):
                 raise AnnualPaymentError('原工资不属于本次任职，请先核对原任期。')
+            # 同月返聘时只从原任期的试算底数中扣除被替换的那一笔。原件仍永久保留。
             scoped = [e for e in scoped if e.anchor_id != group[-1][0].id]
             group = group[:-1]
         results[term] = _term_history(employee_id, year, group, scoped)

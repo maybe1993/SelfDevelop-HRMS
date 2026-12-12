@@ -67,6 +67,18 @@ async def effective_rows(db, rows):
                 proof = next_detail.annual_payroll_basis
                 check_basis(proof)
                 snapshot = trial.snapshot
+                context = proof['sources']['context']
+                before_context = detail.annual_payroll_basis['sources']['context']
+                former = before_context.get('rehire_event_id', 0)
+                current_term = context.get('rehire_event_id', 0)
+                if current_term != former:
+                    if (current_term <= former or context.get('previous_term_event') != former
+                            or context['rehire_date'][:7] != row.period or proof['previous']
+                            or context['reopen_anchor'] != row.id or not context['prior_annual_parts']
+                            or context['prior_annual_parts'][-1]['next_entry_id'] != current_term):
+                        raise ValueError
+                elif proof['previous'] != detail.annual_payroll_basis['previous']:
+                    raise ValueError
                 if (revision.original_detail_id != detail.id or next_detail.original_detail_id != detail.id
                         or revision.revision_no != detail.revision_no + 1 or next_detail.revision_no != revision.revision_no
                         or next_detail.period != row.period or next_detail.status not in ('locked', 'adjusted')
@@ -79,7 +91,6 @@ async def effective_rows(db, rows):
                         or proof['sources']['reopened_from'] != detail.annual_payroll_basis['digest']
                         or proof['employee_id'] != employee_id or proof['period'] != row.period
                         or retained(proof) != retained(original)
-                        or proof['previous'] != original['previous']
                         or any(Decimal(proof['sources']['result'][k]) != getattr(next_detail, k)
                                for k in ('gross_pay', 'net_pay', 'tax', 'taxable_income', 'si_employee', 'hf_employee'))):
                     raise ValueError
