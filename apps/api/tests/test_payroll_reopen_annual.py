@@ -374,3 +374,78 @@ async def test_reopen_keeps_manual_balance_receipt_and_refuses_older_draft(balan
         assert records == old[0] and state['carry'] == 550
         balance = await social_balance(s)
         assert D(balance['received']) == 150 and D(balance['remaining']) == 450
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('rate,remaining,reviewed', [('.00', 250, 250), ('.02', 450, 350)])
+async def test_rehire_uses_only_reviewed_balance_after_relock(balances, rate, remaining, reviewed):
+    """旧收据、减免和核定保留。返聘后有未核定的差额不得自动多扣。"""
+    from app.models.hr import LifecycleEvent
+    from tests.test_annual_balances_api import recover_housing
+
+    s = balances
+    async with clean_reopen(s):
+        original = await get_detail(s, s.tids[0])
+        for args in [('recover', '400', 'social-review'), ('receipt', '150', 'received', '返聘前收款记录'),
+                     ('waive', '100', 'waived')]:
+            saved = await s.a.post(s.balance_path, json=await body(s, *args))
+            assert saved.status_code == 201, saved.text
+        await recover_housing(s)
+        initial = (await s.a.get(s.balance_path)).json()
+        assert len(initial['events']) == 4
+        assert sum(D(row['remaining']) for row in initial['state']['balances']) == 350
+
+        # 沿用原测试的在职重开准备。重锁后另走人事系统的离职和返聘入口。
+        async with s.factory.begin() as db:
+            employee = await db.get(Employee, s.eid)
+            employee.status = 'active'
+            employee.leave_date = None
+        await pension_rate(s, rate)
+        replacement, reader = await reopen(s, original)
+        assert D(annual_deductions(replacement)['carry_total']) == remaining + 250
+        await pension_rate(s, '.01')
+        path = f'/api/v1/hr/employees/{s.eid}/lifecycle'
+        try:
+            left = await s.a.post(path, json={'action': 'resign', 'effective_date': '2026-11-30',
+                                             'last_pay_date': '2026-11-30', 'reason': '演示原任期结束'})
+            assert left.status_code == 200 and left.json()['status_after'] == 'left', left.text
+            returned = await s.a.post(path, json={'action': 'rehire', 'effective_date': '2026-12-01',
+                                                  'reason': '检查重新入职后原收据和余额'})
+            assert returned.status_code == 200 and returned.json()['status_after'] == 'probation', returned.text
+            await december(s)
+            before = await protected_rows(s)
+            ledger = await read_annual(s)
+            balance = (await reader.get(s.balance_path)).json()
+            assert balance['events'] == initial['events'] and balance['can_review'] is False
+            rows = balance['state']['balances']
+            assert sum(D(row['remaining']) for row in rows) == remaining
+            assert sum(D(row['recoverable']) for row in rows) == reviewed
+            assert ledger[2]['carry'] == remaining
+            if remaining != reviewed:
+                denied = await trial(s, period='2026-12')
+                assert denied.status_code == 409 and denied.json()['code'] == 'PAYROLL_ANNUAL_REVIEW_REQUIRED', denied.text
+                assert '尚未全部核定' in denied.text
+                reread = await fresh_admin(s, s.a)
+                assert (await reread.get(s.balance_path)).json() == balance
+                assert await protected_rows(s) == before and await read_annual(s) == ledger
+                return
+
+            payment = await initial_lock(s, '2026-12')
+            assert D(payment.annual_payroll_basis['prior_carry']) == 250
+            applied = annual_deductions(payment)
+            assert D(applied['applied_total']) == 850 and D(applied['carry_total']) == 0
+            assert sum(D(r['applied']) for r in applied['applied'] if r['source']['period'] == '2026-11') == 250
+            reread = await fresh_admin(s, s.a)
+            await assert_pay_lines(reread, payment, {'PRIOR': D(250), 'SIHF': D(600)})
+            final = (await reread.get(s.balance_path)).json()
+            assert final['events'] == initial['events']
+            assert all(D(r['remaining']) == 0 for r in final['state']['balances'])
+            assert [sum(D(r[k]) for r in final['state']['balances'])
+                    for k in ('received', 'waived', 'payroll_collected')] == [150, 100, 250]
+            posted, adopted, state = await read_annual(s)
+            assert posted[AnnualBalanceEvent] == ledger[0][AnnualBalanceEvent]
+            assert posted[AnnualPayrollRecord][:-1] == ledger[0][AnnualPayrollRecord]
+            assert adopted['2026-11'] == ledger[1]['2026-11'] and state['carry'] == 0
+        finally:
+            async with s.factory.begin() as db:
+                await db.execute(delete(LifecycleEvent).where(LifecycleEvent.employee_id == s.eid))
